@@ -136,10 +136,12 @@ export default function NotificationBell({
                 "sale-" +
                 Date.now(),
               text:
-                `New Sale: ${
-                  data.product ||
-                  "-"
-                }`,
+                safeText(
+                  `New Sale: ${
+                    data.product ||
+                    "-"
+                  }`
+                ),
               type:
                 "success"
             },
@@ -334,9 +336,9 @@ export default function NotificationBell({
                       )}
 
                       <span className="text-sm">
-                        {
+                        {safeText(
                           item.text
-                        }
+                        )}
                       </span>
                     </div>
 

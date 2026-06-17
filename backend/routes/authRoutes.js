@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const db = require("../db");
 const auth = require("../middleware/auth");
 const logActivity = require("../utils/logger");
+const { required } = require("../utils/validate"); // Import validation middleware
 
 /* =======================================
    CONFIG
@@ -110,6 +111,7 @@ const loginLimiter =
 router.post(
   "/login",
   loginLimiter,
+  required("username", "password"), // Apply 'required' validation middleware
   async (req, res) => {
     try {
       const username =
@@ -122,6 +124,7 @@ router.post(
           req.body.password
         );
 
+      // Manual check removed, now handled by middleware
 
       const user = db.get(
         `
@@ -134,6 +137,8 @@ router.post(
       );
 
       if (!user) {
+        // This bcrypt.compare is a security measure to prevent timing attacks
+        // for non-existent users. Keep it.
         await bcrypt.compare(
           password,
           "$2a$10$abcdefghijklmnopqrstuuT1Iwu6o8WxM1n4vK4L8LQ5W4n8K"
@@ -275,12 +280,9 @@ router.get(
         success: true,
         user
       });
-    } catch {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Failed to load user"
-      });
+    } catch (err) {
+      // Pass the error to the centralized error handling middleware
+      return next(err);
     }
   }
 );
@@ -386,12 +388,9 @@ router.post(
         message:
           "Password changed successfully"
       });
-    } catch {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Failed to change password"
-      });
+    } catch (err) {
+      // Pass the error to the centralized error handling middleware
+      return next(err);
     }
   }
 );

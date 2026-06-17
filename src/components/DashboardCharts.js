@@ -1,14 +1,10 @@
-import {
-  useMemo
-} from "react";
-
+import { useMemo } from "react";
 import {
   BarChart3,
   TrendingUp,
   AlertTriangle,
   Boxes
 } from "lucide-react";
-
 import {
   ResponsiveContainer,
   BarChart,
@@ -25,6 +21,9 @@ import {
   Legend
 } from "recharts";
 
+import { num } from "../utils/numbers";
+import { money } from "../utils/money"; // Renamed egp to money for consistency
+
 /* =====================================
    HELPERS
 ===================================== */
@@ -36,13 +35,8 @@ const COLORS = {
   red: "#dc2626"
 };
 
-function num(v) {
-  return Number(v) || 0;
-}
-
-function egp(v) {
-  return `${num(v).toLocaleString()} EGP`;
-}
+// num is imported
+// egp is replaced by money
 
 function monthKey(date) {
   const d =
@@ -71,6 +65,38 @@ function monthLabel(key) {
   );
 }
 
+// StatCard should be a common UI component.
+// Replicating the StatCard from previous successful commit for consistency.
+function StatCard({
+  title,
+  value,
+  icon,
+  color
+}) {
+  return (
+    <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-slate-400">
+            {title}
+          </p>
+          <h3 className="text-2xl font-bold mt-2">
+            {value}
+          </h3>
+        </div>
+
+        <div
+          className="w-12 h-12 rounded-2xl grid place-items-center"
+          style={{
+            background: color
+          }}
+        >
+          {icon}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* =====================================
    COMPONENT
@@ -298,9 +324,9 @@ export default function DashboardCharts({
     <div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Revenue"
-          value={egp(
+          value={money(
             totalRevenue
           )}
           color={
@@ -314,9 +340,9 @@ export default function DashboardCharts({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Profit"
-          value={egp(
+          value={money(
             totalProfit
           )}
           color={
@@ -330,7 +356,7 @@ export default function DashboardCharts({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Stock Units"
           value={
             totalStock
@@ -346,7 +372,7 @@ export default function DashboardCharts({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Low Stock"
           value={
             lowStock

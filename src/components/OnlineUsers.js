@@ -1,11 +1,6 @@
-import {
-  useMemo
-} from "react";
-
-import {
-  Wifi,
-  Circle
-} from "lucide-react";
+import { useMemo } from "react";
+import { Wifi, Circle } from "lucide-react";
+import { safeText } from "../utils/strings"; // Import safeText
 
 /* =====================================
    HELPERS
@@ -97,7 +92,7 @@ export default function OnlineUsers({
                     user.id ||
                     i
                   }
-                  title={`${user.username} • Active now`}
+                  title={`${safeText(user.username)} • Active now`} // Use safeText
                   className="relative w-7 h-7 rounded-full bg-white/15 grid place-items-center text-[11px] font-bold"
                 >
                   {letter}

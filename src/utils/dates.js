@@ -1,3 +1,14 @@
+
+// Centralized formatter for consistent date formatting
+const dateFormatter =
+  new Intl.DateTimeFormat(
+    "en-US",
+    {
+      dateStyle: "medium",
+      timeStyle: "short"
+    }
+  );
+
 export function todayDate() {
   const now = new Date();
 
@@ -17,17 +28,8 @@ export function todayDate() {
   };
 }
 
-const formatter =
-  new Intl.DateTimeFormat(
-    "en-US",
-    {
-      dateStyle: "medium",
-      timeStyle: "short"
-    }
-  );
 
 export function formatDate(v) {
-
   if (!v) {
     return "-";
   }
@@ -40,7 +42,7 @@ export function formatDate(v) {
     return "-";
   }
 
-  return formatter.format(
+  return dateFormatter.format(
     date
   );
 }

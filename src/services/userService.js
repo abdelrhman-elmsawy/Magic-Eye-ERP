@@ -16,15 +16,30 @@ const ALLOWED_ROLES = [
   "staff"
 ];
 
+import { clean } from "../utils/strings"; // Centralized clean utility
+import { num } from "../utils/numbers"; // Centralized num utility
+
+/* =====================================
+   CONFIG
+===================================== */
+
+const BASE =
+  "/users";
+
+const ALLOWED_ROLES = [
+  "admin",
+  "manager",
+  "cashier",
+  "storekeeper",
+  "accountant",
+  "staff"
+];
+
 /* =====================================
    HELPERS
 ===================================== */
 
-function clean(v) {
-  return String(
-    v || ""
-  ).trim();
-}
+// clean and num are now imported
 
 function normalizeId(
   id

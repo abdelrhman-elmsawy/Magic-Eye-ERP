@@ -7,24 +7,21 @@ import api from "../api";
 const BASE =
   "/purchases";
 
+import { clean } from "../utils/strings"; // Centralized clean utility
+import { num } from "../utils/numbers"; // Centralized num utility
+
+/* =====================================
+   CONFIG
+===================================== */
+
+const BASE =
+  "/purchases";
+
 /* =====================================
    HELPERS
 ===================================== */
 
-function clean(v) {
-  return String(
-    v || ""
-  ).trim();
-}
-
-function num(v) {
-  const n =
-    Number(v);
-
-  return isNaN(n)
-    ? 0
-    : n;
-}
+// clean and num are now imported
 
 function normalizeId(
   id

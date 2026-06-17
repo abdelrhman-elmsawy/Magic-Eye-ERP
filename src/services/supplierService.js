@@ -7,15 +7,21 @@ import api from "../api";
 const BASE =
   "/suppliers";
 
+import { clean } from "../utils/strings"; // Centralized clean utility
+import { num } from "../utils/numbers"; // Centralized num utility
+
+/* =====================================
+   CONFIG
+===================================== */
+
+const BASE =
+  "/suppliers";
+
 /* =====================================
    HELPERS
 ===================================== */
 
-function clean(v) {
-  return String(
-    v || ""
-  ).trim();
-}
+// clean and num are now imported
 
 function normalizeId(
   id

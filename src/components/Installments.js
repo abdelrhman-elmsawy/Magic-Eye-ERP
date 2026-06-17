@@ -19,20 +19,11 @@ import {
   ChevronRight
 } from "lucide-react";
 
-import {
- num
-}
-from "../utils/numbers";
-
-import {
- money
-}
-from "../utils/money";
-
-import {
- normalizePhone
-}
-from "../utils/phone";
+import { num } from "../utils/numbers";
+import { money } from "../utils/money";
+import { normalizePhone } from "../utils/phone";
+import { isAdmin } from "../utils/permissions"; // Centralized isAdmin check
+import StatCard from "./ui/StatCard"; // Centralized StatCard
 
 /* =====================================
    HELPERS
@@ -49,12 +40,8 @@ export default function Installments({
   deleteInstallment,
   user
 }) {
-  const isAdmin =
-    [
-      "admin",
-      "owner",
-      "superadmin"
-    ].includes(
+  const adminAccess =
+    isAdmin(
       user?.role
     );
 
@@ -362,36 +349,6 @@ months
   }
 
   /* =====================================
-     CARD
-  ===================================== */
-
-  function Card({
-    title,
-    value,
-    icon
-  }) {
-    return (
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-slate-400">
-              {title}
-            </p>
-
-            <h3 className="text-2xl font-bold mt-2">
-              {value}
-            </h3>
-          </div>
-
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-            {icon}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  /* =====================================
      MODAL
   ===================================== */
 
@@ -560,7 +517,7 @@ months
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Contracts"
           value={
             stats.totalContracts
@@ -570,7 +527,7 @@ months
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Active"
           value={
             stats.activeCount
@@ -580,7 +537,7 @@ months
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Paid"
           value={
             stats.paidCount
@@ -590,7 +547,7 @@ months
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Remaining"
           value={money(
             stats.totalRemaining

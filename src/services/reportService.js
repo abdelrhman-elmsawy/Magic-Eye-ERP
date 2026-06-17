@@ -1,57 +1,13 @@
 import jsPDF from "jspdf";
-
 import autoTable from "jspdf-autotable";
+
+import { num } from "../utils/numbers";
+import { money } from "../utils/money";
+import { safeText } from "../utils/strings";
 
 /* =====================================
    HELPERS
 ===================================== */
-
-function num(v) {
-  const n =
-    Number(v);
-
-  return isNaN(n)
-    ? 0
-    : n;
-}
-
-function money(
-  v
-) {
-  return new Intl.NumberFormat(
-    "en-EG",
-    {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }
-  ).format(
-    num(v)
-  ) + " EGP";
-}
-
-function safeText(
-  value,
-  max = 28
-) {
-  const text =
-    String(
-      value || "-"
-    );
-
-  if (
-    text.length <=
-    max
-  ) {
-    return text;
-  }
-
-  return (
-    text.slice(
-      0,
-      max
-    ) + "..."
-  );
-}
 
 function addFooter(
   doc

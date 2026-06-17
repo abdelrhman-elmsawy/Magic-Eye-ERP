@@ -23,6 +23,28 @@ import {
    COMPONENT
 ===================================== */
 
+import { useEffect } from "react";
+import {
+  FileDown,
+  Printer,
+  X,
+  Receipt,
+  CalendarDays,
+  Package,
+  Hash,
+  User,
+  Phone,
+  CheckCircle2
+} from "lucide-react";
+
+import { exportInvoicePDF } from "../services/invoiceService";
+import { money } from "../utils/money"; // Centralized money
+import { safeText } from "../utils/strings"; // Centralized safeText
+
+/* =====================================
+   COMPONENT
+===================================== */
+
 export default function InvoiceModal({
   invoice,
   onClose,
@@ -54,11 +76,8 @@ export default function InvoiceModal({
   if (!invoice)
     return null;
 
-  const money =
-    (v) =>
-      `${Number(
-        v || 0
-      ).toLocaleString()} EGP`;
+  // money function is now imported from ../utils/money
+  // const money = (v) => `${Number(v || 0).toLocaleString()} EGP`;
 
   const invoiceNo =
     invoice.id ||
@@ -69,14 +88,18 @@ export default function InvoiceModal({
     new Date().toLocaleString();
 
   const customer =
-    invoice.customer ||
-    invoice.customer_name ||
-    "Walk-in Customer";
+    safeText(
+      invoice.customer ||
+      invoice.customer_name ||
+      "Walk-in Customer"
+    );
 
   const product =
-    invoice.product ||
-    invoice.product_name ||
-    "-";
+    safeText(
+      invoice.product ||
+      invoice.product_name ||
+      "-"
+    );
 
   const qty =
     invoice.qty ||

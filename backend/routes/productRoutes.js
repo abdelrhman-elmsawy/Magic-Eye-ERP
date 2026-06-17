@@ -1,17 +1,10 @@
-const router =
-require("express").Router();
+const router = require("express").Router();
 
-const db =
-require("../db");
-
-const auth =
-require("../middleware/auth");
-
-const admin =
-require("../middleware/admin");
-
-const logActivity =
-require("../utils/logger");
+const db = require("../db");
+const auth = require("../middleware/auth");
+const admin = require("../middleware/admin");
+const logActivity = require("../utils/logger");
+const { required, maxLength, isNumber, min, max } = require("../utils/validate");
 
 /* ==========================================
    CONFIG
@@ -344,238 +337,128 @@ message:
 ========================================== */
 
 router.post(
-"/",
-auth,
-admin,
-
-(req,res)=>{
-
-try{
-
-let{
-
-name,
-barcode,
-category,
-price,
-cost_price,
-quantity,
-min_quantity
-
-}=req.body;
-
-name=
-clean(name);
-
-barcode=
-clean(barcode);
-
-category=
-clean(category);
-
-price=
-money(
-price
-);
-
-cost_price=
-money(
-cost_price
-);
-
-quantity=
-qty(
-quantity
-);
-
-min_quantity=
-qty(
-min_quantity
-);
-
-if(
-!name
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Product name required"
-
-});
-
-}
-
-if(
-name.length>
-MAX_NAME_LENGTH
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Name too long"
-
-});
-
-}
-
-const exists=
-db.get(
-
-`
-SELECT id
-FROM products
-WHERE LOWER(name)=LOWER(?)
-LIMIT 1
-`,
-
-[name]
-
-);
-
-if(
-exists
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Product already exists"
-
-});
-
-}
-
-if(
-barcode
-){
-
-const bc=
-db.get(
-
-`
-SELECT id
-FROM products
-WHERE barcode=?
-LIMIT 1
-`,
-
-[
-barcode
-]
-
-);
-
-if(
-bc
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Barcode already exists"
-
-});
-
-}
-
-}
-
-const info=
-db.run(
-
-`
-INSERT INTO products
-(
-name,
-barcode,
-category,
-price,
-cost_price,
-quantity,
-min_quantity
-)
-VALUES
-(?,?,?,?,?,?,?)
-`,
-
-[
-name,
-barcode,
-category,
-price,
-cost_price,
-quantity,
-min_quantity
-]
-
-);
-
-logActivity(
-
-req.user,
-
-"ADD_PRODUCT",
-
-name,
-
-req.ip
-
-);
-
-emit(req);
-
-return res.json({
-
-success:true,
-
-productId:
-info.lastInsertRowid,
-
-message:
-"Product created successfully"
-
-});
-
-}
-catch(err){
-
-console.error(
-"Add product error:",
-err
-);
-
-return res
-.status(500)
-.json({
-
-success:false,
-
-message:
-"Failed to create product"
-
-});
-
-}
-
-}
+  "/",
+  auth,
+  admin,
+  required("name", "price", "cost_price", "quantity", "min_quantity"),
+  maxLength("name", MAX_NAME_LENGTH),
+  isNumber("price", "cost_price", "quantity", "min_quantity"),
+  min("price", 0),
+  min("cost_price", 0),
+  min("quantity", 0),
+  min("min_quantity", 0),
+  (req, res, next) => { // Added next to catch block
+    try {
+      let {
+        name,
+        barcode,
+        category,
+        price,
+        cost_price,
+        quantity,
+        min_quantity
+      } = req.body;
+
+      name = clean(name);
+      barcode = clean(barcode);
+      category = clean(category);
+      price = money(price);
+      cost_price = money(cost_price);
+      quantity = qty(quantity);
+      min_quantity = qty(min_quantity);
+
+      // Existing validation checks for uniqueness, keep these as they are database-specific logic.
+      const exists = db.get(
+        `
+        SELECT id
+        FROM products
+        WHERE LOWER(name)=LOWER(?)
+        LIMIT 1
+        `,
+        [name]
+      );
+
+      if (exists) {
+        return res
+          .status(400)
+          .json({
+            success: false,
+            message:
+              "Product already exists"
+          });
+      }
+
+      if (barcode) {
+        const bc = db.get(
+          `
+          SELECT id
+          FROM products
+          WHERE barcode=?
+          LIMIT 1
+          `,
+          [
+            barcode
+          ]
+        );
+
+        if (bc) {
+          return res
+            .status(400)
+            .json({
+              success: false,
+              message:
+                "Barcode already exists"
+            });
+        }
+      }
+
+      const info = db.run(
+        `
+        INSERT INTO products
+        (
+          name,
+          barcode,
+          category,
+          price,
+          cost_price,
+          quantity,
+          min_quantity
+        )
+        VALUES
+        (?,?,?,?,?,?,?)
+        `,
+        [
+          name,
+          barcode,
+          category,
+          price,
+          cost_price,
+          quantity,
+          min_quantity
+        ]
+      );
+
+      logActivity(
+        req.user,
+        "ADD_PRODUCT",
+        name,
+        req.ip
+      );
+
+      emit(req);
+
+      return res.json({
+        success: true,
+        productId:
+          info.lastInsertRowid,
+        message:
+          "Product created successfully"
+      });
+    } catch (err) {
+      // Pass the error to the centralized error handling middleware
+      return next(err);
+    }
+  }
 );
 
 /* ==========================================

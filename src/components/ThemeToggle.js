@@ -1,34 +1,6 @@
-import {
-  useEffect,
-  useState
-} from "react";
-
-import {
-  Moon,
-  Sun
-} from "lucide-react";
-
-function applyTheme(isDark) {
-  const root =
-    document.documentElement;
-
-  root.classList.toggle(
-    "dark",
-    isDark
-  );
-
-  root.setAttribute(
-    "data-theme",
-    isDark
-      ? "dark"
-      : "light"
-  );
-
-  document.body.classList.toggle(
-    "light-mode",
-    !isDark
-  );
-}
+import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
+import { applyTheme } from "../utils/theme"; // Centralized theme utility
 
 export default function ThemeToggle() {
   const [dark, setDark] =

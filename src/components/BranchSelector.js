@@ -9,6 +9,8 @@ import {
   ChevronDown
 } from "lucide-react";
 
+import { clean } from "../utils/strings"; // Import clean utility
+
 /* =====================================
    CONFIG
 ===================================== */
@@ -36,13 +38,15 @@ export default function BranchSelector({
           (
             item
           ) =>
-            typeof item ===
-            "string"
-              ? item
-              : item?.name ||
-                item?.title ||
-                item?.label ||
-                "Branch"
+            clean(
+              typeof item ===
+              "string"
+                ? item
+                : item?.name ||
+                  item?.title ||
+                  item?.label ||
+                  "Branch"
+            )
         );
       }
 

@@ -1,12 +1,6 @@
-import {
-  useEffect,
-  useMemo,
-  useState
-} from "react";
-
-import {
-  Clock3
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Clock3 } from "lucide-react";
+import StatCard from "./ui/StatCard"; // Centralized StatCard
 
 /* =====================================
    COMPONENT
@@ -100,29 +94,19 @@ export default function LiveClock({
   ===================================== */
 
   return (
-    <div className="badge flex items-center justify-center gap-2 min-w-[250px] px-4 py-2 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md">
-
-      <Clock3
-        size={16}
-        className={`text-indigo-400 transition ${
-          pulse
-            ? "opacity-100"
-            : "opacity-60"
-        }`}
-      />
-
-      <span className="text-sm font-medium whitespace-nowrap">
-
-        {dateText}
-
-        <span className="mx-2 text-slate-500">
-          •
-        </span>
-
-        {clockText}
-
-      </span>
-
-    </div>
+    <StatCard
+      title={dateText}
+      value={clockText}
+      icon={
+        <Clock3
+          size={16}
+          className={`text-indigo-400 transition ${
+            pulse
+              ? "opacity-100"
+              : "opacity-60"
+          }`}
+        />
+      }
+    />
   );
 }

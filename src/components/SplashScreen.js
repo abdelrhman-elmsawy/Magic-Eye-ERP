@@ -8,6 +8,8 @@ import {
   Sparkles
 } from "lucide-react";
 
+import { safeText } from "../utils/strings"; // Import safeText
+
 export default function SplashScreen({
   onFinish
 }) {

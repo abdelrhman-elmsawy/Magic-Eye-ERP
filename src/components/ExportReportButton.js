@@ -1,23 +1,16 @@
 import { useCallback } from "react";
-
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { FileDown } from "lucide-react";
 
-import {
-  FileDown
-} from "lucide-react";
+import { num } from "../utils/numbers"; // Centralized num utility
+import { money } from "../utils/money"; // Centralized money utility
 
 /* =====================================
    HELPERS
 ===================================== */
 
-function num(v) {
-  return Number(v) || 0;
-}
-
-function money(v) {
-  return `${num(v).toLocaleString()} EGP`;
-}
+// num and money are now imported
 
 function nowText() {
   return new Date().toLocaleString(

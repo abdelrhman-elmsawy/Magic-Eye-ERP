@@ -1,13 +1,5 @@
-const currency=
-new Intl.NumberFormat(
-"en-US",
-{
-style:"currency",
-currency:"EGP"
-}
-);
 
-const currencyFormatter =
+const defaultCurrencyFormatter =
   new Intl.NumberFormat(
     "en-US",
     {
@@ -17,7 +9,7 @@ const currencyFormatter =
   );
 
 export function money(v) {
-  return currencyFormatter.format(
+  return defaultCurrencyFormatter.format(
     Number(v) || 0
   );
 }

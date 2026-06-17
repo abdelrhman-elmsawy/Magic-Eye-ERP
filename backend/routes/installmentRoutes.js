@@ -10,6 +10,9 @@ const auth =
 const admin =
   require("../middleware/admin");
 
+const logActivity =
+  require("../utils/logger"); // Import centralized logger
+
 /* ==========================================
    HELPERS
 ========================================== */
@@ -269,10 +272,11 @@ router.post(
           ]
         );
 
-      addLog(
-        req.user.id,
+      logActivity( // Use centralized logger
+        req.user,
         "ADD_INSTALLMENT",
-        `${customerName} - ${productName}`
+        `${customerName} - ${productName}`,
+        req.ip
       );
 
       emit(req);
@@ -382,10 +386,11 @@ router.put(
         ]
       );
 
-      addLog(
-        req.user.id,
+      logActivity( // Use centralized logger
+        req.user,
         "PAY_INSTALLMENT",
-        `ID ${id} Amount ${amount}`
+        `ID ${id} Amount ${amount}`,
+        req.ip
       );
 
       emit(req);
@@ -445,10 +450,11 @@ router.delete(
         [id]
       );
 
-      addLog(
-        req.user.id,
+      logActivity( // Use centralized logger
+        req.user,
         "DELETE_INSTALLMENT",
-        `ID ${id}`
+        `ID ${id}`,
+        req.ip
       );
 
       emit(req);

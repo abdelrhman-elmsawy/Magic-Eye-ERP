@@ -72,21 +72,6 @@ function preloadPath() {
   );
 }
 
-function backendPath() {
-  return isDev
-    ? path.join(
-        __dirname,
-        "backend",
-        "server.js"
-      )
-    : path.join(
-        process.resourcesPath,
-        "backend",
-        "server.js"
-      );
-}
-
-
 function frontendURL() {
   if (isDev) {
     return "http://localhost:3000";
@@ -110,15 +95,19 @@ function startBackend() {
   process.env.PORT =
     String(PORT);
 
-  ensureJwtSecret();
+  // Generate a new, ephemeral JWT_SECRET for this session
+  const jwtSecret =
+    crypto.randomBytes(48).toString("hex");
 
+  // Pass the secret to the backend process securely via environment variables
   try {
     backendProcess =
       fork(
         backendPath(),
         [],
         {
-          silent: false
+          silent: false,
+          env: { ...process.env, JWT_SECRET: jwtSecret }
         }
       );
 
@@ -243,7 +232,9 @@ function createSplash() {
       icon:
         iconPath(),
       webPreferences: {
-        sandbox: true
+        sandbox: true,
+        contextIsolation: true, // Explicitly set for splash window
+        nodeIntegration: false  // Explicitly set for splash window
       }
     });
 

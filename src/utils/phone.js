@@ -1,19 +1,7 @@
-export function normalizePhone(
-phone
-){
+import { clean } from "./strings"; // Import centralized clean utility
 
-return String(
-phone||""
-)
-
-.replace(
-/\D/g,
-""
-)
-
-.replace(
-/^0/,
-"20"
-);
-
+export function normalizePhone(phone) {
+  return clean(phone)
+    .replace(/\D/g, "")
+    .replace(/^0/, "20");
 }

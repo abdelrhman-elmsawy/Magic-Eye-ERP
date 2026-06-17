@@ -1,8 +1,4 @@
-import {
-  useMemo,
-  useState
-} from "react";
-
+import { useMemo, useState } from "react";
 import {
   CalendarDays,
   Wallet,
@@ -18,6 +14,10 @@ import {
   Boxes,
   Trophy
 } from "lucide-react";
+
+import { num } from "../utils/numbers";
+import { money } from "../utils/money";
+import StatCard from "./ui/StatCard"; // Import centralized StatCard
 
 export default function Reports({
   sales = [],
@@ -37,11 +37,7 @@ export default function Reports({
   const month =
     today.slice(0, 7);
 
-  const num = (v) =>
-    Number(v) || 0;
-
-  const money = (v) =>
-    `${num(v).toLocaleString()} EGP`;
+  // num and money functions are now imported
 
   function inRange(date) {
     const d =
@@ -336,41 +332,6 @@ export default function Reports({
     a.click();
   }
 
-  function Card({
-    title,
-    value,
-    icon,
-    sub
-  }) {
-    return (
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-        <div className="flex items-center justify-between gap-3">
-
-          <div>
-            <p className="text-sm text-slate-400">
-              {title}
-            </p>
-
-            <h3 className="text-2xl font-bold mt-2">
-              {value}
-            </h3>
-
-            {sub && (
-              <p className="text-xs text-slate-400 mt-2">
-                {sub}
-              </p>
-            )}
-          </div>
-
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-            {icon}
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
 
@@ -459,7 +420,7 @@ export default function Reports({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Revenue"
           value={money(
             stats.revenue
@@ -470,7 +431,7 @@ export default function Reports({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Profit"
           value={money(
             stats.profit
@@ -481,7 +442,7 @@ export default function Reports({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Purchases"
           value={money(
             stats.purchasesTotal
@@ -492,7 +453,7 @@ export default function Reports({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Net Flow"
           value={money(
             stats.net
@@ -748,7 +709,7 @@ export default function Reports({
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Units Sold"
           value={
             stats.unitsSold
@@ -758,7 +719,7 @@ export default function Reports({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Customers"
           value={
             customers.length
@@ -768,7 +729,7 @@ export default function Reports({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Products"
           value={
             products.length
@@ -778,7 +739,7 @@ export default function Reports({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Installments"
           value={
             installments.length

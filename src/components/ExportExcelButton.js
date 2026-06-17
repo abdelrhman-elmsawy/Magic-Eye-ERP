@@ -1,30 +1,18 @@
-import {
-  useCallback
-} from "react";
-
+import { useCallback } from "react";
 import * as XLSX from "xlsx";
+import { FileSpreadsheet } from "lucide-react";
 
-import {
-  FileSpreadsheet
-} from "lucide-react";
+import { num } from "../utils/numbers"; // Centralized num utility
+import { formatDate } from "../utils/dates"; // Centralized formatDate utility
 
 /* =====================================
    HELPERS
 ===================================== */
 
-function num(v) {
-  return Number(v) || 0;
-}
+// num is now imported
 
-function dateText(v) {
-  const d =
-    new Date(
-      v || Date.now()
-    );
-
-  return d.toLocaleString(
-    "en-GB"
-  );
+function dateText(v) { // Renamed from original for clarity, as formatDate now covers this
+  return formatDate(v);
 }
 
 function autoWidth(

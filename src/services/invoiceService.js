@@ -1,37 +1,14 @@
 import jsPDF from "jspdf";
 
+import { num } from "../utils/numbers"; // Centralized num utility
+import { money } from "../utils/money"; // Centralized money utility
+import { safeText } from "../utils/strings"; // Centralized safeText utility
+
 /* =====================================
    HELPERS
 ===================================== */
 
-function num(v) {
-  const n =
-    Number(v);
-
-  return isNaN(n)
-    ? 0
-    : n;
-}
-
-function money(
-  v
-) {
-  return new Intl.NumberFormat(
-    "en-EG",
-    {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }
-  ).format(
-    num(v)
-  ) + " EGP";
-}
-
-function safe(v) {
-  return String(
-    v || "-"
-  );
-}
+// num, money, safe are now imported (safe is replaced by safeText)
 
 function line(
   doc,
@@ -118,7 +95,7 @@ export function exportInvoicePDF(
     new Date().toLocaleString();
 
   const customer =
-    safe(
+    safeText( // Use centralized safeText
       invoice.customer ||
       invoice.customer_name ||
       "Walk-in Customer"
@@ -133,8 +110,8 @@ export function exportInvoicePDF(
       : [
           {
             product:
-              invoice.product ||
-              invoice.product_name,
+              safeText(invoice.product || // Use safeText
+              invoice.product_name),
 
             quantity:
               invoice.qty ||
@@ -289,7 +266,7 @@ export function exportInvoicePDF(
       );
 
       doc.text(
-        safe(
+        safeText( // Use centralized safeText
           item.product
         ),
         18,

@@ -1,7 +1,4 @@
-import {
-  useMemo
-} from "react";
-
+import { useMemo } from "react";
 import {
   ResponsiveContainer,
   PieChart,
@@ -10,17 +7,14 @@ import {
   Tooltip,
   Legend
 } from "recharts";
-
 import {
   Wallet,
   TrendingUp,
   AlertTriangle
 } from "lucide-react";
 
-/* =====================================
-   HELPERS
-===================================== */
-
+import { num } from "../utils/numbers";
+import { money } from "../utils/money"; // Import centralized money helper
 
 /* =====================================
    COMPONENT

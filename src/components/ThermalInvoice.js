@@ -18,9 +18,8 @@ import {
   CreditCard
 } from "lucide-react";
 
-function num(v) {
-  return Number(v) || 0;
-}
+import { num } from "../utils/numbers";
+import { safeText } from "../utils/strings";
 
 export default function ThermalInvoice({
   open,
@@ -49,23 +48,31 @@ export default function ThermalInvoice({
   } catch {}
 
   const company =
-    settings.company_name ||
-    "Magic Eye Store";
+    safeText(
+      settings.company_name ||
+      "Magic Eye Store"
+    );
 
   const phone =
-    settings.phone ||
-    "01000000000";
+    safeText(
+      settings.phone ||
+      "01000000000"
+    );
 
   const address =
-    settings.address ||
-    "Egypt";
+    safeText(
+      settings.address ||
+      "Egypt"
+    );
 
   const logo =
     settings.logo || "";
 
   const currency =
-    settings.currency ||
-    "EGP";
+    safeText(
+      settings.currency ||
+      "EGP"
+    );
 
   const width =
     settings.printerWidth ||
@@ -149,9 +156,11 @@ export default function ThermalInvoice({
     Date.now();
 
   const customer =
-    invoice.customer ||
-    invoice.customer_name ||
-    "Walk-in Customer";
+    safeText(
+      invoice.customer ||
+      invoice.customer_name ||
+      "Walk-in Customer"
+    );
 
   const dateText =
     invoice.created_at
@@ -370,7 +379,7 @@ Date:${dateText}`,
                 >
                   <b>
                     {
-                      item.name
+                      safeText(item.name)
                     }
                   </b>
 

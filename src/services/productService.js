@@ -10,24 +10,24 @@ const PRODUCT_BASE =
 const SALES_BASE =
   "/sales";
 
+import { clean } from "../utils/strings"; // Centralized clean utility
+import { num } from "../utils/numbers"; // Centralized num utility
+
+/* =====================================
+   CONFIG
+===================================== */
+
+const PRODUCT_BASE =
+  "/products";
+
+const SALES_BASE =
+  "/sales";
+
 /* =====================================
    HELPERS
 ===================================== */
 
-function clean(v) {
-  return String(
-    v || ""
-  ).trim();
-}
-
-function num(v) {
-  const n =
-    Number(v);
-
-  return isNaN(n)
-    ? 0
-    : n;
-}
+// clean and num are now imported
 
 function normalizeId(
   id

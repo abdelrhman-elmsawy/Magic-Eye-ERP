@@ -21,17 +21,11 @@ import {
   CheckCircle2
 } from "lucide-react";
 
-function num(v) {
-  return Number(v) || 0;
-}
-
-function money(v) {
-  return `${num(v).toLocaleString()} EGP`;
-}
-
-function cleanPhone(v) {
-  return String(v || "").replace(/\D/g, "");
-}
+import { num } from "../utils/numbers";
+import { money } from "../utils/money";
+import { normalizePhone } from "../utils/phone"; // Centralized phone utility
+import { isAdmin } from "../utils/permissions"; // Centralized isAdmin check
+import StatCard from "./ui/StatCard"; // Centralized StatCard
 
 export default function Suppliers({
   suppliers = [],
@@ -41,13 +35,9 @@ export default function Suppliers({
   deleteSupplier,
   user
 }) {
-  const isAdmin =
-    [
-      "admin",
-      "owner",
-      "superadmin",
-      "manager"
-    ].includes(
+  // isAdmin check is now centralized
+  const adminAccess =
+    isAdmin(
       user?.role
     );
 
@@ -289,38 +279,6 @@ export default function Suppliers({
   }
 
   /* ===============================
-     CARD
-  =============================== */
-
-  function Card({
-    title,
-    value,
-    icon
-  }) {
-    return (
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-        <div className="flex items-center justify-between">
-
-          <div>
-            <p className="text-sm text-slate-400">
-              {title}
-            </p>
-
-            <h3 className="text-2xl font-bold mt-2">
-              {value}
-            </h3>
-          </div>
-
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 grid place-items-center">
-            {icon}
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
-  /* ===============================
      MODAL
   =============================== */
 
@@ -439,25 +397,25 @@ export default function Suppliers({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Suppliers"
           value={suppliers.length}
           icon={<Truck size={20} />}
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Orders"
           value={totalOrders}
           icon={<ShoppingBag size={20} />}
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Purchased"
           value={money(totalPurchases)}
           icon={<Wallet size={20} />}
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Active"
           value={activeSuppliers}
           icon={<Building2 size={20} />}
@@ -522,7 +480,7 @@ export default function Suppliers({
                   );
 
                 const phone =
-                  cleanPhone(
+                  normalizePhone( // Using centralized normalizePhone
                     item.phone
                   );
 

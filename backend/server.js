@@ -35,14 +35,8 @@ const NODE_ENV =
   process.env.NODE_ENV ||
   "development";
 
-if (!process.env.JWT_SECRET) {
-  throw new Error(
-    "JWT_SECRET environment variable is required"
-  );
-}
-
 const JWT_SECRET =
-  process.env.JWT_SECRET;
+  process.env.JWT_SECRET; // JWT_SECRET is now injected by Electron, or expected from standard environment config.
 
 const CLIENT_URLS = (
   process.env.CLIENT_URLS ||

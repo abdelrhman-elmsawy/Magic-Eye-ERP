@@ -448,7 +448,7 @@ export default function AlertsPanel({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Stat
+        <StatCard // Using centralized StatCard
           title="All Alerts"
           value={total}
           icon={
@@ -458,7 +458,7 @@ export default function AlertsPanel({
           }
         />
 
-        <Stat
+        <StatCard // Using centralized StatCard
           title="Critical"
           value={high}
           icon={
@@ -468,7 +468,7 @@ export default function AlertsPanel({
           }
         />
 
-        <Stat
+        <StatCard // Using centralized StatCard
           title="Medium"
           value={medium}
           icon={
@@ -478,7 +478,7 @@ export default function AlertsPanel({
           }
         />
 
-        <Stat
+        <StatCard // Using centralized StatCard
           title="Resolved"
           value={
             closed.length

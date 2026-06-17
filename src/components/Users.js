@@ -23,27 +23,18 @@ import {
   Crown
 } from "lucide-react";
 
-import {
- formatDate
-}
-from "../utils/dates";
+import { formatDate } from "../utils/dates"; // Import centralized formatDate
+import { isAdmin } from "../utils/permissions"; // Import centralized isAdmin check
+import StatCard from "./ui/StatCard"; // Import centralized StatCard
 
 /* =====================================
 HELPERS
 ===================================== */
 
-const formatter =
-new Intl.DateTimeFormat(
-"en-US",
-{
-dateStyle:"medium",
-timeStyle:"short"
-}
-);
-
-const VALID_ROLES=[
-"staff",
-"admin"
+// formatter is now part of utils/dates
+const VALID_ROLES = [
+  "staff",
+  "admin"
 ];
 
 /* =====================================
@@ -51,25 +42,18 @@ COMPONENT
 ===================================== */
 
 export default function Users({
-
-users=[],
-user,
-addUser,
-updateUser,
-deleteUser,
-resetPassword
-
-}){
-
-const isAdmin=[
-
-"admin",
-"owner",
-"superadmin"
-
-].includes(
-user?.role
-);
+  users = [],
+  user,
+  addUser,
+  updateUser,
+  deleteUser,
+  resetPassword
+}) {
+  // isAdmin check is now centralized
+  const adminAccess =
+    isAdmin(
+      user?.role
+    );
 
 const limit=10;
 
@@ -553,76 +537,348 @@ id
 UI
 ===================================== */
 
-function Card({
+  return (
+    <div className="space-y-6">
 
-title,
-value,
-icon
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">
+            Users
+          </h1>
 
-}){
+          <p className="text-slate-400 mt-1">
+            Manage system users & permissions
+          </p>
+        </div>
 
-return(
+        {adminAccess && (
+          <button
+            onClick={openAdd}
+            className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
+          >
+            <UserPlus size={18} />
+            Add User
+          </button>
+        )}
+      </div>
 
-<div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-<div className="flex items-center justify-between">
+        <StatCard // Using centralized StatCard
+          title="Users"
+          value={users.length}
+          icon={<UsersIcon size={20} />}
+        />
 
-<div>
+        <StatCard // Using centralized StatCard
+          title="Admins"
+          value={stats.admins}
+          icon={<Shield size={20} />}
+        />
 
-<p className="text-sm text-slate-400">
-{title}
-</p>
+        <StatCard // Using centralized StatCard
+          title="Staff"
+          value={stats.staff}
+          icon={<User size={20} />}
+        />
 
-<h3 className="text-2xl font-bold mt-2">
-{value}
-</h3>
+        <StatCard // Using centralized StatCard
+          title="Active"
+          value={stats.active}
+          icon={<Activity size={20} />}
+        />
 
-</div>
+      </div>
 
-<div className="w-12 h-12 rounded-2xl bg-indigo-600/20 grid place-items-center">
+      <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
 
-{icon}
+        <div className="relative">
+          <Search
+            size={18}
+            className="absolute left-3 top-3.5 text-slate-400"
+          />
 
-</div>
+          <input
+            placeholder="Search users..."
+            value={search}
+            onChange={(e) =>
+              setSearch(
+                e.target.value
+              )
+            }
+            className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4 outline-none"
+          />
+        </div>
 
-</div>
+      </div>
 
-</div>
+      <div className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
 
-);
+        <div className="overflow-auto">
 
-}
+          <table className="w-full min-w-[950px]">
 
-/* بقية JSX الحالية تبقى كما هي */
+            <thead className="bg-white/5 text-left">
+              <tr>
+                <th className="p-4">Username</th>
+                <th className="p-4">Role</th>
+                <th className="p-4">Status</th>
+                <th className="p-4">Last Seen</th>
+                <th className="p-4">Actions</th>
+              </tr>
+            </thead>
 
-return (
-<div className="space-y-6">
+            <tbody>
 
-<Card
-title="Users"
-value={users.length}
-icon={<UsersIcon size={20}/>}
-/>
+              {!rows.length && (
+                <tr>
+                  <td
+                    colSpan="5"
+                    className="p-8 text-center text-slate-400"
+                  >
+                    No users found
+                  </td>
+                </tr>
+              )}
 
-<Card
-title="Admins"
-value={stats.admins}
-icon={<Shield size={20}/>}
-/>
+              {rows.map(
+                (item) => {
+                  const isActive =
+                    Number(
+                      item.is_active
+                    ) === 1;
 
-<Card
-title="Staff"
-value={stats.staff}
-icon={<User size={20}/>}
-/>
+                  return (
+                    <tr
+                      key={item.id}
+                      className="border-t border-white/5"
+                    >
+                      <td className="p-4 font-medium">
+                        {item.username}
+                      </td>
 
-<Card
-title="Active"
-value={stats.active}
-icon={<Activity size={20}/>}
-/>
+                      <td className="p-4 text-slate-400">
+                        {item.role}
+                      </td>
 
-</div>
-);
+                      <td className="p-4">
+                        <span className={`px-3 py-1 rounded-xl text-xs font-medium ${
+                          isActive
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : "bg-red-500/15 text-red-300"
+                        }`}>
+                          {isActive
+                            ? "Active"
+                            : "Disabled"}
+                        </span>
+                      </td>
 
+                      <td className="p-4 text-slate-400">
+                        {item.last_seen
+                          ? formatDate(
+                              item.last_seen
+                            )
+                          : "-"}
+                      </td>
+
+                      <td className="p-4">
+                        <div className="flex gap-2 flex-wrap">
+
+                          {adminAccess &&
+                            item.id !==
+                            user?.id && (
+                              <button
+                                onClick={() =>
+                                  openEdit(item)
+                                }
+                                className="p-2 rounded-xl bg-amber-500/20"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                            )}
+
+                          {adminAccess && (
+                            <button
+                              onClick={() =>
+                                resetPass(
+                                  item.id
+                                )
+                              }
+                              className="p-2 rounded-xl bg-indigo-600/20"
+                            >
+                              <KeyRound size={16} />
+                            </button>
+                          )}
+
+                          {adminAccess &&
+                            item.id !==
+                            user?.id && (
+                              <button
+                                onClick={() =>
+                                  remove(item.id)
+                                }
+                                className="p-2 rounded-xl bg-red-500/20"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            )}
+
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-center gap-3">
+        <button
+          disabled={
+            page === 1
+          }
+          onClick={() =>
+            setPage(
+              page - 1
+            )
+          }
+          className="p-2 rounded-xl bg-white/5 disabled:opacity-40"
+        >
+          <ChevronLeft size={18} />
+        </button>
+
+        <div className="px-4 py-2 rounded-xl bg-white/5">
+          {page} / {pages}
+        </div>
+
+        <button
+          disabled={
+            page === pages
+          }
+          onClick={() =>
+            setPage(
+              page + 1
+            )
+          }
+          className="p-2 rounded-xl bg-white/5 disabled:opacity-40"
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+
+      {/* MODAL */}
+
+      <div
+        className={`fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 transition-all duration-300 ${
+          open
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-95 pointer-events-none"
+        }`}
+      >
+        <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+
+          <div className="flex items-center justify-between mb-5">
+            <h2 className="text-xl font-bold">
+              {editMode ? "Edit User" : "Add User"}
+            </h2>
+
+            <button
+              onClick={() =>
+                setOpen(false)
+              }
+              className="p-2 rounded-xl bg-white/5"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="grid gap-4">
+
+            <input
+              className="input"
+              placeholder="Username"
+              value={form.username}
+              onChange={(e) =>
+                updateField(
+                  "username",
+                  e.target.value
+                )
+              }
+            />
+
+            {!editMode && (
+              <div className="relative">
+                <input
+                  className="input"
+                  type={
+                    showPass
+                      ? "text"
+                      : "password"
+                  }
+                  placeholder="Password"
+                  value={form.password}
+                  onChange={(e) =>
+                    updateField(
+                      "password",
+                      e.target.value
+                    )
+                  }
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowPass(
+                      !showPass
+                    )
+                  }
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                >
+                  {showPass ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
+                </button>
+              </div>
+            )}
+
+            <select
+              className="input"
+              value={form.role}
+              onChange={(e) =>
+                updateField(
+                  "role",
+                  e.target.value
+                )
+              }
+            >
+              {VALID_ROLES.map(
+                (r) => (
+                  <option
+                    key={r}
+                    value={r}
+                  >
+                    {r}
+                  </option>
+                )
+              )}
+            </select>
+
+            <button
+              disabled={loading}
+              onClick={save}
+              className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold"
+            >
+              {loading ? "Saving..." : "Save User"}
+            </button>
+
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
 }

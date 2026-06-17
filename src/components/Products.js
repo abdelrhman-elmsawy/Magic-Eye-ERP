@@ -1,8 +1,7 @@
 import {
   useEffect,
   useMemo,
-  useState,
-  memo
+  useState
 } from "react";
 
 import {
@@ -18,6 +17,10 @@ import {
   DollarSign
 } from "lucide-react";
 
+import { num } from "../utils/numbers";
+import { money } from "../utils/money"; // Import centralized money helper
+import StatCard from "./ui/StatCard"; // Import centralized StatCard component
+
 /* =====================================
    HELPERS
 ===================================== */
@@ -31,38 +34,7 @@ const EMPTY_FORM = {
   min_quantity: "3"
 };
 
-const money = (n) =>
-  Number(n || 0).toLocaleString() +
-  " EGP";
-
-/* =====================================
-   CARD
-===================================== */
-
-const Card = memo(function Card({
-  title,
-  value,
-  icon
-}) {
-  return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-slate-400">
-            {title}
-          </p>
-          <h3 className="text-2xl font-bold mt-2">
-            {value}
-          </h3>
-        </div>
-
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
-});
+// money function is now imported
 
 /* =====================================
    MAIN
@@ -236,7 +208,7 @@ export default function Products({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Products"
           value={
             filtered.length
@@ -246,7 +218,7 @@ export default function Products({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Units Stock"
           value={
             stats.totalStock
@@ -256,7 +228,7 @@ export default function Products({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Low Stock"
           value={
             stats.lowStock
@@ -266,7 +238,7 @@ export default function Products({
           }
         />
 
-        <Card
+        <StatCard // Using centralized StatCard
           title="Stock Value"
           value={money(
             stats.stockValue
