@@ -36,26 +36,6 @@ function emit(req) {
   );
 }
 
-function addLog(
-  userId,
-  action,
-  details = ""
-) {
-  try {
-    db.run(
-      `
-      INSERT INTO logs
-      (user_id, action, details)
-      VALUES (?,?,?)
-      `,
-      [
-        userId,
-        action,
-        details
-      ]
-    );
-  } catch {}
-}
 
 function getItem(id) {
   return db.get(

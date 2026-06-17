@@ -71,38 +71,6 @@ function monthLabel(key) {
   );
 }
 
-function Card({
-  title,
-  value,
-  icon,
-  color
-}) {
-  return (
-    <div className="card glow">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-sm text-slate-400 mb-2">
-            {title}
-          </div>
-
-          <h2 className="text-2xl font-bold">
-            {value}
-          </h2>
-        </div>
-
-        <div
-          className="w-12 h-12 rounded-2xl grid place-items-center"
-          style={{
-            background:
-              color
-          }}
-        >
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /* =====================================
    COMPONENT

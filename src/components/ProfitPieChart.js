@@ -21,13 +21,6 @@ import {
    HELPERS
 ===================================== */
 
-function num(v) {
-  return Number(v) || 0;
-}
-
-function money(v) {
-  return `${num(v).toLocaleString()} EGP`;
-}
 
 /* =====================================
    COMPONENT

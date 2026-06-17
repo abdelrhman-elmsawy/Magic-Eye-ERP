@@ -186,40 +186,6 @@ app.use(
    HELPERS
 ================================== */
 
-function writeLog(
-  line
-) {
-  fs.appendFile(
-    path.join(
-      LOGS,
-      "server.log"
-    ),
-    line,
-    () => {}
-  );
-}
-
-function log(
-  ...msg
-) {
-  const line =
-    `[${new Date().toISOString()}] ${msg.join(" ")}\n`;
-
-  console.log(...msg);
-
-  writeLog(line);
-}
-
-function error(
-  ...msg
-) {
-  const line =
-    `[${new Date().toISOString()}] ERROR ${msg.join(" ")}\n`;
-
-  console.error(...msg);
-
-  writeLog(line);
-}
 
 /* ==================================
    REQUEST ID

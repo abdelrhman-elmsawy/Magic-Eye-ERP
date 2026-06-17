@@ -205,33 +205,6 @@ export default function useAppData(
 
           }
 
-          const allowed =
-            SOURCES.filter(
-              x=>
-
-              canAccess(
-                user?.role,
-                x.page
-              )
-            );
-
-          const results =
-            await Promise.allSettled(
-
-              allowed.map(
-                x=>
-
-                api.get(
-                  x.url,
-                  {
-                    signal:
-                    abortRef.current.signal
-                  }
-                )
-
-              )
-
-            );
 
           /* race condition */
 

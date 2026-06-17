@@ -403,13 +403,6 @@ export default function Sales({
                     key={item.id}
                     className="border-t border-white/5"
                   >
-                    <td className="p-4 font-medium">
-                      {item.product_name}
-                    </td>
-
-                    <td className="p-4 text-slate-400">
-                      {item.customer_name || "-"}
-                    </td>
 
                     <td className="p-4">
                       {item.quantity}

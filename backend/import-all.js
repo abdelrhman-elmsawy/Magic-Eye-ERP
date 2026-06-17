@@ -1,10 +1,3 @@
-require("dotenv").config();
-
-const mysql =
-  require("mysql2/promise");
-
-const sqlite =
-  require("./db");
 
 /* ==================================
    SQLITE

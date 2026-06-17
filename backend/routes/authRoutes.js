@@ -122,16 +122,6 @@ router.post(
           req.body.password
         );
 
-      if (
-        !username ||
-        !password
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Username and password required"
-        });
-      }
 
       const user = db.get(
         `
@@ -231,21 +221,6 @@ logActivity(
   req.ip
 );
 
-return res.json({
-  success: true,
-  user: safeUser(user)
-});
-    } catch (err) {
-      console.error(err);
-
-      return res.status(500).json({
-        success: false,
-        message:
-          "Login failed"
-      });
-    }
-  }
-);
 
 /* =======================================
    VERIFY
