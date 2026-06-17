@@ -1,0 +1,6 @@
+# Magic Eye ERP Robots
+
+User-agent: *
+Allow: /
+
+Sitemap: https://yourdomain.com/sitemap.xml

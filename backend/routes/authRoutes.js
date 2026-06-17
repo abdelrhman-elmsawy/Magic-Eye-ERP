@@ -1,0 +1,452 @@
+const router = require("express").Router();
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const rateLimit = require("express-rate-limit");
+
+const db = require("../db");
+const auth = require("../middleware/auth");
+const logActivity = require("../utils/logger");
+
+/* =======================================
+   CONFIG
+======================================= */
+
+if (!process.env.JWT_SECRET) {
+  throw new Error("JWT_SECRET missing");
+}
+
+const JWT_SECRET =
+  process.env.JWT_SECRET;
+
+const JWT_EXPIRES =
+  process.env.JWT_EXPIRES ||
+  "7d";
+
+const BCRYPT_ROUNDS =
+  Number(
+    process.env.BCRYPT_ROUNDS
+  ) || 10;
+
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure:
+    process.env.NODE_ENV ===
+    "production",
+  sameSite: "strict"
+};
+
+/* =======================================
+   HELPERS
+======================================= */
+
+function clean(v) {
+  return String(v || "").trim();
+}
+
+function safeUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    branch_id:
+      user.branch_id,
+    is_active:
+      user.is_active,
+    last_seen:
+      user.last_seen,
+    created_at:
+      user.created_at
+  };
+}
+
+function signToken(user) {
+  return jwt.sign(
+    {
+      id: user.id,
+      role: user.role,
+      username:
+        user.username,
+      branch_id:
+        user.branch_id
+    },
+    JWT_SECRET,
+    {
+      expiresIn:
+        JWT_EXPIRES
+    }
+  );
+}
+
+function validPassword(p) {
+  return (
+    p.length >= 8 &&
+    /[A-Za-z]/.test(p) &&
+    /\d/.test(p)
+  );
+}
+
+/* =======================================
+   LIMITER
+======================================= */
+
+const loginLimiter =
+  rateLimit({
+    windowMs:
+      15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message:
+        "Too many login attempts"
+    }
+  });
+
+/* =======================================
+   LOGIN
+======================================= */
+
+router.post(
+  "/login",
+  loginLimiter,
+  async (req, res) => {
+    try {
+      const username =
+        clean(
+          req.body.username
+        );
+
+      const password =
+        clean(
+          req.body.password
+        );
+
+      if (
+        !username ||
+        !password
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Username and password required"
+        });
+      }
+
+      const user = db.get(
+        `
+        SELECT *
+        FROM users
+        WHERE LOWER(username)=LOWER(?)
+        LIMIT 1
+        `,
+        [username]
+      );
+
+      if (!user) {
+        await bcrypt.compare(
+          password,
+          "$2a$10$abcdefghijklmnopqrstuuT1Iwu6o8WxM1n4vK4L8LQ5W4n8K"
+        );
+
+        logActivity(
+          null,
+          "LOGIN_FAIL",
+          username,
+          req.ip
+        );
+
+        return res.status(401).json({
+          success: false,
+          message:
+            "Invalid credentials"
+        });
+      }
+
+      if (
+        Number(
+          user.is_active
+        ) === 0
+      ) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "Account disabled"
+        });
+      }
+
+      const ok =
+        await bcrypt.compare(
+          password,
+          user.password
+        );
+
+      if (!ok) {
+        logActivity(
+          user,
+          "LOGIN_FAIL",
+          "Wrong password",
+          req.ip
+        );
+
+        return res.status(401).json({
+          success: false,
+          message:
+            "Invalid credentials"
+        });
+      }
+
+      db.run(
+        `
+        UPDATE users
+        SET last_seen=CURRENT_TIMESTAMP
+        WHERE id=?
+        `,
+        [user.id]
+      );
+
+      const token =
+  signToken(user);
+
+/* Save token as HttpOnly Cookie */
+
+res.cookie(
+  "token",
+  token,
+  {
+    ...COOKIE_OPTIONS,
+    maxAge:
+      7 *
+      24 *
+      60 *
+      60 *
+      1000
+  }
+);
+
+logActivity(
+  user,
+  "LOGIN",
+  "Success",
+  req.ip
+);
+
+return res.json({
+  success: true,
+  user: safeUser(user)
+});
+    } catch (err) {
+      console.error(err);
+
+      return res.status(500).json({
+        success: false,
+        message:
+          "Login failed"
+      });
+    }
+  }
+);
+
+/* =======================================
+   VERIFY
+======================================= */
+
+router.get(
+  "/verify",
+  auth,
+  (req, res) =>
+    res.json({
+      success: true,
+      valid: true,
+      user: req.user
+    })
+);
+
+/* =======================================
+   ME
+======================================= */
+
+router.get(
+  "/me",
+  auth,
+  (req, res) => {
+    try {
+      const user = db.get(
+        `
+        SELECT
+          id,
+          username,
+          role,
+          branch_id,
+          is_active,
+          last_seen,
+          created_at
+        FROM users
+        WHERE id=?
+        LIMIT 1
+        `,
+        [req.user.id]
+      );
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message:
+            "User not found"
+        });
+      }
+
+      return res.json({
+        success: true,
+        user
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to load user"
+      });
+    }
+  }
+);
+
+/* =======================================
+   CHANGE PASSWORD
+======================================= */
+
+router.post(
+  "/change-password",
+  auth,
+  async (req, res) => {
+    try {
+      const oldPassword =
+        clean(
+          req.body.oldPassword
+        );
+
+      const newPassword =
+        clean(
+          req.body.newPassword
+        );
+
+      if (
+        !validPassword(
+          newPassword
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Password must be at least 8 chars and contain letters + numbers"
+        });
+      }
+
+      if (
+        oldPassword ===
+        newPassword
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "New password must differ"
+        });
+      }
+
+      const user = db.get(
+        `
+        SELECT *
+        FROM users
+        WHERE id=?
+        LIMIT 1
+        `,
+        [req.user.id]
+      );
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message:
+            "User not found"
+        });
+      }
+
+      const ok =
+        await bcrypt.compare(
+          oldPassword,
+          user.password
+        );
+
+      if (!ok) {
+        return res.status(401).json({
+          success: false,
+          message:
+            "Old password incorrect"
+        });
+      }
+
+      const hash =
+        await bcrypt.hash(
+          newPassword,
+          BCRYPT_ROUNDS
+        );
+
+      db.run(
+        `
+        UPDATE users
+        SET password=?
+        WHERE id=?
+        `,
+        [hash, user.id]
+      );
+
+      logActivity(
+        user,
+        "CHANGE_PASSWORD",
+        "Success",
+        req.ip
+      );
+
+      return res.json({
+        success: true,
+        message:
+          "Password changed successfully"
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to change password"
+      });
+    }
+  }
+);
+
+/* =======================================
+   LOGOUT
+======================================= */
+
+router.post(
+  "/logout",
+  auth,
+  (req, res) => {
+    logActivity(
+      req.user,
+      "LOGOUT",
+      "Success",
+      req.ip
+    );
+
+    res.clearCookie(
+      "token",
+      COOKIE_OPTIONS
+    );
+
+    return res.json({
+      success: true,
+      message:
+        "Logged out"
+    });
+  }
+);
+
+module.exports = router;

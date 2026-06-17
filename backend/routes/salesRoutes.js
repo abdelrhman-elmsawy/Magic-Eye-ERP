@@ -1,0 +1,668 @@
+const router =
+  require("express").Router();
+
+const db =
+  require("../db");
+
+const auth =
+  require("../middleware/auth");
+
+const logActivity =
+  require("../utils/logger");
+
+/* =======================================
+   HELPERS
+======================================= */
+
+function clean(v) {
+  return String(v || "").trim();
+}
+
+function num(v) {
+  const n =
+    Number(v);
+
+  return isNaN(n)
+    ? 0
+    : n;
+}
+
+function emit(req) {
+
+  const io =
+    req.app.get(
+      "io"
+    );
+
+  io?.emit(
+    "salesUpdated"
+  );
+
+  io?.emit(
+    "productsUpdated"
+  );
+
+  io?.emit(
+    "dashboardUpdated"
+  );
+
+}
+
+function getProduct(
+  id
+){
+
+return db.get(
+`
+SELECT *
+FROM products
+WHERE id=?
+LIMIT 1
+`,
+[id]
+);
+
+}
+
+function getSale(
+id
+){
+
+return db.get(
+`
+SELECT *
+FROM sales
+WHERE id=?
+LIMIT 1
+`,
+[id]
+);
+
+}
+
+/* =======================================
+   GET SALES
+======================================= */
+
+router.get(
+"/",
+auth,
+
+(req,res)=>{
+
+try{
+
+const q=
+clean(
+req.query.q
+);
+
+let limit=
+num(
+req.query.limit
+)
+||100;
+
+let page=
+num(
+req.query.page
+)
+||1;
+
+/* validate */
+
+limit=
+Math.max(
+1,
+Math.min(
+500,
+limit
+)
+);
+
+page=
+Math.max(
+1,
+page
+);
+
+const offset=
+(page-1)
+*
+limit;
+
+let where="";
+
+const params=[];
+
+if(q){
+
+where=
+`
+WHERE
+product_name LIKE ?
+OR customer_name LIKE ?
+`;
+
+params.push(
+`%${q}%`,
+`%${q}%`
+);
+
+}
+
+const rows=
+db.query(
+
+`
+SELECT *
+FROM sales
+${where}
+ORDER BY id DESC
+LIMIT ?
+OFFSET ?
+`,
+
+[
+...params,
+limit,
+offset
+]
+
+);
+
+const total=
+db.get(
+
+`
+SELECT
+COUNT(*)
+total
+FROM sales
+${where}
+`,
+
+params
+
+)?.total
+||
+0;
+
+return res.json({
+
+success:true,
+
+data:
+rows,
+
+pagination:{
+
+page,
+
+limit,
+
+total
+
+}
+
+});
+
+}
+catch(err){
+
+console.error(
+"Load sales error:",
+err
+);
+
+return res
+.status(500)
+.json({
+
+success:false,
+
+message:
+"Failed to load sales"
+
+});
+
+}
+
+}
+);
+
+/* =======================================
+   SELL
+======================================= */
+
+router.post(
+"/sell",
+auth,
+
+(req,res)=>{
+
+try{
+
+const id=
+num(
+req.body.id
+);
+
+const quantity=
+Math.min(
+
+10000,
+
+Math.max(
+1,
+
+num(
+req.body.quantity
+)
+
+)
+
+);
+
+const customer=
+clean(
+req.body.customer_name
+)
+||
+"Cash";
+
+const item=
+getProduct(
+id
+);
+
+if(
+!item
+){
+
+return res
+.status(404)
+.json({
+
+success:false,
+
+message:
+"Product not found"
+
+});
+
+}
+
+if(
+
+Number(
+item.is_active
+)===0
+
+){
+
+return res
+.status(400)
+.json({
+
+success:false,
+
+message:
+"Product unavailable"
+
+});
+
+}
+
+const trx=
+db.transaction(
+()=>{
+
+const fresh=
+getProduct(
+id
+);
+
+if(
+
+num(
+fresh.quantity
+)
+<
+quantity
+
+){
+
+throw new Error(
+"Insufficient stock"
+);
+
+}
+
+const unitPrice=
+num(
+fresh.price
+);
+
+const cost=
+num(
+fresh.cost_price
+);
+
+if(
+
+unitPrice<0 ||
+
+cost<0
+
+){
+
+throw new Error(
+"Invalid pricing"
+);
+
+}
+
+const total=
+
+unitPrice
+*
+quantity;
+
+const profit=
+
+(
+unitPrice
+-
+cost
+)
+*
+quantity;
+
+db.run(
+
+`
+UPDATE products
+SET quantity=
+quantity-?
+WHERE id=?
+`,
+
+[
+quantity,
+id
+]
+
+);
+
+const info=
+db.run(
+
+`
+INSERT INTO sales
+(
+product_id,
+product_name,
+customer_name,
+quantity,
+unit_price,
+total,
+profit,
+created_by
+)
+
+VALUES
+(?,?,?,?,?,?,?,?)
+`,
+
+[
+fresh.id,
+fresh.name,
+customer,
+quantity,
+unitPrice,
+total,
+profit,
+req.user.id
+]
+
+);
+
+return{
+
+info,
+
+total,
+
+profit,
+
+name:
+fresh.name
+
+};
+
+}
+
+);
+
+const result=
+trx();
+
+logActivity(
+
+req.user,
+
+"NEW_SALE",
+
+`${result.name} x${quantity}`,
+
+req.ip
+
+);
+
+emit(req);
+
+return res
+.json({
+
+success:true,
+
+saleId:
+result.info
+.lastInsertRowid,
+
+total:
+result.total,
+
+profit:
+result.profit
+
+});
+
+}
+catch(err){
+
+console.error(
+"Sale error:",
+err
+);
+
+return res
+.status(400)
+.json({
+
+success:false,
+
+message:
+err.message
+||
+"Sale failed"
+
+});
+
+}
+
+}
+
+);
+
+/* =======================================
+   DELETE SALE
+======================================= */
+
+router.delete(
+"/:id",
+auth,
+
+(req,res)=>{
+
+try{
+
+const id=
+num(
+req.params.id
+);
+
+const sale=
+getSale(
+id
+);
+
+if(
+!sale
+){
+
+return res
+.status(404)
+.json({
+
+success:false,
+
+message:
+"Sale not found"
+
+});
+
+}
+
+const canDelete=
+
+req.isAdmin ||
+
+req.user.id===
+sale.created_by;
+
+if(
+!canDelete
+){
+
+return res
+.status(403)
+.json({
+
+success:false,
+
+message:
+"Forbidden"
+
+});
+
+}
+
+const trx=
+db.transaction(
+()=>{
+
+if(
+sale.product_id
+){
+
+db.run(
+
+`
+UPDATE products
+SET quantity=
+quantity+?
+WHERE id=?
+`,
+
+[
+num(
+sale.quantity
+),
+sale.product_id
+]
+
+);
+
+}
+
+db.run(
+
+`
+DELETE
+FROM sales
+WHERE id=?
+`,
+
+[id]
+
+);
+
+}
+
+);
+
+trx();
+
+logActivity(
+
+req.user,
+
+"DELETE_SALE",
+
+`Sale ${id}`,
+
+req.ip
+
+);
+
+emit(req);
+
+return res
+.json({
+
+success:true,
+
+message:
+"Sale deleted successfully"
+
+});
+
+}
+catch(err){
+
+console.error(
+"Delete sale error:",
+err
+);
+
+return res
+.status(500)
+.json({
+
+success:false,
+
+message:
+"Failed to delete sale"
+
+});
+
+}
+
+}
+
+);
+
+module.exports =
+router;

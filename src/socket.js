@@ -1,0 +1,288 @@
+import { io } from "socket.io-client";
+
+/* =====================================
+   SOCKET INSTANCE
+===================================== */
+
+let socket = null;
+
+/* =====================================
+   HELPERS
+===================================== */
+
+function isDev() {
+  return (
+    process.env
+      .NODE_ENV !==
+    "production"
+  );
+}
+
+function log(
+  ...args
+) {
+  if (
+    isDev()
+  ) {
+    console.log(
+      ...args
+    );
+  }
+}
+
+function toast(
+  message,
+  type = "info"
+) {
+  try {
+    window.dispatchEvent(
+      new CustomEvent(
+        "app-toast",
+        {
+          detail: {
+            message,
+            type
+          }
+        }
+      )
+    );
+  } catch {}
+}
+
+/* =====================================
+   BASE URL
+===================================== */
+
+function getSocketURL() {
+
+  const env =
+    process.env
+      .REACT_APP_API_URL;
+
+  if (
+    env
+  ) {
+    return env.replace(
+      "/api",
+      ""
+    );
+  }
+
+  const protocol =
+    window.location
+      .protocol;
+
+  const host =
+    window.location
+      .hostname;
+
+  /* Electron */
+
+  if (
+    protocol ===
+    "file:"
+  ) {
+    return "http://localhost:5000";
+  }
+
+  /* Localhost */
+
+  if (
+    [
+      "localhost",
+      "127.0.0.1"
+    ].includes(host)
+  ) {
+    return "http://localhost:5000";
+  }
+
+  /* Production */
+
+  return window.location
+    .origin;
+}
+
+/* =====================================
+   CONNECT
+===================================== */
+
+export function connectSocket() {
+
+  if (
+    socket?.connected
+  ) {
+    return socket;
+  }
+
+  socket = io(
+    getSocketURL(),
+    {
+      autoConnect:
+        true,
+
+      transports: [
+        "websocket",
+        "polling"
+      ],
+
+      reconnection:
+        true,
+
+      reconnectionAttempts:
+        15,
+
+      reconnectionDelay:
+        1000,
+
+      timeout:
+        10000,
+
+      withCredentials:
+        true
+    }
+  );
+
+  /* =====================================
+     EVENTS
+  ===================================== */
+
+  socket.on(
+    "connect",
+    () => {
+
+      log(
+        "Socket Connected:",
+        socket.id
+      );
+
+      toast(
+        "Connected to server",
+        "success"
+      );
+    }
+  );
+
+  socket.on(
+    "disconnect",
+    (
+      reason
+    ) => {
+
+      log(
+        "Socket Disconnected:",
+        reason
+      );
+
+      if (
+        reason !==
+        "io client disconnect"
+      ) {
+        toast(
+          "Connection lost",
+          "warning"
+        );
+      }
+    }
+  );
+
+  socket.on(
+    "connect_error",
+    (
+      err
+    ) => {
+
+      log(
+        "Socket Error:",
+        err.message
+      );
+
+      toast(
+        "Socket connection failed",
+        "error"
+      );
+    }
+  );
+
+  socket.io.on(
+    "reconnect",
+    () => {
+
+      log(
+        "Socket Reconnected"
+      );
+
+      toast(
+        "Reconnected successfully",
+        "success"
+      );
+    }
+  );
+
+  socket.io.on(
+    "reconnect_attempt",
+    (
+      attempt
+    ) => {
+
+      log(
+        "Reconnect Attempt:",
+        attempt
+      );
+    }
+  );
+
+  socket.io.on(
+    "reconnect_error",
+    (
+      err
+    ) => {
+
+      log(
+        "Reconnect Error:",
+        err
+      );
+    }
+  );
+
+  return socket;
+}
+
+/* =====================================
+   GET SOCKET
+===================================== */
+
+export function getSocket() {
+  return socket;
+}
+
+/* =====================================
+   DISCONNECT
+===================================== */
+
+export function disconnectSocket() {
+
+  if (
+    socket
+  ) {
+
+    socket.removeAllListeners();
+
+    socket.disconnect();
+
+    socket = null;
+
+    log(
+      "Socket Destroyed"
+    );
+  }
+}
+
+/* =====================================
+   EXPORT
+===================================== */
+
+export default {
+  connectSocket,
+  getSocket,
+  disconnectSocket
+};

@@ -1,0 +1,502 @@
+const router =
+  require("express").Router();
+
+const os =
+  require("os");
+
+const fs =
+  require("fs");
+
+const path =
+  require("path");
+
+const db =
+  require("../db");
+
+const auth =
+  require("../middleware/auth");
+
+const admin =
+  require("../middleware/admin");
+
+/* ==========================================
+   HELPERS
+========================================== */
+
+function clean(v) {
+  return String(v || "").trim();
+}
+
+function emit(req) {
+  req.app
+    .get("io")
+    ?.emit(
+      "systemUpdated"
+    );
+}
+
+function addLog(
+  userId,
+  action,
+  details = ""
+) {
+  try {
+    db.run(
+      `
+      INSERT INTO logs
+      (user_id, action, details)
+      VALUES (?,?,?)
+      `,
+      [
+        userId,
+        action,
+        details
+      ]
+    );
+  } catch {}
+}
+
+function getSetting(
+  key,
+  fallback = ""
+) {
+  const row =
+    db.get(
+      `
+      SELECT value
+      FROM settings
+      WHERE key=?
+      LIMIT 1
+      `,
+      [key]
+    );
+
+  return row
+    ? row.value
+    : fallback;
+}
+
+function setSetting(
+  key,
+  value
+) {
+  db.run(
+    `
+    INSERT INTO settings (key,value)
+    VALUES (?,?)
+    ON CONFLICT(key)
+    DO UPDATE SET value=excluded.value
+    `,
+    [
+      key,
+      String(value)
+    ]
+  );
+}
+
+const DEFAULTS = {
+  company_name:
+    "Magic Eye ERP",
+  currency: "EGP",
+  theme: "dark",
+  language: "ar",
+  printer_width:
+    "80mm",
+  logo: "",
+  license_key: ""
+};
+
+/* ==========================================
+   GET SETTINGS
+========================================== */
+
+router.get(
+  "/settings",
+  auth,
+  (req, res) => {
+    try {
+      const data = {};
+
+      Object.keys(
+        DEFAULTS
+      ).forEach((k) => {
+        data[k] =
+          getSetting(
+            k,
+            DEFAULTS[k]
+          );
+      });
+
+      return res.json({
+        success: true,
+        data
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to load settings"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   UPDATE SETTINGS
+========================================== */
+
+router.put(
+  "/settings",
+  auth,
+  admin,
+  (req, res) => {
+    try {
+      const data = {
+        company_name:
+          clean(
+            req.body
+              .company_name
+          ) ||
+          DEFAULTS.company_name,
+
+        currency:
+          clean(
+            req.body
+              .currency
+          ) ||
+          DEFAULTS.currency,
+
+        theme:
+          clean(
+            req.body
+              .theme
+          ) ||
+          DEFAULTS.theme,
+
+        language:
+          clean(
+            req.body
+              .language
+          ) ||
+          DEFAULTS.language,
+
+        printer_width:
+          clean(
+            req.body
+              .printer_width
+          ) ||
+          DEFAULTS.printer_width,
+
+        logo:
+          clean(
+            req.body.logo
+          ),
+
+        license_key:
+          clean(
+            req.body
+              .license_key
+          )
+      };
+
+      Object.entries(
+        data
+      ).forEach(
+        ([k, v]) =>
+          setSetting(
+            k,
+            v
+          )
+      );
+
+      addLog(
+        req.user.id,
+        "UPDATE_SETTINGS",
+        data.company_name
+      );
+
+      emit(req);
+
+      return res.json({
+        success: true,
+        message:
+          "Settings updated successfully"
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to update settings"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   RESET SETTINGS
+========================================== */
+
+router.post(
+  "/reset-settings",
+  auth,
+  admin,
+  (req, res) => {
+    try {
+      Object.entries(
+        DEFAULTS
+      ).forEach(
+        ([k, v]) =>
+          setSetting(
+            k,
+            v
+          )
+      );
+
+      addLog(
+        req.user.id,
+        "RESET_SETTINGS",
+        "Defaults restored"
+      );
+
+      emit(req);
+
+      return res.json({
+        success: true,
+        message:
+          "Settings reset successfully"
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to reset settings"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   BACKUP
+========================================== */
+
+router.get(
+  "/backup",
+  auth,
+  admin,
+  (req, res) => {
+    try {
+      db.backup();
+
+      addLog(
+        req.user.id,
+        "BACKUP",
+        "Manual backup"
+      );
+
+      return res.json({
+        success: true,
+        message:
+          "Backup created successfully"
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Backup failed"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   LIST BACKUPS
+========================================== */
+
+router.get(
+  "/backups",
+  auth,
+  admin,
+  (req, res) => {
+    try {
+      const dir =
+        path.join(
+          __dirname,
+          "..",
+          "backups"
+        );
+
+      if (
+        !fs.existsSync(
+          dir
+        )
+      ) {
+        return res.json({
+          success: true,
+          data: []
+        });
+      }
+
+      const files =
+        fs
+          .readdirSync(
+            dir
+          )
+          .filter((x) =>
+            x.endsWith(
+              ".db"
+            )
+          )
+          .map((name) => {
+            const full =
+              path.join(
+                dir,
+                name
+              );
+
+            const stat =
+              fs.statSync(
+                full
+              );
+
+            return {
+              name,
+              size:
+                stat.size,
+              modified:
+                stat.mtime
+            };
+          })
+          .sort(
+            (a, b) =>
+              b.modified -
+              a.modified
+          );
+
+      return res.json({
+        success: true,
+        data: files
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to load backups"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   HEALTH
+========================================== */
+
+router.get(
+  "/health",
+  auth,
+  (req, res) => {
+    try {
+      db.get(
+        `SELECT 1`
+      );
+
+      return res.json({
+        success: true,
+        database:
+          "connected",
+        serverTime:
+          new Date().toISOString(),
+        uptime:
+          process.uptime()
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Health check failed"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   SYSTEM INFO
+========================================== */
+
+router.get(
+  "/system-info",
+  auth,
+  admin,
+  (req, res) => {
+    return res.json({
+      success: true,
+      platform:
+        process.platform,
+      node:
+        process.version,
+      env:
+        process.env
+          .NODE_ENV ||
+        "development",
+      uptime:
+        process.uptime(),
+      hostname:
+        os.hostname(),
+      cpu:
+        os.cpus()
+          .length,
+      memoryTotal:
+        os.totalmem(),
+      memoryFree:
+        os.freemem()
+    });
+  }
+);
+
+/* ==========================================
+   DB STATS
+========================================== */
+
+router.get(
+  "/db-stats",
+  auth,
+  admin,
+  (req, res) => {
+    try {
+      const tables = [
+        "users",
+        "products",
+        "sales",
+        "purchases",
+        "customers",
+        "suppliers",
+        "installments"
+      ];
+
+      const data = {};
+
+      for (const table of tables) {
+        const row =
+          db.get(
+            `SELECT COUNT(*) total FROM ${table}`
+          );
+
+        data[table] =
+          row?.total || 0;
+      }
+
+      return res.json({
+        success: true,
+        data
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message:
+          "Failed to load database stats"
+      });
+    }
+  }
+);
+
+module.exports =
+  router;
