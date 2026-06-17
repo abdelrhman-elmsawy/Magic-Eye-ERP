@@ -21,18 +21,37 @@ import {
   Clock3
 } from "lucide-react";
 
-function num(v) {
-  return Number(v) || 0;
-}
+```
+```javascript
+src\components\Sales.js
+<<<<<<< SEARCH
+  function Card({
+    title,
+    value,
+    icon
+  }) {
+    return (
+      <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+        <div className="flex items-center justify-between">
 
-function money(v) {
-  return `${num(v).toLocaleString()} EGP`;
-}
+          <div>
+            <p className="text-sm text-slate-400">
+              {title}
+            </p>
 
-function formatDate(v) {
-  if (!v) return "-";
-  return new Date(v).toLocaleString();
-}
+            <h3 className="text-2xl font-bold mt-2">
+              {value}
+            </h3>
+          </div>
+
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
+            {icon}
+          </div>
+
+        </div>
+      </div>
+    );
+  }
 
 export default function Sales({
   sales = [],
