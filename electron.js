@@ -1,7 +1,10 @@
 const {
   app,
   BrowserWindow,
-  dialog
+  dialog,
+  shell,
+  protocol,
+  net: electronNet
 } = require("electron");
 
 const path =
@@ -13,12 +16,30 @@ const fs =
 const http =
   require("http");
 
+const nodeNet =
+  require("net");
+
 const crypto =
   require("crypto");
+
+const { pathToFileURL } =
+  require("url");
 
 const {
   fork
 } = require("child_process");
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "magic-eye",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true
+    }
+  }
+]);
 
 /* =====================================
    SINGLE INSTANCE
@@ -40,8 +61,10 @@ app.disableHardwareAcceleration();
 let mainWindow = null;
 let splashWindow = null;
 let backendProcess = null;
+let firstRunCredentials = null;
+let runtimeLogPath = null;
 
-const PORT = 5000;
+let PORT = 5000;
 const isDev = !app.isPackaged;
 
 let failCount = 0;
@@ -51,10 +74,31 @@ let failCount = 0;
 ===================================== */
 
 function log(...msg) {
+  const line = `[${new Date().toISOString()}] [Electron] ${msg.map((part) => part instanceof Error ? part.stack || part.message : String(part)).join(" ")}`;
   console.log(
-    "[Electron]",
-    ...msg
+    line
   );
+  try {
+    if (runtimeLogPath) fs.appendFileSync(runtimeLogPath, `${line}\n`);
+  } catch {}
+}
+
+function isPortAvailable(port) {
+  return new Promise((resolve) => {
+    const probe = nodeNet.createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, "127.0.0.1", () => {
+      probe.close(() => resolve(true));
+    });
+  });
+}
+
+async function findAvailablePort(start = 5000, attempts = 100) {
+  for (let offset = 0; offset < attempts; offset += 1) {
+    const candidate = start + offset;
+    if (await isPortAvailable(candidate)) return candidate;
+  }
+  throw new Error("No free local port is available for the app server.");
 }
 
 function iconPath() {
@@ -76,15 +120,24 @@ function frontendURL() {
   if (isDev) {
     return "http://localhost:3000";
   }
+  return "magic-eye://erp/index.html";
+}
 
-  const p = path.join(
-    process.resourcesPath,
-    "app.asar",
-    "build",
-    "index.html"
+function backendPath() {
+  if (app.isPackaged) {
+    return path.join(
+      process.resourcesPath,
+      "app.asar",
+      "backend",
+      "server.js"
+    );
+  }
+
+  return path.join(
+    __dirname,
+    "backend",
+    "server.js"
   );
-
-  return `file://${p}`;
 }
 
 /* =====================================
@@ -95,10 +148,6 @@ function startBackend() {
   process.env.PORT =
     String(PORT);
 
-  // Generate a new, ephemeral JWT_SECRET for this session
-  const jwtSecret =
-    crypto.randomBytes(48).toString("hex");
-
   // Pass the secret to the backend process securely via environment variables
   try {
     backendProcess =
@@ -106,17 +155,21 @@ function startBackend() {
         backendPath(),
         [],
         {
-          silent: false,
-          env: { ...process.env, JWT_SECRET: jwtSecret }
+          silent: true,
+          env: { ...process.env }
         }
       );
 
+    backendProcess.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
+    backendProcess.stderr?.on("data", (chunk) => log("Backend error:", chunk.toString().trimEnd()));
+
     backendProcess.on(
       "exit",
-      (code) =>
+      (code, signal) =>
         log(
           "Backend exited:",
-          code
+          code,
+          signal || ""
         )
     );
 
@@ -170,35 +223,34 @@ function waitForServer(
       let tries = 0;
 
       function check() {
+        if (backendProcess && backendProcess.exitCode !== null) {
+          reject(new Error(`Backend process exited during startup (${backendProcess.exitCode}).`));
+          return;
+        }
+
         const req =
           http.get(
-            `http://127.0.0.1:${PORT}`,
-            () =>
-              resolve()
+            `http://127.0.0.1:${PORT}/health`,
+            (response) => {
+              let body = "";
+              response.setEncoding("utf8");
+              response.on("data", (chunk) => { body += chunk; });
+              response.on("end", () => {
+                try {
+                  const health = JSON.parse(body);
+                  if (response.statusCode === 200 && health.success && health.db === "ok") {
+                    resolve();
+                    return;
+                  }
+                } catch {}
+                retry();
+              });
+            }
           );
 
         req.on(
           "error",
-          () => {
-            tries++;
-
-            if (
-              tries >=
-              retries
-            ) {
-              reject(
-                new Error(
-                  "Backend failed to start"
-                )
-              );
-              return;
-            }
-
-            setTimeout(
-              check,
-              500
-            );
-          }
+          retry
         );
 
         req.setTimeout(
@@ -206,6 +258,15 @@ function waitForServer(
           () =>
             req.destroy()
         );
+      }
+
+      function retry() {
+        tries++;
+        if (tries >= retries) {
+          reject(new Error(`Backend failed to become healthy on port ${PORT}. Check the app logs for details.`));
+          return;
+        }
+        setTimeout(check, 500);
       }
 
       check();
@@ -275,12 +336,26 @@ function createMainWindow() {
       webPreferences: {
         preload:
           preloadPath(),
+        additionalArguments: [`--magic-eye-api-port=${PORT}`],
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
         devTools: isDev
       }
     });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const target = new URL(url);
+      if (
+        target.protocol === "https:" &&
+        target.hostname === "abdelrhman-elmsawy.github.io"
+      ) {
+        shell.openExternal(target.href).catch(() => {});
+      }
+    } catch {}
+    return { action: "deny" };
+  });
 
   mainWindow.loadURL(
     frontendURL()
@@ -334,12 +409,117 @@ function createMainWindow() {
   );
 }
 
+function waitForMainWindowReady(window, timeoutMs = 15000) {
+  if (!window || window.isDestroyed()) {
+    return Promise.reject(new Error("Main window is unavailable."));
+  }
+
+  if (window.isVisible()) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve, reject) => {
+    const finish = (error) => {
+      clearTimeout(timeout);
+      window.removeListener("ready-to-show", onReady);
+      window.removeListener("closed", onClosed);
+      if (error) reject(error);
+      else resolve();
+    };
+
+    const onReady = () => finish();
+    const onClosed = () => finish(new Error("Main window closed before it became ready."));
+    const timeout = setTimeout(
+      () => finish(new Error("Main window did not become ready in time.")),
+      timeoutMs
+    );
+
+    window.once("ready-to-show", onReady);
+    window.once("closed", onClosed);
+  });
+}
+
 /* =====================================
    READY
 ===================================== */
 
 app.whenReady().then(
   async () => {
+    if (app.isPackaged) {
+      const buildDirectory = path.join(
+        process.resourcesPath,
+        "app.asar",
+        "build"
+      );
+
+      protocol.handle("magic-eye", (request) => {
+        const requestedPath = decodeURIComponent(
+          new URL(request.url).pathname
+        ).replace(/^\/+/, "");
+        const filePath = path.resolve(
+          buildDirectory,
+          requestedPath || "index.html"
+        );
+        const safeRoot = `${path.resolve(buildDirectory)}${path.sep}`;
+
+        if (!filePath.startsWith(safeRoot)) {
+          return new Response("Not found", { status: 404 });
+        }
+
+        return electronNet.fetch(pathToFileURL(filePath).href);
+      });
+    }
+
+    // Keep SQLite outside app.asar so packaged builds can write and retain data.
+    const dataDirectory = app.getPath("userData");
+    fs.mkdirSync(dataDirectory, { recursive: true });
+    const logDirectory = path.join(dataDirectory, "logs");
+    fs.mkdirSync(logDirectory, { recursive: true });
+    runtimeLogPath = path.join(logDirectory, "desktop.log");
+    PORT = await findAvailablePort(5000);
+    log(`Using local backend port ${PORT}`);
+    process.env.DB_FILE = path.join(dataDirectory, "database.db");
+    process.env.APP_DATA_DIR = dataDirectory;
+    process.env.ELECTRON_APP_ORIGIN = app.isPackaged
+      ? "magic-eye://erp"
+      : "";
+    delete process.env.RESET_ADMIN_PASSWORD;
+
+    const bundledDatabase = path.join(
+      process.resourcesPath,
+      "app.asar",
+      "backend",
+      "database-seed.db"
+    );
+
+    // Seed a new installation with the reviewed store data. A missing database
+    // also means any token issued against an earlier database must be revoked.
+    const isNewDatabase = !fs.existsSync(process.env.DB_FILE);
+    if (isNewDatabase) {
+      if (app.isPackaged && fs.existsSync(bundledDatabase)) {
+        fs.copyFileSync(
+          bundledDatabase,
+          process.env.DB_FILE
+        );
+        process.env.RESET_ADMIN_PASSWORD = "1";
+      }
+
+      firstRunCredentials = {
+        username: "admin",
+        password: crypto.randomBytes(18).toString("base64url")
+      };
+      process.env.ADMIN_USER = firstRunCredentials.username;
+      process.env.ADMIN_PASS = firstRunCredentials.password;
+    }
+
+    const secretPath = path.join(dataDirectory, "jwt-secret");
+    if (isNewDatabase || !fs.existsSync(secretPath)) {
+      process.env.JWT_SECRET = crypto.randomBytes(48).toString("hex");
+      fs.writeFileSync(secretPath, process.env.JWT_SECRET, { mode: 0o600 });
+    } else {
+      process.env.JWT_SECRET = fs.readFileSync(secretPath, "utf8").trim();
+    }
+
     createSplash();
 
     startBackend();
@@ -348,6 +528,20 @@ app.whenReady().then(
       await waitForServer();
 
       createMainWindow();
+
+      if (firstRunCredentials) {
+        await waitForMainWindowReady(mainWindow);
+        log("Displaying first-run admin credentials dialog");
+        await dialog.showMessageBox(mainWindow, {
+          type: "info",
+          title: "بيانات دخول المدير لأول تشغيل",
+          message: "تم إنشاء حساب المدير. احفظ كلمة المرور في مكان آمن؛ لن تظهر مرة أخرى.",
+          detail: `اسم المستخدم: ${firstRunCredentials.username}\nكلمة المرور: ${firstRunCredentials.password}`,
+          buttons: ["فهمت، افتح البرنامج"]
+        });
+        log("First-run admin credentials dialog acknowledged");
+        firstRunCredentials = null;
+      }
     } catch (err) {
       splashWindow?.close();
 

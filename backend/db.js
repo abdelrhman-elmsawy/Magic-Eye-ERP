@@ -26,10 +26,14 @@ const DB_FILE =
   "database.db";
 
 const dbPath =
-  path.join(
-    __dirname,
-    DB_FILE
-  );
+  path.isAbsolute(DB_FILE)
+    ? DB_FILE
+    : path.join(__dirname, DB_FILE);
+
+fs.mkdirSync(
+  path.dirname(dbPath),
+  { recursive: true }
+);
 
 const db =
   new Database(
@@ -338,6 +342,12 @@ function migrations() {
 
   addColumn(
     "purchases",
+    "supplier_id INTEGER",
+    "supplier_id"
+  );
+
+  addColumn(
+    "purchases",
     "product_id INTEGER",
     "product_id"
   );
@@ -428,6 +438,28 @@ function createDefaultAdmin() {
         `Generated admin password for ${user}: ${pass}`
       );
     }
+    return;
+  }
+
+  // Reset only the admin in a copied release seed on its first launch.
+  if (
+    process.env.RESET_ADMIN_PASSWORD === "1" &&
+    configuredPass
+  ) {
+    const hash = bcrypt.hashSync(
+      configuredPass,
+      10
+    );
+
+    db.prepare(`
+      UPDATE users
+      SET password=?, is_active=1
+      WHERE username=?
+    `).run(hash, user);
+
+    log(
+      "First-run admin password configured"
+    );
   }
 }
 
@@ -438,7 +470,7 @@ function createDefaultAdmin() {
 function backup() {
   const dir =
     path.join(
-      __dirname,
+      path.dirname(dbPath),
       "backups"
     );
 
@@ -489,7 +521,7 @@ module.exports = {
     params = []
   ) =>
     db.prepare(sql).get(
-      params
+      ...params
     ),
 
   query: (
@@ -497,7 +529,7 @@ module.exports = {
     params = []
   ) =>
     db.prepare(sql).all(
-      params
+      ...params
     ),
 
   run: (
@@ -505,7 +537,7 @@ module.exports = {
     params = []
   ) =>
     db.prepare(sql).run(
-      params
+      ...params
     ),
 
   exec: (...a) =>

@@ -183,8 +183,12 @@ router.post(
 
       if (
         !productName ||
+        !Number.isFinite(quantity) ||
         quantity <= 0 ||
-        costPrice <= 0
+        quantity > 999999 ||
+        !Number.isFinite(costPrice) ||
+        costPrice <= 0 ||
+        !Number.isFinite(sellPrice)
       ) {
         return res.status(400).json({
           success: false,
@@ -216,32 +220,15 @@ router.post(
         supplier?.name ||
         "";
 
+      if (supplierId && !supplier) {
+        return res.status(404).json({
+          success: false,
+          message: "Supplier not found"
+        });
+      }
+
       const trx =
         db.transaction(() => {
-          const purchase =
-            db.run(
-              `
-              INSERT INTO purchases
-              (
-                supplier_id,
-                product_name,
-                supplier_name,
-                quantity,
-                unit_price,
-                total
-              )
-              VALUES (?,?,?,?,?,?)
-              `,
-              [
-                supplierId,
-                productName,
-                supplierName,
-                quantity,
-                costPrice,
-                total
-              ]
-            );
-
           const product =
             db.get(
               `
@@ -254,6 +241,16 @@ router.post(
                 productName
               ]
             );
+
+          const nextQuantity =
+            num(product?.quantity) +
+            quantity;
+
+          if (nextQuantity > 999999) {
+            return {
+              error: "Stock quantity cannot exceed 999999"
+            };
+          }
 
           if (product) {
             db.run(
@@ -300,15 +297,60 @@ router.post(
             );
           }
 
-          return purchase;
-        });
+          const savedProduct = product || db.get(
+            `
+            SELECT *
+            FROM products
+            WHERE LOWER(name)=LOWER(?)
+            LIMIT 1
+            `,
+            [productName]
+          );
 
-      const info = trx();
+          const purchase = db.run(
+            `
+            INSERT INTO purchases
+            (
+              supplier_id,
+              product_id,
+              product_name,
+              supplier_name,
+              quantity,
+              unit_price,
+              total
+            )
+            VALUES (?,?,?,?,?,?,?)
+            `,
+            [
+              supplierId,
+              savedProduct.id,
+              savedProduct.name,
+              supplierName,
+              quantity,
+              costPrice,
+              total
+            ]
+          );
+
+          return {
+            purchase,
+            product: savedProduct
+          };
+        }).immediate;
+
+      const result = trx();
+
+      if (result.error) {
+        return res.status(400).json({
+          success: false,
+          message: result.error
+        });
+      }
 
       logActivity(
         req.user,
         "ADD_PURCHASE",
-        `${productName} x${quantity}`,
+        `${result.product.name} x${quantity}`,
         req.ip
       );
 
@@ -317,12 +359,13 @@ router.post(
       return res.json({
         success: true,
         purchaseId:
-          info.lastInsertRowid,
+          result.purchase.lastInsertRowid,
         total,
         message:
           "Purchase added successfully"
       });
-    } catch {
+    } catch (err) {
+      console.error("Add purchase error:", err);
       return res.status(500).json({
         success: false,
         message:
@@ -359,7 +402,39 @@ router.delete(
 
       const trx =
         db.transaction(() => {
+          const laterSales =
+            db.get(
+              `
+              SELECT EXISTS(
+                SELECT 1
+                FROM sales
+                WHERE (product_id=? OR LOWER(product_name)=LOWER(?))
+                  AND created_at >= ?
+              ) AS exists_after_purchase
+              `,
+              [
+                item.product_id || -1,
+                item.product_name,
+                item.created_at || ""
+              ]
+            );
+
+          if (laterSales.exists_after_purchase) {
+            return false;
+          }
+
           const product =
+            (item.product_id
+              ? db.get(
+                  `
+                  SELECT *
+                  FROM products
+                  WHERE id=?
+                  LIMIT 1
+                  `,
+                  [item.product_id]
+                )
+              : null) ||
             db.get(
               `
               SELECT *
@@ -404,9 +479,16 @@ router.delete(
             `,
             [id]
           );
-        });
+          return true;
+        }).immediate;
 
-      trx();
+      if (!trx()) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "Cannot delete this purchase while later sales exist; delete those sales first"
+        });
+      }
 
       logActivity(
         req.user,
@@ -422,7 +504,8 @@ router.delete(
         message:
           "Purchase deleted successfully"
       });
-    } catch {
+    } catch (err) {
+      console.error("Delete purchase error:", err);
       return res.status(500).json({
         success: false,
         message:

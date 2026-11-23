@@ -129,6 +129,9 @@ export default function MainLayout({
           localStorage.removeItem(
             "user"
           );
+          localStorage.removeItem(
+            "token"
+          );
 
           sessionStorage.clear();
 
@@ -239,6 +242,7 @@ export default function MainLayout({
       >
         <Sidebar
           user={user}
+          language={language}
           logout={logout}
           page={page}
           setPage={(
@@ -317,19 +321,19 @@ export default function MainLayout({
             {connected ? (
               <>
                 <Wifi size={14} />
-                Online
+                {language === "ar" ? "متصل" : "Online"}
               </>
             ) : (
               <>
                 <WifiOff size={14} />
-                Offline
+                {language === "ar" ? "غير متصل" : "Offline"}
               </>
             )}
           </div>
 
           {refreshing && (
             <div className="text-sm px-4 py-2 rounded-2xl bg-indigo-600/20 border border-indigo-500/20">
-              Syncing latest data...
+              {language === "ar" ? "جارٍ مزامنة أحدث البيانات..." : "Syncing latest data..."}
             </div>
           )}
 
@@ -396,6 +400,10 @@ export default function MainLayout({
                   setInvoice={
                     setInvoice
                   }
+                  theme={theme}
+                  setTheme={setTheme}
+                  language={language}
+                  setLanguage={setLanguage}
                 />
               </Suspense>
 

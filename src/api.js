@@ -20,6 +20,9 @@ const MAX_RETRIES = 1;
 
 function getBaseURL() {
 
+  const runtimeBase = window.magicEye?.apiBaseUrl;
+  if (runtimeBase) return runtimeBase;
+
   const env =
     process.env
       .REACT_APP_API_URL;
@@ -37,11 +40,11 @@ function getBaseURL() {
   /* Electron */
 
   if (
-    protocol ===
-    "file:"
+    protocol === "file:" ||
+    protocol === "magic-eye:"
   ) {
 
-    return "http://localhost:5000/api";
+    return "http://127.0.0.1:5000/api";
 
   }
 
@@ -53,7 +56,7 @@ function getBaseURL() {
     )
   ) {
 
-    return "http://localhost:5000/api";
+    return "http://127.0.0.1:5000/api";
 
   }
 
@@ -126,22 +129,9 @@ function clearSession(){
   localStorage.removeItem(
     "user"
   );
-
-}
-
-function redirectToLogin(){
-
-  if(
-    window.location
-    .pathname !==
-    "/login"
-  ){
-
-    window.location.replace(
-      "/login"
-    );
-
-  }
+  localStorage.removeItem(
+    "token"
+  );
 
 }
 
@@ -151,7 +141,7 @@ async function logout(){
 
     await api.post(
       "/auth/logout",
-      null,
+      {},
       {
         _skipAuthLogout:
         true
@@ -176,8 +166,6 @@ async function logout(){
   }
   catch{}
 
-  redirectToLogin();
-
 }
 
 function sleep(ms){
@@ -199,6 +187,12 @@ function sleep(ms){
 api.interceptors.request.use(
 
 (config)=>{
+
+   const token = localStorage.getItem("token");
+   if (token) {
+     config.headers = config.headers || {};
+     config.headers.Authorization = `Bearer ${token}`;
+   }
 
    config.metadata={
 
@@ -228,6 +222,15 @@ api.interceptors.response.use(
 
 async(error)=>{
 
+/* CANCELLED REQUEST */
+
+if(
+axios.isCancel(error) ||
+error.code === "ERR_CANCELED"
+){
+return Promise.reject(error);
+}
+
 const status=
 error?.response
 ?.status;
@@ -235,6 +238,13 @@ error?.response
 const config=
 error.config
 ||{};
+
+const requestPath = String(config.url || "")
+  .split("?")[0]
+  .replace(/\/+$/, "");
+const isLoginRequest =
+  requestPath === "auth/login" ||
+  requestPath.endsWith("/auth/login");
 
 /* TIMEOUT */
 
@@ -275,7 +285,8 @@ error
 
 if(
 status===401 &&
-!config._skipAuthLogout
+!config._skipAuthLogout &&
+!isLoginRequest
 ){
 
 toast(

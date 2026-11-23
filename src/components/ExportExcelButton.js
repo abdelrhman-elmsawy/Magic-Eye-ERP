@@ -287,13 +287,17 @@ export default function ExportExcelButton({
           file
         );
 
-      } catch (
-        err
-      ) {
-        alert(
-          "Failed to export Excel file"
-        );
       }
+catch (error) {
+  console.error(
+    "Excel export error:",
+    error
+  );
+
+  alert(
+    "Failed to export Excel file"
+  );
+}
     }, [
       sales,
       purchases

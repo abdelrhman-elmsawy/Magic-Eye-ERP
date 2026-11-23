@@ -1,38 +1,33 @@
-import React, { memo } from "react";
-
-const StatCard = memo(function StatCard({
+export default function StatCard({
   title,
   value,
+  sub,
   icon,
-  sub, // Optional subtitle/extra text
-  color // Optional color for icon background
+  color
 }) {
+  const accentStyle = color
+    ? { color }
+    : undefined;
+
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-400">
-            {title}
-          </p>
-          <h3 className="text-2xl font-bold mt-2">
+    <section className="rounded-3xl border border-white/10 bg-white/5 p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm text-slate-400">{title}</p>
+          <p className="mt-2 text-2xl font-bold text-white" style={accentStyle}>
             {value}
-          </h3>
-          {sub && (
-            <p className="text-xs text-slate-500 mt-2">
-              {sub}
-            </p>
-          )}
+          </p>
+          {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
         </div>
-
-        <div
-          className="w-12 h-12 rounded-2xl flex items-center justify-center"
-          style={{ background: color || "#6366f120" }} // Default indigo-600/20 if no color provided
-        >
-          {icon}
-        </div>
+        {icon && (
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300"
+            style={color ? { color, backgroundColor: `${color}22` } : undefined}
+          >
+            {icon}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
-});
-
-export default StatCard;
+}

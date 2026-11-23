@@ -25,10 +25,11 @@ function getSocketURL() {
   }
 
   if (
-    window.location.protocol ===
-    "file:"
+    ["file:", "magic-eye:"].includes(
+      window.location.protocol
+    )
   ) {
-    return "http://localhost:5000";
+    return "http://127.0.0.1:5000";
   }
 
   if (
@@ -36,7 +37,7 @@ function getSocketURL() {
       window.location.hostname
     )
   ) {
-    return "http://localhost:5000";
+    return "http://127.0.0.1:5000";
   }
 
   return window.location.origin;
@@ -297,12 +298,12 @@ export default function useSocketSync(
        SOCKET EVENTS
     ========================= */
 
-    socket.on(
+    socket.io.on(
       "connect",
       onConnect
     );
 
-    socket.on(
+    socket.io.on(
       "disconnect",
       onDisconnect
     );
@@ -312,12 +313,12 @@ export default function useSocketSync(
       onError
     );
 
-    socket.on(
+    socket.io.on(
       "reconnect",
       onReconnect
     );
 
-    socket.on(
+    socket.io.on(
       "reconnect_attempt",
       onDisconnect
     );

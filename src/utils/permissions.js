@@ -35,6 +35,14 @@ export const permissions =
       "reports",
       "customers",
       "installments"
+    ],
+
+    staff: [
+      "dashboard",
+      "products",
+      "sales",
+      "customers",
+      "installments"
     ]
   });
 
@@ -88,9 +96,9 @@ export function canAccess(
 export function isAdmin(
   role
 ) {
-  return canAccess(
-    role,
-    "*"
+  return (
+    normalize(role) ===
+    "admin"
   );
 }
 
@@ -166,7 +174,10 @@ export const roleLabels =
       "Store Keeper",
 
     accountant:
-      "Accountant"
+      "Accountant",
+
+    staff:
+      "Staff"
   });
 
 /* =====================================

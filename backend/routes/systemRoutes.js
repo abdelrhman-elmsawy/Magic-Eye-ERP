@@ -96,7 +96,9 @@ function setSetting(
 
 const DEFAULTS = {
   company_name:
-    "Magic Eye ERP",
+    "Magic Eye Store",
+  phone: "",
+  address: "",
   currency: "EGP",
   theme: "dark",
   language: "ar",
@@ -113,6 +115,7 @@ const DEFAULTS = {
 router.get(
   "/settings",
   auth,
+  admin,
   (req, res) => {
     try {
       const data = {};
@@ -159,33 +162,39 @@ router.put(
           ) ||
           DEFAULTS.company_name,
 
+        phone:
+          clean(req.body.phone),
+
+        address:
+          clean(req.body.address),
+
         currency:
           clean(
             req.body
               .currency
           ) ||
-          DEFAULTS.currency,
+          getSetting("currency", DEFAULTS.currency),
 
         theme:
           clean(
             req.body
               .theme
           ) ||
-          DEFAULTS.theme,
+          getSetting("theme", DEFAULTS.theme),
 
         language:
           clean(
             req.body
               .language
           ) ||
-          DEFAULTS.language,
+          getSetting("language", DEFAULTS.language),
 
         printer_width:
           clean(
             req.body
               .printer_width
           ) ||
-          DEFAULTS.printer_width,
+          getSetting("printer_width", DEFAULTS.printer_width),
 
         logo:
           clean(
@@ -193,10 +202,9 @@ router.put(
           ),
 
         license_key:
-          clean(
-            req.body
-              .license_key
-          )
+          req.body.license_key === undefined
+            ? getSetting("license_key", DEFAULTS.license_key)
+            : clean(req.body.license_key)
       };
 
       Object.entries(
@@ -320,8 +328,7 @@ router.get(
     try {
       const dir =
         path.join(
-          __dirname,
-          "..",
+          process.env.APP_DATA_DIR || path.join(__dirname, ".."),
           "backups"
         );
 

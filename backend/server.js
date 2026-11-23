@@ -36,7 +36,18 @@ const NODE_ENV =
   "development";
 
 const JWT_SECRET =
-  process.env.JWT_SECRET; // JWT_SECRET is now injected by Electron, or expected from standard environment config.
+  process.env.JWT_SECRET ||
+  (NODE_ENV === "development"
+    ? crypto.randomBytes(48).toString("hex")
+    : null);
+
+if (!JWT_SECRET) {
+  throw new Error(
+    "JWT_SECRET must be configured outside development"
+  );
+}
+
+process.env.JWT_SECRET = JWT_SECRET;
 
 const CLIENT_URLS = (
   process.env.CLIENT_URLS ||
@@ -47,20 +58,22 @@ const CLIENT_URLS = (
   .map((x) => x.trim())
   .filter(Boolean);
 
+if (process.env.ELECTRON_APP_ORIGIN) {
+  CLIENT_URLS.push(process.env.ELECTRON_APP_ORIGIN);
+}
+
 /* ==================================
    DIRS
 ================================== */
 
 const ROOT = __dirname;
+const APP_DATA_DIR = process.env.APP_DATA_DIR || ROOT;
 
 const LOGS =
-  path.join(ROOT, "logs");
+  path.join(APP_DATA_DIR, "logs");
 
 const UPLOADS =
-  path.join(
-    ROOT,
-    "uploads"
-  );
+  path.join(APP_DATA_DIR, "uploads");
 
 [LOGS, UPLOADS].forEach(
   (dir) => {
@@ -90,6 +103,10 @@ app.disable(
   "x-powered-by"
 );
 
+// API consumers keep their own short-lived cache; 304 responses carry no JSON
+// body and the frontend treats them as failed source loads.
+app.disable("etag");
+
 app.use(
   helmet({
     crossOriginResourcePolicy:false,
@@ -116,7 +133,11 @@ app.use(
 
         connectSrc:[
           "'self'",
-          ...CLIENT_URLS
+          ...CLIENT_URLS,
+          `http://localhost:${PORT}`,
+          `http://127.0.0.1:${PORT}`,
+          `ws://localhost:${PORT}`,
+          `ws://127.0.0.1:${PORT}`
         ]
       }
     }
@@ -155,6 +176,18 @@ app.use(
   compression()
 );
 
+// API data is refreshed by the client-side hook. Ignore browser validators so
+// list endpoints always return the JSON payload expected by Axios.
+app.use(
+  "/api",
+  (req, res, next) => {
+    delete req.headers["if-none-match"];
+    delete req.headers["if-modified-since"];
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  }
+);
+
 app.use(
   express.json({
     limit: "15mb"
@@ -180,6 +213,21 @@ app.use(
    HELPERS
 ================================== */
 
+function log(...msg) {
+  console.log(
+    "[Server]",
+    new Date().toISOString(),
+    ...msg
+  );
+}
+
+function error(...msg) {
+  console.error(
+    "[Server Error]",
+    new Date().toISOString(),
+    ...msg
+  );
+}
 
 /* ==================================
    REQUEST ID
@@ -571,6 +619,7 @@ app.use(
 
 server.listen(
   PORT,
+  "127.0.0.1",
   () =>
     log(
       `Server On ${PORT}`

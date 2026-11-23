@@ -20,6 +20,7 @@ import {
 
 import { num } from "../utils/numbers";
 import { safeText } from "../utils/strings";
+import { logoOrDefault } from "../utils/branding";
 
 export default function ThermalInvoice({
   open,
@@ -29,8 +30,7 @@ export default function ThermalInvoice({
   const [printing, setPrinting] =
     useState(false);
 
-  if (!open || !invoice)
-    return null;
+  const source = invoice || {};
 
   /* ===============================
      SETTINGS
@@ -55,18 +55,15 @@ export default function ThermalInvoice({
 
   const phone =
     safeText(
-      settings.phone ||
-      "01000000000"
+      settings.phone || ""
     );
 
   const address =
     safeText(
-      settings.address ||
-      "Egypt"
+      settings.address || ""
     );
 
-  const logo =
-    settings.logo || "";
+  const logo = logoOrDefault(settings.logo);
 
   const currency =
     safeText(
@@ -78,28 +75,25 @@ export default function ThermalInvoice({
     settings.printerWidth ||
     "80mm";
 
-  const taxRate =
-    num(
-      settings.tax
-    );
-
   /* ===============================
      DATA
   =============================== */
 
   const items =
-    invoice.items ||
+    source.items ||
     [
       {
         name:
-          invoice.product_name ||
+          source.product_name ||
           "Product",
         qty:
-          invoice.quantity ||
+          source.quantity ||
           1,
         price:
-          invoice.price ||
-          0
+          source.price ?? source.unit_price ?? (
+            num(source.total) /
+            Math.max(1, num(source.quantity) || 1)
+          )
       }
     ];
 
@@ -121,27 +115,19 @@ export default function ThermalInvoice({
 
   const discount =
     num(
-      invoice.discount
+      source.discount
     );
-
-  const tax =
-    (
-      (subTotal -
-        discount) *
-      taxRate
-    ) / 100;
 
   const total =
     num(
-      invoice.total ||
+      source.total ||
         subTotal -
-          discount +
-          tax
+          discount
     );
 
   const paid =
     num(
-      invoice.paid ||
+      source.paid ??
         total
     );
 
@@ -152,22 +138,25 @@ export default function ThermalInvoice({
     );
 
   const billNo =
-    invoice.id ||
+    source.id ||
     Date.now();
 
   const customer =
     safeText(
-      invoice.customer ||
-      invoice.customer_name ||
+      source.customer ||
+      source.customer_name ||
       "Walk-in Customer"
     );
 
+  const customerPhone =
+    safeText(source.customer_phone || source.phone || "");
+
   const dateText =
-    invoice.created_at
+    source.created_at
       ? new Date(
-          invoice.created_at
-        ).toLocaleString()
-      : new Date().toLocaleString();
+          source.created_at
+        ).toLocaleString(document.documentElement.lang === "ar" ? "ar-EG" : "en-US")
+      : new Date().toLocaleString(document.documentElement.lang === "ar" ? "ar-EG" : "en-US");
 
   function money(v) {
     return `${num(v).toFixed(
@@ -215,6 +204,8 @@ Date:${dateText}`,
         key
       );
   }, [onClose]);
+
+  if (!open || !invoice) return null;
 
   function printNow() {
     setPrinting(true);
@@ -311,21 +302,21 @@ Date:${dateText}`,
               SALES INVOICE
             </p>
 
-            <p>
+            {phone && <p>
               <Phone
                 size={11}
                 className="inline"
               />{" "}
               {phone}
-            </p>
+            </p>}
 
-            <p>
+            {address && <p>
               <MapPin
                 size={11}
                 className="inline"
               />{" "}
               {address}
-            </p>
+            </p>}
 
           </div>
 
@@ -355,6 +346,12 @@ Date:${dateText}`,
             {customer}
           </p>
 
+          {customerPhone && (
+            <p>
+              <Phone size={11} className="inline" /> {customerPhone}
+            </p>
+          )}
+
           <hr className="my-2 border-black" />
 
           {/* ITEMS */}
@@ -377,21 +374,14 @@ Date:${dateText}`,
                   key={i}
                   className="mb-2"
                 >
-                  <b>
+                  <b dir="auto">
                     {
                       safeText(item.name)
                     }
                   </b>
 
-                  <div className="flex justify-between">
-                    <span>
-                      {
-                        item.qty
-                      } x{" "}
-                      {money(
-                        item.price
-                      )}
-                    </span>
+                  <div className="flex justify-between" dir="ltr">
+                    <span>{item.qty} × {money(item.price)}</span>
 
                     <span>
                       {money(
@@ -427,20 +417,6 @@ Date:${dateText}`,
                 -{" "}
                 {money(
                   discount
-                )}
-              </span>
-            </div>
-          )}
-
-          {tax >
-            0 && (
-            <div className="flex justify-between">
-              <span>
-                TAX
-              </span>
-              <span>
-                {money(
-                  tax
                 )}
               </span>
             </div>

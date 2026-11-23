@@ -242,8 +242,7 @@ export function exportInvoicePDF(
 
   items.forEach(
     (
-      item,
-      index
+      item
     ) => {
       const total =
         num(

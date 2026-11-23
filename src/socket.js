@@ -55,6 +55,9 @@ function toast(
 
 function getSocketURL() {
 
+  const runtimeBase = window.magicEye?.apiBaseUrl;
+  if (runtimeBase) return runtimeBase.replace(/\/api\/?$/, "");
+
   const env =
     process.env
       .REACT_APP_API_URL;
@@ -79,10 +82,10 @@ function getSocketURL() {
   /* Electron */
 
   if (
-    protocol ===
-    "file:"
+    protocol === "file:" ||
+    protocol === "magic-eye:"
   ) {
-    return "http://localhost:5000";
+    return "http://127.0.0.1:5000";
   }
 
   /* Localhost */
@@ -93,7 +96,7 @@ function getSocketURL() {
       "127.0.0.1"
     ].includes(host)
   ) {
-    return "http://localhost:5000";
+    return "http://127.0.0.1:5000";
   }
 
   /* Production */

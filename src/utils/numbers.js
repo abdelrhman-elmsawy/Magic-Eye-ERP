@@ -1,4 +1,6 @@
-
 export function num(v) {
-  return Number(v) || 0;
+  const n = Number(v);
+  return Number.isFinite(n)
+    ? n
+    : 0;
 }

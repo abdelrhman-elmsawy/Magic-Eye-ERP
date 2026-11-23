@@ -50,6 +50,11 @@ export default function Customers({
     isAdmin(
       user?.role
     );
+  const canAddCustomer =
+    adminAccess ||
+    String(user?.role || "")
+      .trim()
+      .toLowerCase() === "staff";
 
 const limit=10;
 
@@ -513,7 +518,7 @@ id
           </p>
         </div>
 
-        {adminAccess && (
+        {canAddCustomer && (
           <button
             onClick={openAdd}
             className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
@@ -761,7 +766,16 @@ id
         </button>
       </div>
 
-      <Modal />
+      <Modal
+        open={open}
+        setOpen={setOpen}
+        editMode={editMode}
+        form={form}
+        setForm={setForm}
+        loading={loading}
+        save={save}
+        onClose={resetForm}
+      />
     </div>
   );
 }
@@ -797,59 +811,7 @@ function StatCard({
 }
 
 
-function Modal() {
-  const [open, setOpen] =
-    useState(false); // Local state for modal
-
-  const [loading, setLoading] =
-    useState(false); // Local state for loading
-
-  const [editMode, setEditMode] =
-    useState(false); // Local state for editMode
-
-  const [currentId, setCurrentId] =
-    useState(null); // Local state for currentId
-
-  const [form, setForm] =
-    useState({
-      name: "",
-      phone: "",
-      address: ""
-    }); // Local state for form
-
-  // Assuming `addCustomer` and `updateCustomer` are passed as props to the main Customers component
-  // and need to be accessible here, this Modal component should either be nested or receive these as props.
-  // For now, I'll assume `addCustomer` and `updateCustomer` are available via context or prop drilling if this Modal were part of the main Customers component.
-  // Since `Customers` is the component being refactored, the modal logic should be brought inside its scope or be a separate component that takes all necessary props.
-  // For simplicity, I'm defining a placeholder Modal here to fix the JSX structure.
-
-  function resetForm() {
-    setForm({
-      name: "",
-      phone: "",
-      address: ""
-    });
-    setCurrentId(null);
-    setEditMode(false);
-  }
-
-  async function save() {
-    // This is placeholder logic; actual `addCustomer` and `updateCustomer`
-    // would need to be passed down or accessed from context.
-    if (!form.name.trim()) {
-      alert("Customer name required");
-      return;
-    }
-    setLoading(true);
-    try {
-      // await (editMode ? updateCustomer(currentId, form) : addCustomer(form));
-      console.log("Saving customer:", form);
-      setOpen(false);
-      resetForm();
-    } finally {
-      setLoading(false);
-    }
-  }
+function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose }) {
 
   if (!open) return null;
 
@@ -864,9 +826,7 @@ function Modal() {
           </h2>
 
           <button
-            onClick={() =>
-              setOpen(false)
-            }
+            onClick={() => { setOpen(false); onClose?.(); }}
             className="p-2 rounded-xl bg-white/5"
           >
             <X size={18} />

@@ -1,4 +1,6 @@
 import api from "../api";
+import { clean } from "../utils/strings";
+import { num } from "../utils/numbers";
 
 /* =====================================
    CONFIG
@@ -6,17 +8,6 @@ import api from "../api";
 
 const BASE =
   "/purchases";
-
-import { clean } from "../utils/strings"; // Centralized clean utility
-import { num } from "../utils/numbers"; // Centralized num utility
-
-/* =====================================
-   CONFIG
-===================================== */
-
-const BASE =
-  "/purchases";
-
 /* =====================================
    HELPERS
 ===================================== */
@@ -198,20 +189,6 @@ export async function getPurchases(
 }
 
 /* =====================================
-   TODAY
-===================================== */
-
-export async function getTodayPurchases() {
-  return request(
-    () =>
-      api.get(
-        `${BASE}/today`
-      ),
-    "Failed loading today's purchases"
-  );
-}
-
-/* =====================================
    ADD
 ===================================== */
 
@@ -227,28 +204,6 @@ export async function addPurchase(
         )
       ),
     "Failed creating purchase"
-  );
-}
-
-/* =====================================
-   UPDATE
-===================================== */
-
-export async function updatePurchase(
-  id,
-  data
-) {
-  return request(
-    () =>
-      api.put(
-        `${BASE}/${normalizeId(
-          id
-        )}`,
-        payloadOf(
-          data
-        )
-      ),
-    "Failed updating purchase"
   );
 }
 
@@ -276,8 +231,6 @@ export async function deletePurchase(
 
 export default {
   getPurchases,
-  getTodayPurchases,
   addPurchase,
-  updatePurchase,
   deletePurchase
 };

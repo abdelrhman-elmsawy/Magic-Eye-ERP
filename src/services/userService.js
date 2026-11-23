@@ -1,4 +1,6 @@
 import api from "../api";
+import { clean } from "../utils/strings";
+import { num } from "../utils/numbers";
 
 /* =====================================
    CONFIG
@@ -15,26 +17,6 @@ const ALLOWED_ROLES = [
   "accountant",
   "staff"
 ];
-
-import { clean } from "../utils/strings"; // Centralized clean utility
-import { num } from "../utils/numbers"; // Centralized num utility
-
-/* =====================================
-   CONFIG
-===================================== */
-
-const BASE =
-  "/users";
-
-const ALLOWED_ROLES = [
-  "admin",
-  "manager",
-  "cashier",
-  "storekeeper",
-  "accountant",
-  "staff"
-];
-
 /* =====================================
    HELPERS
 ===================================== */

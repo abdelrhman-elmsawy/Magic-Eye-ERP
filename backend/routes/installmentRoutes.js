@@ -182,6 +182,7 @@ router.get(
 router.post(
   "/",
   auth,
+  admin,
   (req, res) => {
     try {
       const customerName =

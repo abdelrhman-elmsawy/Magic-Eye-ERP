@@ -17,6 +17,8 @@ import {
   BadgeAlert
 } from "lucide-react";
 
+import StatCard from "./ui/StatCard";
+
 /* =====================================
    CONFIG
 ===================================== */
@@ -85,31 +87,6 @@ function colorOf(level) {
   };
 }
 
-function Stat({
-  title,
-  value,
-  icon
-}) {
-  return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-slate-400">
-            {title}
-          </p>
-
-          <h3 className="text-2xl font-bold mt-2">
-            {value}
-          </h3>
-        </div>
-
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /* =====================================
    COMPONENT

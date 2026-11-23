@@ -226,6 +226,26 @@ logActivity(
   req.ip
 );
 
+return res.json({
+  success: true,
+  token,
+  user: safeUser(user),
+  message: "Login successful"
+});
+
+} catch (err) {
+  console.error(
+    "Login error:",
+    err
+  );
+
+  return res.status(500).json({
+    success: false,
+    message: "Login failed"
+  });
+}
+  }
+);
 
 /* =======================================
    VERIFY
@@ -249,7 +269,7 @@ router.get(
 router.get(
   "/me",
   auth,
-  (req, res) => {
+  (req, res, next) => {
     try {
       const user = db.get(
         `
@@ -294,7 +314,7 @@ router.get(
 router.post(
   "/change-password",
   auth,
-  async (req, res) => {
+  async (req, res, next) => {
     try {
       const oldPassword =
         clean(

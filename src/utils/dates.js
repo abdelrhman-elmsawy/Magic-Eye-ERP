@@ -1,14 +1,5 @@
 
 // Centralized formatter for consistent date formatting
-const dateFormatter =
-  new Intl.DateTimeFormat(
-    "en-US",
-    {
-      dateStyle: "medium",
-      timeStyle: "short"
-    }
-  );
-
 export function todayDate() {
   const now = new Date();
 
@@ -42,7 +33,9 @@ export function formatDate(v) {
     return "-";
   }
 
-  return dateFormatter.format(
-    date
-  );
+  const locale = document.documentElement.lang === "ar" ? "ar-EG" : "en-US";
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(date);
 }

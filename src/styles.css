@@ -75,6 +75,42 @@ html.light,
       rgba(15, 23, 42, 0.06);
 }
 
+/* Map the Tailwind surface utilities used by the current screens to the
+   active light palette. The app's existing component classes are mostly fixed
+   slate/white utilities, so changing only the root variables is not enough. */
+html[data-theme="light"] [class~="bg-slate-950"],
+html[data-theme="light"] [class~="bg-slate-950/95"] {
+  background-color: var(--bg) !important;
+}
+
+html[data-theme="light"] [class~="bg-slate-900"] {
+  background-color: var(--card) !important;
+}
+
+html[data-theme="light"] [class~="bg-white/5"] {
+  background-color: rgba(15, 23, 42, 0.035) !important;
+}
+
+html[data-theme="light"] [class~="bg-white/10"] {
+  background-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+html[data-theme="light"] [class~="border-white/10"],
+html[data-theme="light"] [class~="border-white/5"] {
+  border-color: var(--line) !important;
+}
+
+html[data-theme="light"] [class~="text-slate-200"],
+html[data-theme="light"] [class~="text-slate-300"],
+html[data-theme="light"] [class~="text-slate-400"],
+html[data-theme="light"] [class~="text-slate-500"] {
+  color: var(--muted) !important;
+}
+
+html[data-theme="light"] [class~="text-white"]:not([class*="bg-indigo-"]):not([class*="bg-red-"]):not([class*="bg-emerald-"]):not([class*="bg-sky-"]):not([class*="bg-blue-"]) {
+  color: var(--text) !important;
+}
+
 /* ==========================================
    RESET
 ========================================== */

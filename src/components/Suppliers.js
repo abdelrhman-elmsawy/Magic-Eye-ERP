@@ -278,110 +278,6 @@ export default function Suppliers({
     );
   }
 
-  /* ===============================
-     MODAL
-  =============================== */
-
-  function Modal() {
-    if (!open)
-      return null;
-
-    return (
-      <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-
-        <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
-
-          <div className="flex items-center justify-between mb-5">
-
-            <h2 className="text-xl font-bold">
-              {editMode
-                ? "Edit Supplier"
-                : "Add Supplier"}
-            </h2>
-
-            <button
-              onClick={() =>
-                setOpen(false)
-              }
-              className="p-2 rounded-xl bg-white/5"
-            >
-              <X size={18} />
-            </button>
-
-          </div>
-
-          <div className="grid gap-4">
-
-            <input
-              className="input"
-              placeholder="Supplier Name"
-              value={form.name}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  name:
-                    e.target.value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Phone"
-              value={form.phone}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  phone:
-                    e.target.value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Company"
-              value={form.company}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  company:
-                    e.target.value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Address"
-              value={form.address}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  address:
-                    e.target.value
-                })
-              }
-            />
-
-            <button
-              disabled={loading}
-              onClick={save}
-              className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold"
-            >
-              {loading
-                ? "Saving..."
-                : "Save Supplier"}
-            </button>
-
-          </div>
-
-        </div>
-
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
 
@@ -613,8 +509,64 @@ export default function Suppliers({
 
       </div>
 
-      <Modal />
+      <SupplierModal
+        open={open}
+        setOpen={setOpen}
+        editMode={editMode}
+        form={form}
+        setForm={setForm}
+        loading={loading}
+        save={save}
+        onClose={resetForm}
+      />
 
+    </div>
+  );
+}
+
+function SupplierModal({
+  open,
+  setOpen,
+  editMode,
+  form,
+  setForm,
+  loading,
+  save,
+  onClose
+}) {
+  if (!open) return null;
+
+  const updateField = (field) => (event) => {
+    const value = event.target.value;
+    setForm((current) => ({ ...current, [field]: value }));
+  };
+
+  function close() {
+    setOpen(false);
+    onClose?.();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+      <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-xl font-bold">
+            {editMode ? "Edit Supplier" : "Add Supplier"}
+          </h2>
+          <button onClick={close} className="p-2 rounded-xl bg-white/5" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="grid gap-4">
+          <input className="input" placeholder="Supplier Name" value={form.name} onChange={updateField("name")} />
+          <input className="input" placeholder="Phone" value={form.phone} onChange={updateField("phone")} />
+          <input className="input" placeholder="Company" value={form.company} onChange={updateField("company")} />
+          <input className="input" placeholder="Address" value={form.address} onChange={updateField("address")} />
+          <button disabled={loading} onClick={save} className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70">
+            {loading ? "Saving..." : "Save Supplier"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

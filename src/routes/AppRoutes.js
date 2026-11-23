@@ -439,9 +439,18 @@ const ROUTES = [
     props: (
       stats,
       actions,
-      user
+      user,
+      setInvoice,
+      theme,
+      setTheme,
+      language,
+      setLanguage
     ) => ({
-      user
+      user,
+      theme,
+      setTheme,
+      language,
+      setLanguage
     })
   }
 ];
@@ -503,7 +512,11 @@ export default function AppRoutes({
   user,
   stats,
   actions,
-  setInvoice
+  setInvoice,
+  theme,
+  setTheme,
+  language,
+  setLanguage
 }) {
   const home =
     getFirstAllowedPage(
@@ -547,7 +560,11 @@ export default function AppRoutes({
                         stats,
                         actions,
                         user,
-                        setInvoice
+                        setInvoice,
+                        theme,
+                        setTheme,
+                        language,
+                        setLanguage
                       )}
                     />
                   </Suspense>

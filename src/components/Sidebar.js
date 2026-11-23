@@ -30,6 +30,7 @@ import {
 import {
   canAccess
 } from "../utils/permissions";
+import { logoOrDefault } from "../utils/branding";
 
 /* =====================================
    MENUS
@@ -114,7 +115,8 @@ const Item = memo(function Item({
   item,
   active,
   collapsed,
-  setPage
+  setPage,
+  language = "en"
 }) {
   return (
     <button
@@ -137,7 +139,7 @@ const Item = memo(function Item({
       {!collapsed && (
         <>
           <span className="flex-1 text-left truncate font-medium">
-            {item.label}
+            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Settings:"الإعدادات"}[item.label] || item.label) : item.label}
           </span>
 
           {active && (
@@ -157,7 +159,8 @@ export default function Sidebar({
   page,
   setPage,
   user,
-  logout
+  logout,
+  language = "en"
 }) {
   const [collapsed, setCollapsed] =
     useState(false);
@@ -174,7 +177,7 @@ export default function Sidebar({
     );
 
   const [logo, setLogo] =
-    useState("");
+    useState(logoOrDefault());
 
   const role =
     user?.role ||
@@ -214,7 +217,7 @@ export default function Sidebar({
       );
 
       setLogo(
-        saved.logo || ""
+        logoOrDefault(saved.logo)
       );
 
       setCollapsed(
@@ -259,6 +262,11 @@ export default function Sidebar({
             role,
             x.key
           )
+      ).map((item) =>
+        String(role).trim().toLowerCase() === "staff" &&
+        item.key === "products"
+          ? { ...item, label: "Sell" }
+          : item
       );
     }, [role]);
 
@@ -352,7 +360,7 @@ export default function Sidebar({
                   </h2>
 
                   <p className="text-xs text-slate-400">
-                    ERP System
+                    {language === "ar" ? "نظام تخطيط موارد المؤسسة" : "ERP System"}
                   </p>
                 </div>
 
@@ -416,14 +424,14 @@ export default function Sidebar({
                     <>
                       <Crown size={13} className="text-amber-400" />
                       <span className="text-xs text-amber-400 uppercase">
-                        Admin
+                        {language === "ar" ? "مدير النظام" : "Admin"}
                       </span>
                     </>
                   ) : (
                     <>
                       <Sparkles size={13} className="text-sky-400" />
                       <span className="text-xs text-sky-400 uppercase">
-                        {role}
+                        {language === "ar" && role.toLowerCase() === "staff" ? "موظف" : role}
                       </span>
                     </>
                   )}
@@ -443,7 +451,7 @@ export default function Sidebar({
 
           {!collapsed && (
             <p className="text-xs uppercase tracking-widest text-slate-500 px-2 mb-3">
-              Navigation
+              {language === "ar" ? "التنقل" : "Navigation"}
             </p>
           )}
 
@@ -456,6 +464,7 @@ export default function Sidebar({
                   page === item.key
                 }
                 collapsed={collapsed}
+                language={language}
                 setPage={(p) => {
                   setPage(p);
                   setMobileOpen(false);
@@ -491,11 +500,17 @@ export default function Sidebar({
             <>
               <div className="mt-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 text-xs text-emerald-300 flex items-center gap-2">
                 <CheckCircle2 size={13} />
-                System Online
+                {language === "ar" ? "النظام متصل" : "System Online"}
               </div>
 
               <p className="text-center text-xs text-slate-500 mt-3">
-                Version 5.0 Premium
+                {language === "ar" ? "الإصدار 5.0.8 المميز" : "Version 5.0.8 Premium"}
+              </p>
+              <p className="text-center text-[10px] leading-4 text-slate-500 mt-2" dir="ltr">
+                © 2026 Abdelrhman Elmsawy
+              </p>
+              <p className="text-center text-[10px] leading-4 text-slate-500" dir={language === "ar" ? "rtl" : "ltr"}>
+                {language === "ar" ? "جميع الحقوق محفوظة" : "All rights reserved"}
               </p>
             </>
           )}

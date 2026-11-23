@@ -1,22 +1,21 @@
 {
   "name": "magic-eye-erp",
-  "version": "5.0.0",
+  "version": "5.0.8",
   "private": true,
   "description": "Magic Eye ERP Desktop Edition",
   "author": "Abdelrhman Elmsawy",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "homepage": "./",
   "main": "electron.js",
-
   "engines": {
     "node": ">=20"
   },
-
   "dependencies": {
     "axios": "^1.7.7",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.9.0",
     "compression": "^1.8.1",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.22.1",
@@ -28,6 +27,7 @@
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",
+    "lodash.escape": "^4.0.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -38,7 +38,6 @@
     "socket.io-client": "^4.8.3",
     "xlsx": "^0.18.5"
   },
-
   "devDependencies": {
     "autoprefixer": "^10.4.20",
     "concurrently": "^9.0.1",
@@ -52,56 +51,55 @@
     "tailwindcss": "^3.4.14",
     "wait-on": "^8.0.1"
   },
-
   "scripts": {
     "start": "react-scripts start",
     "frontend": "react-scripts start",
-    "backend": "nodemon backend/server.js",
-
+    "backend": "nodemon --watch backend --ext js,json backend/server.js",
     "dev": "concurrently \"npm run backend\" \"npm run frontend\"",
-
     "electron-dev": "concurrently \"npm run frontend\" \"wait-on http://localhost:3000 && electron .\"",
-
     "build": "react-scripts build",
-
     "desktop": "npm run build && electron .",
-
     "dist": "npm run build && electron-builder",
-
     "portable": "npm run build && electron-builder --win portable",
-
     "installer": "npm run build && electron-builder --win nsis",
-
     "release": "npm run dist",
-
     "clean": "npx rimraf build dist release-builds"
   },
-
   "build": {
     "appId": "com.magiceye.erp.desktop",
     "productName": "Magic Eye ERP",
-
+    "copyright": "Copyright © 2026 Abdelrhman Elmsawy. All rights reserved.",
     "asar": true,
     "compression": "maximum",
-
     "directories": {
       "output": "dist"
     },
-
     "files": [
       "build/**/*",
-      "backend/**/*",
+      "backend/server.js",
+      "backend/db.js",
+      "backend/routes/**/*.js",
+      "backend/middleware/**/*.js",
+      "backend/utils/**/*.js",
+      "backend/validators/**/*.js",
       "electron.js",
       "preload.js",
       "package.json",
-      "!**/*.log",
+      "!backend/.env",
+      "!backend/database*",
+      "backend/database-seed.db",
+      "!backend/backups/**/*",
+      "!backend/logs/**/*",
+      "!backend/uploads/**/*",
+      "!backend/node_modules/**/*",
       "!node_modules/.cache/**/*"
     ],
-
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**/*"
+    ],
     "extraMetadata": {
       "main": "electron.js"
     },
-
     "win": {
       "icon": "public/favicon.ico",
       "target": [
@@ -109,11 +107,9 @@
         "nsis"
       ]
     },
-
     "portable": {
       "artifactName": "Magic-Eye-ERP-Portable.exe"
     },
-
     "nsis": {
       "oneClick": false,
       "allowElevation": true,
@@ -127,14 +123,12 @@
       "uninstallerIcon": "public/favicon.ico"
     }
   },
-
   "browserslist": {
     "production": [
       ">0.2%",
       "not dead",
       "not op_mini all"
     ],
-
     "development": [
       "last 1 chrome version",
       "last 1 firefox version",

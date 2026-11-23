@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   ChevronRight
 } from "lucide-react";
+import { logoOrDefault } from "../utils/branding";
 
 const Stat = memo(function Stat({
   icon,
@@ -51,7 +52,7 @@ const Stat = memo(function Stat({
 });
 
 const LiveClock =
-  memo(function LiveClock() {
+  memo(function LiveClock({ language = "en" }) {
     const [now, setNow] =
       useState(
         new Date()
@@ -78,8 +79,8 @@ const LiveClock =
         icon={
           <Clock3 size={16} />
         }
-        value={now.toLocaleTimeString()}
-        label={now.toLocaleDateString()}
+        value={now.toLocaleTimeString(language === "ar" ? "ar-EG" : "en-US")}
+        label={now.toLocaleDateString(language === "ar" ? "ar-EG" : "en-US")}
       />
     );
   });
@@ -92,6 +93,7 @@ export default function Topbar({
   users = [],
   theme = "dark",
   setTheme,
+  language = "en",
   onProfile,
   onSecurity,
   onPreferences
@@ -102,7 +104,7 @@ export default function Topbar({
     );
 
   const [logo, setLogo] =
-    useState("");
+    useState(logoOrDefault());
 
   const [search, setSearch] =
     useState("");
@@ -140,7 +142,7 @@ export default function Topbar({
       );
 
       setLogo(
-        s.logo || ""
+        logoOrDefault(s.logo)
       );
     } catch {}
   }, []);
@@ -354,7 +356,7 @@ export default function Topbar({
 
             <div className="min-w-0">
               <p className="text-sm text-slate-400">
-                Welcome back
+                {language === "ar" ? "مرحبًا بعودتك" : "Welcome back"}
               </p>
 
               <h2 className="font-bold text-lg truncate">
@@ -455,13 +457,16 @@ export default function Topbar({
                     : "dark"
                 )
               }
-              className="w-11 h-11 rounded-2xl bg-white/5"
+              type="button"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
             >
               {theme ===
               "dark" ? (
-                <Sun size={16} />
+                <Sun size={18} className="shrink-0" />
               ) : (
-                <Moon size={16} />
+                <Moon size={18} className="shrink-0" />
               )}
             </button>
 
@@ -479,13 +484,16 @@ export default function Topbar({
                     !showAlerts
                   )
                 }
-                className="w-11 h-11 rounded-2xl bg-white/5 relative"
+                type="button"
+                aria-label="Notifications"
+                aria-expanded={showAlerts}
+                className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
               >
-                <Bell size={16} />
+                <Bell size={18} className="shrink-0" />
 
                 {unread >
                   0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-[10px] grid place-items-center">
+                  <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-[10px] grid place-items-center">
                     {unread}
                   </span>
                 )}
@@ -651,7 +659,7 @@ export default function Topbar({
           label="Low Stock"
         />
 
-        <LiveClock />
+        <LiveClock language={language} />
 
       </div>
 
@@ -661,17 +669,17 @@ export default function Topbar({
 
         <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm flex items-center gap-2">
           <CheckCircle2 size={16} />
-          System Healthy
+          {language === "ar" ? "النظام يعمل جيدًا" : "System Healthy"}
         </div>
 
         <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/10 px-4 py-3 text-sm flex items-center gap-2">
           <TrendingUp size={16} />
-          Business Growing
+          {language === "ar" ? "النشاط التجاري ينمو" : "Business Growing"}
         </div>
 
         <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm flex items-center gap-2">
           <Activity size={16} />
-          {activeInstallments.length} Active Installments
+          {language === "ar" ? `${activeInstallments.length} أقساط نشطة` : `${activeInstallments.length} Active Installments`}
         </div>
 
       </div>

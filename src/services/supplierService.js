@@ -1,4 +1,5 @@
 import api from "../api";
+import { clean } from "../utils/strings";
 
 /* =====================================
    CONFIG
@@ -6,17 +7,6 @@ import api from "../api";
 
 const BASE =
   "/suppliers";
-
-import { clean } from "../utils/strings"; // Centralized clean utility
-import { num } from "../utils/numbers"; // Centralized num utility
-
-/* =====================================
-   CONFIG
-===================================== */
-
-const BASE =
-  "/suppliers";
-
 /* =====================================
    HELPERS
 ===================================== */
@@ -250,15 +240,8 @@ export async function searchSuppliers(
 export async function getSupplierStats(
   id
 ) {
-  return request(
-    () =>
-      api.get(
-        `${BASE}/${normalizeId(
-          id
-        )}/stats`
-      ),
-    "Failed loading supplier stats"
-  );
+  const supplier = await getSupplier(id);
+  return supplier?.stats ?? null;
 }
 
 /* =====================================

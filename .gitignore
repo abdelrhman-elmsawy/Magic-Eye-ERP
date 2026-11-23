@@ -111,3 +111,12 @@ backups/
 # ==================================
 
 vite.svg
+.aider*
+
+# Exclude Wolf tool files
+.wolf/
+
+# Local database files
+backend/database*.db
+backend/database*.db-shm
+backend/database*.db-wal

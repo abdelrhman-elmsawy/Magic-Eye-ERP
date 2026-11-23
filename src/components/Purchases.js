@@ -60,6 +60,22 @@ timeStyle:"short"
 INSIDE COMPONENT
 =========================== */
 
+export default function Purchases({
+  user,
+  purchases = [],
+  suppliers = [],
+  addPurchase,
+  deletePurchase
+}) {
+const [search, setSearch] = useState("");
+const [filter, setFilter] = useState("all");
+const [page, setPage] = useState(1);
+const [open, setOpen] = useState(false);
+const [loading, setLoading] = useState(false);
+const [form, setForm] = useState({ supplier_id: "", product_name: "", quantity: "", cost_price: "", price: "" });
+const limit = 10;
+const isAdmin = ["admin", "owner", "superadmin"].includes(user?.role);
+
 const dates=
 useMemo(()=>{
 
@@ -227,6 +243,8 @@ page
 
 );
 
+const pages = Math.max(1, Math.ceil(filtered.length / limit));
+
 /* ===========================
 ESTIMATION
 =========================== */
@@ -334,9 +352,13 @@ setLoading(
 true
 );
 
-await addPurchase?.(
+const result = await addPurchase?.(
 form
 );
+
+if (!result?.success) {
+  return;
+}
 
 resetForm();
 
@@ -406,59 +428,6 @@ false
     });
   }
 
-  function formatDate(v) {
-    if (!v) return "-";
-
-    return new Date(
-      v
-    ).toLocaleString();
-  }
-
-  async function save() {
-    if (
-      !form.supplier_id
-    ) {
-      alert(
-        "Supplier required"
-      );
-      return;
-    }
-
-    if (
-      !form.product_name.trim()
-    ) {
-      alert(
-        "Product required"
-      );
-      return;
-    }
-
-    if (
-      num(
-        form.quantity
-      ) <= 0
-    ) {
-      alert(
-        "Invalid quantity"
-      );
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      await addPurchase?.(
-        form
-      );
-
-      resetForm();
-      setOpen(false);
-
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function remove(id) {
     const ok =
       window.confirm(
@@ -472,14 +441,6 @@ false
       id
     );
   }
-
-  const estimated =
-    num(
-      form.quantity
-    ) *
-    num(
-      form.cost_price
-    );
 
   /* =====================================
      UI
@@ -594,9 +555,11 @@ false
             onClick={() =>
               window.print()
             }
-            className="flex-1 h-11 rounded-2xl bg-white/10"
+            aria-label="Print purchases"
+            className="flex-1 h-11 rounded-2xl bg-white/10 flex items-center justify-center gap-2"
           >
             <Printer size={16} />
+            Print
           </button>
 
           {isAdmin && (
@@ -604,9 +567,11 @@ false
               onClick={() =>
                 setOpen(true)
               }
-              className="flex-1 h-11 rounded-2xl bg-indigo-600"
+              aria-label="Add purchase"
+              className="flex-1 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center gap-2"
             >
               <Plus size={16} />
+              Add Purchase
             </button>
           )}
 
@@ -734,8 +699,32 @@ false
 
       </div>
 
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form onSubmit={(event) => { event.preventDefault(); save(); }} className="w-full max-w-xl space-y-4 rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">Record purchase</h2>
+              <button type="button" onClick={() => setOpen(false)} className="rounded-xl p-2 text-slate-400 hover:bg-white/10"><X size={18} /></button>
+            </div>
+            <select required value={form.supplier_id} onChange={(event) => setForm({ ...form, supplier_id: event.target.value })} className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3">
+              <option value="">Choose supplier</option>
+              {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+            </select>
+            <input required value={form.product_name} onChange={(event) => setForm({ ...form, product_name: event.target.value })} placeholder="Product name or model" className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <input required type="number" min="1" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} placeholder="Quantity" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" />
+              <input required type="number" min="0.01" step="0.01" value={form.cost_price} onChange={(event) => setForm({ ...form, cost_price: event.target.value })} placeholder="Unit cost" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" />
+              <input required type="number" min="0.01" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Selling price" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" />
+            </div>
+            <p className="text-sm text-slate-400">Purchase total: {money(estimated)}</p>
+            <button disabled={loading} type="submit" className="h-11 w-full rounded-xl bg-indigo-600 font-semibold disabled:opacity-60">{loading ? "Saving..." : "Save purchase and update stock"}</button>
+          </form>
+        </div>
+      )}
+
     </div>
   );
+}
 
 
 /* =====================================

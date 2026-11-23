@@ -107,13 +107,39 @@ Protected routes with secure login.
 
 - Electron.js
 
+## Run locally
+
+From the `frontend/` directory, install dependencies and start both the API and React app:
+
+```bash
+npm install
+npm run dev
+```
+
+The React app runs at `http://localhost:3000` and the API listens on `127.0.0.1:5000`. The API creates a local SQLite database on first start. Set `ADMIN_USER` and `ADMIN_PASS` in `backend/.env` before the first start to choose the initial administrator credentials; otherwise the API prints a generated password in its startup log.
+
+## Windows handoff
+
+Run `npm run dist` from `frontend/` to build both Windows deliverables:
+
+- `dist/Magic-Eye-ERP-Setup.exe` — guided installer.
+- `dist/Magic-Eye-ERP-Portable.exe` — portable app.
+
+On a fresh desktop install, the first launch copies a clean database seed into Electron's per-user application data folder, creates only the administrator account, and shows its generated password once in a startup dialog. Save it before dismissing the dialog. The database starts with no products, customers, suppliers, sales, purchases or installments. `.env`, secrets, live development databases and database backups are not bundled. Later launches use the per-user database and keep its data and credentials; installing an update does not erase an existing shop's records.
+
+USB barcode readers that type the scanned code and send Enter work with the product scanner field. Invoice layout was reviewed in the app; verify alignment and paper size with the actual receipt printer before the shop starts printing. The Windows builds are not digitally signed, so Windows may identify the publisher as unknown until a code-signing certificate is applied.
+
+The app displays publisher and copyright information for **Abdelrhman Elmsawy** in Settings and the sidebar. The portfolio link opens in the external browser. Windows executable metadata also includes the copyright notice; the app remains unsigned until a code-signing certificate is configured.
+
 ---
 
 # 📂 Project Structure
 
 ```bash
 frontend/
-backend/
-electron.js
-package.json
-README.md
+  backend/
+  electron.js
+  src/
+  public/
+  package.json
+  README.md

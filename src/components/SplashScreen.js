@@ -130,7 +130,7 @@ export default function SplashScreen({
         {/* FOOTER */}
 
         <div className="mt-6 text-[11px] text-slate-500">
-          Version 5.0 Premium
+          Version 5.0.8 Premium
         </div>
 
       </div>

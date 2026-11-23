@@ -1,5 +1,5 @@
 import api from "../api";
-
+import { clean } from "../utils/strings";
 /* =====================================
    CONFIG
 ===================================== */
@@ -10,12 +10,6 @@ const BASE =
 /* =====================================
    HELPERS
 ===================================== */
-
-function clean(v) {
-  return String(
-    v || ""
-  ).trim();
-}
 
 function normalizeId(id) {
   return encodeURIComponent(

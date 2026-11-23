@@ -19,6 +19,8 @@ import MainLayout from "./layouts/MainLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
 
 import api from "./api";
+import { applyTheme } from "./utils/theme";
+import { applyArabicTranslations } from "./utils/localization";
 
 /* =====================================
    LAZY IMPORTS
@@ -60,14 +62,13 @@ function isElectron(){
 
 return (
 
-window.location
-.protocol
+[
+"file:",
+"magic-eye:"
+].includes(
+window.location.protocol
 
-===
-
-"file:"
-
-);
+));
 
 }
 
@@ -192,18 +193,7 @@ BrowserRouter
 /* THEME */
 
 useEffect(()=>{
-
-const root=
-document.documentElement;
-
-root.classList.remove(
-"dark",
-"light"
-);
-
-root.classList.add(
-theme
-);
+applyTheme(theme === "dark");
 
 localStorage.setItem(
 "theme",
@@ -245,6 +235,22 @@ language
 language
 ]);
 
+/* Keep visible interface copy in sync with the selected language, including lazy pages. */
+useEffect(()=>{
+const root=document.getElementById("root");
+if(!root) return;
+const translateSubtree=applyArabicTranslations(language,root);
+const observer=new MutationObserver(records=>{
+for(const record of records){
+if(record.type==="characterData") translateSubtree(record.target);
+else if(record.type==="attributes") translateSubtree(record.target);
+else record.addedNodes.forEach(translateSubtree);
+}
+});
+observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});
+return()=>observer.disconnect();
+},[language]);
+
 /* EVENTS */
 
 useEffect(()=>{
@@ -259,6 +265,9 @@ null
 localStorage.removeItem(
 "user"
 );
+        localStorage.removeItem(
+          "token"
+        );
 
 };
 
@@ -294,8 +303,9 @@ const res=
 await api.get(
 "/auth/me",
 {
-signal:
-controller.signal
+    signal:
+    controller.signal,
+    _skipAuthLogout: true
 }
 );
 
@@ -333,6 +343,15 @@ err.name
 localStorage.removeItem(
 "user"
 );
+
+if (
+err.response?.status === 401 ||
+err.response?.status === 403
+) {
+localStorage.removeItem(
+"token"
+);
+}
 
 setUser(
 null

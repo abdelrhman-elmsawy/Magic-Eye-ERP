@@ -267,14 +267,17 @@ export default function LoginPage({
       const user =
         res.data
           ?.user;
+      const token =
+        res.data
+          ?.token;
 
-      if (
-        !user
-      ) {
+      if (!user || !token) {
         throw new Error(
           "Invalid server response"
         );
       }
+
+      localStorage.setItem("token", token);
 
       localStorage.setItem(
         "user",
@@ -301,12 +304,7 @@ export default function LoginPage({
       ) {
         setUser(user);
 
-        navigate(
-          "/dashboard",
-          {
-            replace: true
-          }
-        );
+  navigate(getHomePage(user.role));
       }
 
     } catch (
@@ -611,7 +609,7 @@ export default function LoginPage({
           </button>
 
           <div className="text-center text-xs text-slate-500 mt-6">
-            Magic Eye ERP v5.0 Premium
+            Magic Eye ERP v5.0.8 Premium
           </div>
 
         </form>

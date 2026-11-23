@@ -21,11 +21,14 @@ const ToastContext =
   createContext(null);
 
 function uid() {
-  return (
-    crypto?.randomUUID?.() ||
-    Date.now() +
-      Math.random()
-  );
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random()}`;
 }
 
 export function ToastProvider({

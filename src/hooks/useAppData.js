@@ -34,7 +34,7 @@ function createEmptyStats() {
 const SOURCES = [
   {
     page: "products",
-    url: "/products",
+    url: "/products?limit=500",
     key: "products"
   },
   {
@@ -157,15 +157,11 @@ export default function useAppData(
 
         /* CACHE */
 
-        if(
-
-          cacheRef.current.data &&
-
-          now -
-          cacheRef.current.time <
-          CACHE_TIME
-
-        ){
+if (
+  !silent &&
+  cacheRef.current.data &&
+  now - cacheRef.current.time < CACHE_TIME
+) {
 
           safeSet(
             setStats,
@@ -218,6 +214,38 @@ export default function useAppData(
 
             return;
 
+          }
+
+const allowed =
+  SOURCES.filter(
+    (source) =>
+      canAccess(
+        user?.role,
+        source.page
+      )
+  );
+
+const results =
+  await Promise.allSettled(
+    allowed.map(
+      (source) =>
+        api.get(
+          source.url,
+          {
+            signal:
+              abortRef.current.signal
+          }
+        )
+    )
+  );
+
+          // Ignore results from requests aborted by a newer refresh or by a
+          // React StrictMode remount; stale empty data must not replace fresh data.
+          if (
+            requestId !== requestIdRef.current ||
+            !mountedRef.current
+          ) {
+            return;
           }
 
           const next =

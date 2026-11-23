@@ -106,6 +106,32 @@ LIMIT 1
 
 }
 
+function hideCostPriceForStaff(
+  product,
+  role
+) {
+  if (
+    String(role || "")
+      .trim()
+      .toLowerCase() !== "staff"
+  ) {
+    return product;
+  }
+
+  if (Array.isArray(product)) {
+    return product.map(
+      ({ cost_price, ...safeProduct }) => safeProduct
+    );
+  }
+
+  if (!product || typeof product !== "object") {
+    return product;
+  }
+
+  const { cost_price, ...safeProduct } = product;
+  return safeProduct;
+}
+
 /* ==========================================
    GET PRODUCTS
 ========================================== */
@@ -226,7 +252,7 @@ return res.json({
 
 success:true,
 
-data:rows,
+data:hideCostPriceForStaff(rows, req.user.role),
 
 pagination:{
 
@@ -267,6 +293,52 @@ message:
 ========================================== */
 
 router.get(
+  "/lookup/barcode",
+  auth,
+  (req, res) => {
+    const barcode = clean(req.query.code);
+
+    if (!barcode) {
+      return res.status(400).json({
+        success: false,
+        message: "Barcode is required"
+      });
+    }
+
+    try {
+      const product = db.get(
+        `
+        SELECT
+          id,
+          name,
+          barcode,
+          category,
+          price,
+          cost_price,
+          quantity,
+          min_quantity
+        FROM products
+        WHERE barcode=?
+        LIMIT 1
+        `,
+        [barcode]
+      );
+
+      return res.json({
+        success: true,
+        data: hideCostPriceForStaff(product || null, req.user.role)
+      });
+    } catch (err) {
+      console.error("Barcode lookup error:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to look up barcode"
+      });
+    }
+  }
+);
+
+router.get(
 "/:id",
 auth,
 
@@ -304,7 +376,7 @@ return res.json({
 
 success:true,
 
-data:row
+data:hideCostPriceForStaff(row, req.user.role)
 
 });
 
@@ -464,6 +536,74 @@ router.post(
 /* ==========================================
    UPDATE
 ========================================== */
+
+router.put(
+  "/:id/stock",
+  auth,
+  admin,
+  required("quantity"),
+  isNumber("quantity"),
+  min("quantity", 1),
+  max("quantity", 999999),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const amount = num(req.body.quantity);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product id"
+      });
+    }
+
+    const product = getProduct(id);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found"
+      });
+    }
+
+    try {
+      const update = db.run(
+        `
+        UPDATE products
+        SET quantity=quantity+?
+        WHERE id=? AND quantity+?<=999999
+        `,
+        [amount, id, amount]
+      );
+
+      if (!update.changes) {
+        const current = getProduct(id);
+        return res.status(current ? 400 : 404).json({
+          success: false,
+          message: current
+            ? "Stock quantity cannot exceed 999999"
+            : "Product not found"
+        });
+      }
+
+      const updatedProduct = getProduct(id);
+
+      logActivity(req.user, "ADD_PRODUCT_STOCK", `${product.name} +${amount}`, req.ip);
+      emit(req);
+
+      return res.json({
+        success: true,
+        quantity: updatedProduct.quantity,
+        message: "Stock increased successfully"
+      });
+    } catch (err) {
+      console.error("Update product stock error:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update product stock"
+      });
+    }
+  }
+);
 
 router.put(
 "/:id",
@@ -683,6 +823,76 @@ message:
 }
 
 }
+);
+
+/* ==========================================
+   DELETE
+========================================== */
+
+router.delete(
+  "/:id",
+  auth,
+  admin,
+  (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product id"
+      });
+    }
+
+    const product = getProduct(id);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found"
+      });
+    }
+
+    try {
+      const remove = db.transaction(() => {
+        const history = db.get(
+          `
+          SELECT
+            EXISTS(SELECT 1 FROM sales WHERE product_id=? OR LOWER(product_name)=LOWER(?)) AS has_sales,
+            EXISTS(SELECT 1 FROM purchases WHERE product_id=? OR LOWER(product_name)=LOWER(?)) AS has_purchases
+          `,
+          [id, product.name, id, product.name]
+        );
+
+        if (history.has_sales || history.has_purchases) {
+          return false;
+        }
+
+        db.run("DELETE FROM products WHERE id=?", [id]);
+        return true;
+      }).immediate;
+
+      if (!remove()) {
+        return res.status(409).json({
+          success: false,
+          message: "Cannot delete a product with sales or purchase history"
+        });
+      }
+
+      logActivity(req.user, "DELETE_PRODUCT", product.name, req.ip);
+      emit(req);
+
+      return res.json({
+        success: true,
+        message: "Product deleted successfully"
+      });
+    } catch (err) {
+      console.error("Delete product error:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete product"
+      });
+    }
+  }
 );
 
 module.exports=

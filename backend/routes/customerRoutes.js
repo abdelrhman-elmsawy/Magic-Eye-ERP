@@ -389,6 +389,7 @@ router.post(
 router.put(
   "/:id",
   auth,
+  admin,
   (req, res) => {
     try {
       const id = num(

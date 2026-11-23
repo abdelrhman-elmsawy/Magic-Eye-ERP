@@ -198,15 +198,14 @@ export default function useCrudActions(
   const createAction =
     useCallback(
       (
+        key,
         fn,
         successMsg
       ) =>
         async (
           ...args
         ) => {
-          const actionName =
-            fn?.name ||
-            "operation";
+          const actionName = key;
 
           if (
             loadingRef
@@ -319,6 +318,7 @@ export default function useCrudActions(
 
           map[key] =
             createAction(
+              key,
               fn,
               message
             );

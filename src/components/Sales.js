@@ -16,15 +16,14 @@ import {
   ChevronRight,
   Receipt,
   ShoppingCart,
-  ScanLine,
   Sparkles,
   Clock3
 } from "lucide-react";
 
-```
-```javascript
-src\components\Sales.js
-<<<<<<< SEARCH
+import { num } from "../utils/numbers";
+import { money } from "../utils/money";
+import { formatDate } from "../utils/dates";
+
   function Card({
     title,
     value,
@@ -437,13 +436,6 @@ export default function Sales({
                           className="p-2 rounded-xl bg-sky-600/20"
                         >
                           <Printer size={16} />
-                        </button>
-
-                        <button
-                          title="Scanner"
-                          className="p-2 rounded-xl bg-violet-600/20"
-                        >
-                          <ScanLine size={16} />
                         </button>
 
                         {isAdmin && (

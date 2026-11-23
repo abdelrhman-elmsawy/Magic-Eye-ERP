@@ -12,15 +12,21 @@ import {
   Upload,
   RotateCcw,
   CheckCircle2,
-  Image
+  Image,
+  ExternalLink
 } from "lucide-react";
+
+import api from "../api";
+import { logoOrDefault } from "../utils/branding";
 
 const DEFAULTS = {
   company_name:
     "Magic Eye Store",
   logo: "",
+  phone: "",
+  address: "",
   theme: "dark",
-  language: "en"
+  language: "ar"
 };
 
 export default function SettingsPage({
@@ -36,6 +42,8 @@ export default function SettingsPage({
 
   const [logo, setLogo] =
     useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
 
   const [saving, setSaving] =
     useState(false);
@@ -48,34 +56,58 @@ export default function SettingsPage({
   ========================= */
 
   useEffect(() => {
+    let active = true;
+    let cached = {};
+
     try {
       const raw =
         localStorage.getItem(
           "app_settings"
         );
 
-      if (!raw) return;
-
-      const data =
-        JSON.parse(raw);
-
-      setCompanyName(
-        data.company_name ||
-          DEFAULTS.company_name
-      );
-
-      setLogo(
-        data.logo || ""
-      );
-
+      cached = raw ? JSON.parse(raw) : {};
     } catch {}
+
+    const applySettings = (data = {}) => {
+      if (!active) return;
+      setCompanyName(data.company_name || DEFAULTS.company_name);
+      setLogo(data.logo || "");
+      setPhone(data.phone || "");
+      setAddress(data.address || "");
+    };
+
+    applySettings(cached);
+
+    api.get("/system/settings")
+      .then((response) => {
+        const remote = response?.data?.data || {};
+        const data = {
+          ...cached,
+          ...remote,
+          company_name:
+            remote.company_name && remote.company_name !== DEFAULTS.company_name
+              ? remote.company_name
+              : cached.company_name || remote.company_name || DEFAULTS.company_name,
+          logo: remote.logo || cached.logo || "",
+          phone: remote.phone || cached.phone || "",
+          address: remote.address || cached.address || ""
+        };
+
+        applySettings(data);
+        localStorage.setItem("app_settings", JSON.stringify(data));
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   /* =========================
      SAVE
   ========================= */
 
-  function saveSettings() {
+  async function saveSettings() {
     setSaving(true);
 
     const payload = {
@@ -83,36 +115,29 @@ export default function SettingsPage({
         companyName.trim() ||
         DEFAULTS.company_name,
       logo,
+      phone: phone.trim(),
+      address: address.trim(),
       theme,
       language
     };
 
-    localStorage.setItem(
-      "app_settings",
-      JSON.stringify(
-        payload
-      )
-    );
-
-    setTimeout(() => {
-      setSaving(false);
+    try {
+      await api.put("/system/settings", payload);
+      localStorage.setItem("app_settings", JSON.stringify(payload));
       setSaved(true);
-
-      setTimeout(
-        () =>
-          setSaved(
-            false
-          ),
-        1800
-      );
-    }, 500);
+      setTimeout(() => setSaved(false), 1800);
+    } catch {
+      return;
+    } finally {
+      setSaving(false);
+    }
   }
 
   /* =========================
      RESET
   ========================= */
 
-  function resetSettings() {
+  async function resetSettings() {
     const ok =
       window.confirm(
         "Reset all settings?"
@@ -120,15 +145,24 @@ export default function SettingsPage({
 
     if (!ok) return;
 
-    localStorage.removeItem(
-      "app_settings"
-    );
+    setSaving(true);
+
+    try {
+      await api.post("/system/reset-settings");
+    } catch {
+      setSaving(false);
+      return;
+    }
+
+    localStorage.removeItem("app_settings");
 
     setCompanyName(
       DEFAULTS.company_name
     );
 
     setLogo("");
+    setPhone("");
+    setAddress("");
 
     setTheme(
       DEFAULTS.theme
@@ -137,6 +171,8 @@ export default function SettingsPage({
     setLanguage(
       DEFAULTS.language
     );
+
+    setSaving(false);
   }
 
   /* =========================
@@ -195,6 +231,8 @@ export default function SettingsPage({
             "الإعدادات",
           company:
             "اسم الشركة",
+          phone: "هاتف المحل",
+          address: "عنوان المحل",
           theme:
             "المظهر",
           lang:
@@ -214,13 +252,19 @@ export default function SettingsPage({
           reset:
             "إعادة الضبط",
           done:
-            "تم الحفظ"
+            "تم الحفظ",
+          about: "حول البرنامج",
+          publisher: "الناشر والمطور",
+          rights: "جميع الحقوق محفوظة",
+          portfolio: "زيارة البورتفوليو"
         }
       : {
           title:
             "Settings",
           company:
             "Company Name",
+          phone: "Business Phone",
+          address: "Store Address",
           theme:
             "Theme",
           lang:
@@ -240,7 +284,11 @@ export default function SettingsPage({
           reset:
             "Reset Settings",
           done:
-            "Saved Successfully"
+            "Saved Successfully",
+          about: "About this app",
+          publisher: "Publisher & Developer",
+          rights: "All rights reserved",
+          portfolio: "Visit portfolio"
         };
 
   return (
@@ -281,6 +329,17 @@ export default function SettingsPage({
               className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
             />
 
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block mb-2 text-sm text-slate-400">{t.phone}</label>
+            <input dir="auto" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 px-4" />
+          </div>
+          <div>
+            <label className="block mb-2 text-sm text-slate-400">{t.address}</label>
+            <input dir="auto" value={address} onChange={(e) => setAddress(e.target.value)} className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 px-4" />
           </div>
         </div>
 
@@ -399,14 +458,16 @@ export default function SettingsPage({
 
           {logo ? (
             <img
-              src={logo}
+              src={logoOrDefault(logo)}
               alt="logo"
               className="w-20 h-20 rounded-2xl mt-3 object-cover"
             />
           ) : (
-            <div className="w-20 h-20 rounded-2xl mt-3 bg-white/5 grid place-items-center">
-              <Image size={18} />
-            </div>
+            <img
+              src={logoOrDefault("")}
+              alt="Magic Eye default logo"
+              className="w-20 h-20 rounded-2xl mt-3 object-cover"
+            />
           )}
 
         </div>
@@ -448,6 +509,26 @@ export default function SettingsPage({
         )}
 
       </div>
+
+      <section className="rounded-3xl border border-white/10 bg-white/5 p-6" aria-labelledby="app-about-title">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm text-slate-400">{t.about}</p>
+            <h2 id="app-about-title" className="mt-1 text-lg font-semibold">Magic Eye ERP <span className="text-sm font-normal text-slate-400">5.0.3</span></h2>
+            <p className="mt-2 text-sm text-slate-300">{t.publisher}: <span className="font-medium text-white">Abdelrhman Elmsawy</span></p>
+            <p className="mt-1 text-xs text-slate-400">© 2026 Abdelrhman Elmsawy · {t.rights}</p>
+          </div>
+          <a
+            href="https://abdelrhman-elmsawy.github.io/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-medium transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+          >
+            {t.portfolio}
+            <ExternalLink size={15} aria-hidden="true" />
+          </a>
+        </div>
+      </section>
     </div>
   );
 }

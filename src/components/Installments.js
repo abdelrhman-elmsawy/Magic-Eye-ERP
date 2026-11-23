@@ -349,156 +349,6 @@ months
   }
 
   /* =====================================
-     MODAL
-  ===================================== */
-
-  function Modal() {
-    if (!open)
-      return null;
-
-    return (
-      <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-        <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
-
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-xl font-bold">
-              Add Plan
-            </h2>
-
-            <button
-              onClick={() =>
-                setOpen(
-                  false
-                )
-              }
-              className="p-2 rounded-xl bg-white/5"
-            >
-              <X
-                size={18}
-              />
-            </button>
-          </div>
-
-          <div className="grid gap-4">
-
-            <input
-              className="input"
-              placeholder="Customer Name"
-              value={
-                form.customer_name
-              }
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  customer_name:
-                    e.target
-                      .value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Phone"
-              value={
-                form.phone
-              }
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  phone:
-                    e.target
-                      .value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Product"
-              value={
-                form.product_name
-              }
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  product_name:
-                    e.target
-                      .value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Total Price"
-              value={
-                form.total
-              }
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  total:
-                    e.target
-                      .value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Paid"
-              value={
-                form.paid
-              }
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  paid:
-                    e.target
-                      .value
-                })
-              }
-            />
-
-            <input
-              className="input"
-              placeholder="Months"
-              value={
-                form.months
-              }
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  months:
-                    e.target
-                      .value
-                })
-              }
-            />
-
-            <button
-              disabled={
-                loading
-              }
-              onClick={
-                save
-              }
-              className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70"
-            >
-              {loading
-                ? "Saving..."
-                : "Save Plan"}
-            </button>
-
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
-  /* =====================================
      RENDER
   ===================================== */
 
@@ -586,11 +436,10 @@ months
 
           {isAdmin && (
             <button
-              onClick={() =>
-                setOpen(
-                  true
-                )
-              }
+              onClick={() => {
+                resetForm();
+                setOpen(true);
+              }}
               className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold flex items-center justify-center gap-2"
             >
               <Plus size={18} />
@@ -816,7 +665,29 @@ months
 
       </div>
 
-      <Modal />
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-xl font-bold">Add Plan</h2>
+              <button onClick={() => { setOpen(false); resetForm(); }} className="p-2 rounded-xl bg-white/5" aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="grid gap-4">
+              <input className="input" placeholder="Customer Name" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} />
+              <input className="input" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <input className="input" placeholder="Product" value={form.product_name} onChange={(e) => setForm({ ...form, product_name: e.target.value })} />
+              <input className="input" inputMode="decimal" type="number" min="0" placeholder="Total Price" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
+              <input className="input" inputMode="decimal" type="number" min="0" placeholder="Paid" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} />
+              <input className="input" inputMode="numeric" type="number" min="1" step="1" placeholder="Months" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })} />
+              <button disabled={loading} onClick={save} className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70">
+                {loading ? "Saving..." : "Save Plan"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

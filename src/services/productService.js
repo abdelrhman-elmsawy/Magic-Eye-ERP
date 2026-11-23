@@ -1,4 +1,6 @@
 import api from "../api";
+import { clean } from "../utils/strings";
+import { num } from "../utils/numbers";
 
 /* =====================================
    CONFIG
@@ -9,20 +11,6 @@ const PRODUCT_BASE =
 
 const SALES_BASE =
   "/sales";
-
-import { clean } from "../utils/strings"; // Centralized clean utility
-import { num } from "../utils/numbers"; // Centralized num utility
-
-/* =====================================
-   CONFIG
-===================================== */
-
-const PRODUCT_BASE =
-  "/products";
-
-const SALES_BASE =
-  "/sales";
-
 /* =====================================
    HELPERS
 ===================================== */
@@ -252,6 +240,27 @@ export async function getProduct(
   );
 }
 
+export async function getProductByBarcode(
+  barcode
+) {
+  const code = clean(barcode);
+
+  if (!code) {
+    return null;
+  }
+
+  return request(
+    () =>
+      api.get(
+        `${PRODUCT_BASE}/lookup/barcode`,
+        {
+          params: { code }
+        }
+      ),
+    "Failed looking up product barcode"
+  );
+}
+
 export async function addProduct(
   data
 ) {
@@ -329,16 +338,6 @@ export async function updateStock(
   );
 }
 
-export async function getLowStock() {
-  return request(
-    () =>
-      api.get(
-        `${PRODUCT_BASE}/low-stock`
-      ),
-    "Failed loading low stock products"
-  );
-}
-
 /* =====================================
    SALES
 ===================================== */
@@ -377,16 +376,6 @@ export async function getSales(
   );
 }
 
-export async function getTodaySales() {
-  return request(
-    () =>
-      api.get(
-        `${SALES_BASE}/today`
-      ),
-    "Failed loading today's sales"
-  );
-}
-
 export async function deleteSale(
   id
 ) {
@@ -412,10 +401,7 @@ export default {
   updateProduct,
   deleteProduct,
   updateStock,
-  getLowStock,
-
   sellProduct,
   getSales,
-  getTodaySales,
   deleteSale
 };

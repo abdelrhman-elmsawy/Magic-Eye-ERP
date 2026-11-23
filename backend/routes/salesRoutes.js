@@ -7,6 +7,9 @@ const db =
 const auth =
   require("../middleware/auth");
 
+const admin =
+  require("../middleware/admin");
+
 const logActivity =
   require("../utils/logger");
 
@@ -513,6 +516,7 @@ err.message
 router.delete(
 "/:id",
 auth,
+admin,
 
 (req,res)=>{
 

@@ -14,12 +14,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Boxes,
-  DollarSign
+  DollarSign,
+  ScanLine,
+  X,
+  Save
 } from "lucide-react";
 
 import { num } from "../utils/numbers";
 import { money } from "../utils/money"; // Import centralized money helper
 import StatCard from "./ui/StatCard"; // Import centralized StatCard component
+import { getProductByBarcode } from "../services/productService";
 
 /* =====================================
    HELPERS
@@ -43,13 +47,14 @@ const EMPTY_FORM = {
 export default function Products({
   user,
   products = [],
-  search = "",
-  setSearch,
+  search: externalSearch,
+  setSearch: externalSetSearch,
   sellProduct,
   addProduct,
   updateProduct,
   deleteProduct,
-  addStock
+  addStock,
+  setInvoice
 }) {
   const isAdmin =
     [
@@ -59,12 +64,27 @@ export default function Products({
     ].includes(
       user?.role
     );
+  const isStaff =
+    String(user?.role || "")
+      .trim()
+      .toLowerCase() === "staff";
 
   const [page, setPage] =
     useState(1);
 
   const [quickQty, setQuickQty] =
     useState({});
+
+  const [localSearch, setLocalSearch] = useState("");
+  const search = externalSearch ?? localSearch;
+  const setSearch = externalSetSearch ?? setLocalSearch;
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [barcode, setBarcode] = useState("");
+  const [barcodeBusy, setBarcodeBusy] = useState(false);
+  const [barcodeMessage, setBarcodeMessage] = useState("");
 
   const limit = 10;
 
@@ -164,6 +184,100 @@ export default function Products({
       };
     }, [filtered]);
 
+  function openAddForm() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFormOpen(true);
+  }
+
+  function openEditForm(product) {
+    setEditingId(product.id);
+    setForm({
+      name: product.name || "",
+      barcode: product.barcode || "",
+      cost_price: String(product.cost_price ?? ""),
+      price: String(product.price ?? ""),
+      quantity: String(product.quantity ?? ""),
+      min_quantity: String(product.min_quantity ?? "3")
+    });
+    setFormOpen(true);
+  }
+
+  function closeForm() {
+    setFormOpen(false);
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+  }
+
+  async function saveProduct() {
+    if (!form.name.trim() || form.price === "" || form.cost_price === "" || form.quantity === "") return;
+    const payload = {
+      ...form,
+      name: form.name.trim(),
+      barcode: form.barcode.trim(),
+      price: num(form.price),
+      cost_price: num(form.cost_price),
+      quantity: num(form.quantity),
+      min_quantity: num(form.min_quantity)
+    };
+    if ((editingId && !updateProduct) || (!editingId && !addProduct)) return;
+    if (Object.values(payload).some((value) => typeof value === "number" && value < 0)) return;
+    setSaving(true);
+    try {
+      const result = editingId
+        ? await updateProduct?.(editingId, payload)
+        : await addProduct?.(payload);
+      if (result?.success !== false) closeForm();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sellAndShowInvoice(product, quantity = 1) {
+    if (!sellProduct || !product || num(product.quantity) < quantity) {
+      setBarcodeMessage("Insufficient stock");
+      return false;
+    }
+    const result = await sellProduct?.(product.id, quantity, "Cash");
+    if (result?.success === false) return false;
+    const data = result?.data || {};
+    setInvoice?.({
+      id: data.saleId,
+      customer_name: "Cash",
+      quantity,
+      total: num(data.total) || num(product.price) * quantity,
+      paid: num(data.total) || num(product.price) * quantity,
+      created_at: new Date().toISOString(),
+      items: [{ name: product.name, qty: quantity, price: num(product.price) }]
+    });
+    return true;
+  }
+
+  async function sellByBarcode() {
+    const code = barcode.trim();
+    if (!code || barcodeBusy) return;
+    setBarcodeBusy(true);
+    setBarcodeMessage("");
+    try {
+      const product = await getProductByBarcode(code);
+
+      if (!product) {
+        setBarcodeMessage("No product found for this barcode");
+        return;
+      }
+
+      const sold = await sellAndShowInvoice(product, 1);
+      if (sold) {
+        setBarcode("");
+        setBarcodeMessage(`${product.name} sold — invoice ready`);
+      }
+    } catch (error) {
+      setBarcodeMessage(error?.message || "Barcode sale failed");
+    } finally {
+      setBarcodeBusy(false);
+    }
+  }
+
   async function quickSell(id) {
     const qty =
       Number(
@@ -174,10 +288,8 @@ export default function Products({
     if (qty <= 0)
       return;
 
-    await sellProduct?.(
-      id,
-      qty
-    );
+    const product = products.find((item) => item.id === id);
+    await sellAndShowInvoice(product, qty);
 
     setQuickQty(
       (p) => ({
@@ -206,6 +318,7 @@ export default function Products({
 
       {/* CARDS */}
 
+      {!isStaff && (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
         <StatCard // Using centralized StatCard
@@ -249,10 +362,11 @@ export default function Products({
         />
 
       </div>
+      )}
 
       {/* SEARCH */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4 flex gap-3">
+      <div className="rounded-3xl border border-white/10 bg-white/5 p-4 grid gap-3 md:grid-cols-[1fr_auto]">
 
         <input
           value={search}
@@ -265,6 +379,32 @@ export default function Products({
           className="flex-1 h-11 rounded-2xl bg-slate-900 border border-white/10 px-4"
         />
 
+        {isAdmin && (
+          <button onClick={openAddForm} className="h-11 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold flex items-center justify-center gap-2">
+            <Plus size={18} /> Add Product
+          </button>
+        )}
+
+        <div className="md:col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <ScanLine size={18} className="absolute left-3 top-3.5 text-emerald-300" />
+              <input
+                aria-label="Scan product barcode to sell"
+                value={barcode}
+                onChange={(event) => { setBarcode(event.target.value); setBarcodeMessage(""); }}
+                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); sellByBarcode(); } }}
+                placeholder="Scan barcode, then press Enter to sell one unit"
+                className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
+              />
+            </div>
+            <button onClick={sellByBarcode} disabled={barcodeBusy || !barcode.trim()} className="h-11 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 font-semibold">
+              {barcodeBusy ? "Selling..." : "Sell by barcode"}
+            </button>
+          </div>
+          {barcodeMessage && <p role="status" className="mt-2 text-sm text-slate-300">{barcodeMessage}</p>}
+        </div>
+
       </div>
 
       {/* TABLE */}
@@ -273,17 +413,17 @@ export default function Products({
 
         <div className="overflow-auto">
 
-          <table className="w-full min-w-[1200px]">
+          <table className={`w-full ${isStaff ? "min-w-[850px]" : "min-w-[1200px]"}`}>
 
             <thead className="bg-white/5 text-left">
               <tr>
                 <th className="p-4">Name</th>
                 <th className="p-4">Barcode</th>
-                <th className="p-4">Cost</th>
+                {!isStaff && <th className="p-4">Cost</th>}
                 <th className="p-4">Price</th>
                 <th className="p-4">Qty</th>
                 <th className="p-4">Sell</th>
-                <th className="p-4">Actions</th>
+                {isAdmin && <th className="p-4">Actions</th>}
               </tr>
             </thead>
 
@@ -305,11 +445,11 @@ export default function Products({
                       {item.barcode || "-"}
                     </td>
 
-                    <td className="p-4">
+                    {!isStaff && <td className="p-4">
                       {money(
                         item.cost_price
                       )}
-                    </td>
+                    </td>}
 
                     <td className="p-4">
                       {money(
@@ -362,7 +502,7 @@ export default function Products({
                       </div>
                     </td>
 
-                    <td className="p-4">
+                    {isAdmin && <td className="p-4">
 
                       <div className="flex gap-2">
 
@@ -375,12 +515,16 @@ export default function Products({
                                   1
                                 )
                               }
+                              title="Add one unit to stock"
+                              aria-label="Add one unit to stock"
                               className="p-2 rounded-xl bg-emerald-600/20"
                             >
                               <PackagePlus size={16} />
                             </button>
 
                             <button
+                              onClick={() => openEditForm(item)}
+                              title="Edit product"
                               className="p-2 rounded-xl bg-amber-500/20"
                             >
                               <Pencil size={16} />
@@ -392,6 +536,8 @@ export default function Products({
                                   item.id
                                 )
                               }
+                              title="Delete product"
+                              aria-label="Delete product"
                               className="p-2 rounded-xl bg-red-500/20"
                             >
                               <Trash2 size={16} />
@@ -401,7 +547,7 @@ export default function Products({
 
                       </div>
 
-                    </td>
+                    </td>}
 
                   </tr>
                 )
@@ -452,6 +598,28 @@ export default function Products({
         </button>
 
       </div>
+
+      {formOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900 p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-xl font-bold">{editingId ? "Edit Product" : "Add Product"}</h2>
+              <button onClick={closeForm} aria-label="Close" className="p-2 rounded-xl bg-white/5"><X size={18} /></button>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <input autoFocus className="input" placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input className="input" placeholder="Barcode (scan or type)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
+              <input className="input" type="number" min="0" step="0.01" placeholder="Cost price" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
+              <input className="input" type="number" min="0" step="0.01" placeholder="Selling price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+              <input className="input" type="number" min="0" step="1" placeholder="Opening quantity" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+              <input className="input" type="number" min="0" step="1" placeholder="Low stock alert at" value={form.min_quantity} onChange={(e) => setForm({ ...form, min_quantity: e.target.value })} />
+            </div>
+            <button disabled={saving} onClick={saveProduct} className="mt-5 w-full h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 font-semibold flex items-center justify-center gap-2">
+              <Save size={18} /> {saving ? "Saving..." : editingId ? "Save Product Changes" : "Save Product"}
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );

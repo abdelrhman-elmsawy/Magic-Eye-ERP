@@ -1,4 +1,6 @@
 import api from "../api";
+import { clean } from "../utils/strings";
+import { num } from "../utils/numbers";
 
 /* =====================================
    CONFIG
@@ -6,16 +8,6 @@ import api from "../api";
 
 const BASE =
   "/installments";
-
-import { clean } from "../utils/strings"; // Centralized clean utility
-import { num } from "../utils/numbers"; // Centralized num utility
-
-/* =====================================
-   CONFIG
-===================================== */
-
-const BASE =
-  "/customers";
 
 /* =====================================
    HELPERS
@@ -264,38 +256,6 @@ export async function getActiveInstallments() {
 }
 
 /* =====================================
-   GET OVERDUE
-===================================== */
-
-export async function getOverdueInstallments() {
-  return request(
-    () =>
-      api.get(
-        `${BASE}/overdue`
-      ),
-    "Failed loading overdue installments"
-  );
-}
-
-/* =====================================
-   GET ONE
-===================================== */
-
-export async function getInstallment(
-  id
-) {
-  return request(
-    () =>
-      api.get(
-        `${BASE}/${normalizeId(
-          id
-        )}`
-      ),
-    "Failed loading installment"
-  );
-}
-
-/* =====================================
    ADD
 ===================================== */
 
@@ -311,28 +271,6 @@ export async function addInstallment(
         )
       ),
     "Failed creating installment"
-  );
-}
-
-/* =====================================
-   UPDATE
-===================================== */
-
-export async function updateInstallment(
-  id,
-  data
-) {
-  return request(
-    () =>
-      api.put(
-        `${BASE}/${normalizeId(
-          id
-        )}`,
-        payloadOf(
-          data
-        )
-      ),
-    "Failed updating installment"
   );
 }
 
@@ -383,10 +321,7 @@ export async function deleteInstallment(
 export default {
   getInstallments,
   getActiveInstallments,
-  getOverdueInstallments,
-  getInstallment,
   addInstallment,
-  updateInstallment,
   payInstallment,
   deleteInstallment
 };
