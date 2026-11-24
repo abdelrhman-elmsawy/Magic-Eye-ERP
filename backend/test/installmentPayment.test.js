@@ -113,10 +113,10 @@ test("default split payments round to cents without floating-point residue", () 
   const db = new Database(":memory:");
   try {
     db.exec("CREATE TABLE installments (id INTEGER PRIMARY KEY, total REAL NOT NULL, paid REAL NOT NULL, remaining REAL NOT NULL, months INTEGER NOT NULL); INSERT INTO installments VALUES (1, 0.10, 0.00, 0.10, 3);");
-    assert.equal(applyInstallmentPayment(db, 1, undefined).amount, 0.03);
-    assert.equal(applyInstallmentPayment(db, 1, undefined).amount, 0.03);
-    assert.equal(applyInstallmentPayment(db, 1, undefined).amount, 0.03);
-    assert.deepEqual(db.prepare("SELECT paid, remaining FROM installments WHERE id=1").get(), { paid: 0.09, remaining: 0.01 });
+    assert.equal(applyInstallmentPayment(db, 1, undefined).amount, 0.04);
+    assert.equal(applyInstallmentPayment(db, 1, undefined).amount, 0.04);
+    assert.equal(applyInstallmentPayment(db, 1, undefined).amount, 0.02);
+    assert.deepEqual(db.prepare("SELECT paid, remaining FROM installments WHERE id=1").get(), { paid: 0.1, remaining: 0 });
   } finally { db.close(); }
 });
 

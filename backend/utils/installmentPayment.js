@@ -27,14 +27,23 @@ function applyInstallmentPayment(db, installmentId, requestedAmount) {
     }
 
     const hasExplicitAmount = requestedAmount !== undefined && requestedAmount !== null && requestedAmount !== "";
-    const rawAmount = hasExplicitAmount
-      ? Number(requestedAmount)
-      : (remainingCents / 100) / Math.max(1, Number(item.months) || 1);
-    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
-      const error = new Error("Invalid payment amount"); error.status = 400; throw error;
+    let amountCents;
+    if (hasExplicitAmount) {
+      const rawAmount = Number(requestedAmount);
+      if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+        const error = new Error("Invalid payment amount"); error.status = 400; throw error;
+      }
+      amountCents = toCents(rawAmount);
+    } else {
+      const totalCents = toCents(item.total);
+      const months = Math.max(1, Math.trunc(Number(item.months) || 1));
+      if (totalCents <= 0) {
+        const error = new Error("Installment total is invalid"); error.status = 409; throw error;
+      }
+      // Round the regular monthly amount up to a cent, then cap the final
+      // payment at the actual balance so the contract clears within its term.
+      amountCents = Math.min(remainingCents, Math.ceil(totalCents / months));
     }
-
-    const amountCents = toCents(rawAmount);
     if (amountCents <= 0) {
       const error = new Error("Payment amount must be at least 0.01"); error.status = 400; throw error;
     }
