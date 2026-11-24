@@ -305,7 +305,10 @@ const ROUTES = [
         actions.updateCustomer,
 
       deleteCustomer:
-        actions.deleteCustomer
+        actions.deleteCustomer,
+
+      linkCustomerHistory:
+        actions.linkCustomerHistory
     })
   },
 
