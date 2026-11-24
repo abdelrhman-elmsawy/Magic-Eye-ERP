@@ -17,6 +17,8 @@ const Database =
     "better-sqlite3"
   );
 
+const { migrateCustomerIdentity } = require("./migrations/customerIdentity");
+
 /* ==========================================
    CONFIG
 ========================================== */
@@ -508,6 +510,7 @@ async function backup() {
 
 createTables();
 migrations();
+migrateCustomerIdentity(db);
 createDefaultAdmin();
 
 /* ==========================================
