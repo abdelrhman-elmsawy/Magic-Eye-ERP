@@ -446,7 +446,7 @@ io.use(
       }
 
       const decoded =
-        jwt.verify(token, JWT_SECRET);
+        jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
 
       const userId =
         decoded.id || decoded.userId;
