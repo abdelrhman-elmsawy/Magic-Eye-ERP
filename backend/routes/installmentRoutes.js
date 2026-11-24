@@ -52,6 +52,47 @@ function getItem(id) {
   );
 }
 
+function resolveCustomerId(rawId, customerName, phone) {
+  const suppliedId = rawId !== undefined && rawId !== null && rawId !== "";
+  if (suppliedId) {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      const error = new Error("Invalid customer id"); error.status = 400; throw error;
+    }
+    const customer = db.get("SELECT id, name, phone FROM customers WHERE id=? LIMIT 1", [id]);
+    if (!customer) { const error = new Error("Customer not found"); error.status = 404; throw error; }
+    if (clean(customer.name).toLowerCase() !== clean(customerName).toLowerCase()) {
+      const error = new Error("Customer id does not match customer name"); error.status = 400; throw error;
+    }
+    if (clean(phone) && clean(customer.phone) && clean(phone) !== clean(customer.phone)) {
+      const error = new Error("Customer phone does not match the selected customer"); error.status = 400; throw error;
+    }
+    return customer.id;
+  }
+
+  const candidates = db.query(
+    "SELECT id, name, phone FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE",
+    [customerName]
+  );
+  if (clean(phone)) {
+    const phoneMatches = candidates.filter((customer) => clean(customer.phone) === clean(phone));
+    if (phoneMatches.length === 1) return phoneMatches[0].id;
+    if (phoneMatches.length > 1 || candidates.length > 1) {
+      const error = new Error("Multiple customers have this name. Select the correct customer from the customer list.");
+      error.status = 409; throw error;
+    }
+    if (candidates.length === 1) {
+      const error = new Error("The phone number does not match the existing customer. Select the correct customer or update the customer record.");
+      error.status = 409; throw error;
+    }
+  }
+  if (candidates.length > 1) {
+    const error = new Error("Multiple customers have this name. Select the correct customer from the customer list.");
+    error.status = 409; throw error;
+  }
+  return candidates.length === 1 ? candidates[0].id : null;
+}
+
 /* ==========================================
    GET ALL
 ========================================== */
@@ -202,28 +243,26 @@ router.post(
             .product_name
         );
 
-      const total =
-        num(
-          req.body.total
-        );
-
-      const paid =
-        num(
-          req.body.paid
-        );
-
-      const months =
-        Math.max(
-          1,
-          num(
-            req.body.months
-          )
-        );
+      const total = Number(req.body.total);
+      const paid = req.body.paid === undefined || req.body.paid === "" ? 0 : Number(req.body.paid);
+      const months = Number(req.body.months);
+      const customerId = resolveCustomerId(
+        req.body.customer_id,
+        customerName,
+        phone
+      );
 
       if (
         !customerName ||
         !productName ||
-        total <= 0
+        !Number.isFinite(total) ||
+        total <= 0 ||
+        total > 1000000000 ||
+        !Number.isFinite(paid) ||
+        paid < 0 ||
+        !Number.isInteger(months) ||
+        months < 1 ||
+        months > 600
       ) {
         return res
           .status(400)
@@ -248,10 +287,11 @@ router.post(
         total - paid;
 
       const info =
-        db.run(
+        db.transaction(() => db.run(
           `
           INSERT INTO installments
           (
+            customer_id,
             customer_name,
             phone,
             product_name,
@@ -260,9 +300,10 @@ router.post(
             remaining,
             months
           )
-          VALUES (?,?,?,?,?,?,?)
+          VALUES (?,?,?,?,?,?,?,?)
           `,
           [
+            customerId,
             customerName,
             phone,
             productName,
@@ -271,7 +312,7 @@ router.post(
             remaining,
             months
           ]
-        );
+        )).immediate();
 
       logActivity( // Use centralized logger
         req.user,
@@ -310,116 +351,84 @@ router.put(
   auth,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const item =
-        getItem(id);
-
-      if (!item) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message:
-              "Installment not found"
-          });
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid installment id" });
       }
-
-      const defaultPay =
-        num(
-          item.remaining
-        ) /
-        Math.max(
-          1,
-          num(
-            item.months
-          )
-        );
 
       const hasExplicitAmount =
         req.body.amount !== undefined &&
         req.body.amount !== null &&
         req.body.amount !== "";
 
-      const amount = hasExplicitAmount
-        ? Number(req.body.amount)
-        : defaultPay;
+      const result = db.transaction(() => {
+        const item = getItem(id);
+        if (!item) {
+          const error = new Error("Installment not found");
+          error.status = 404;
+          throw error;
+        }
 
-      if (
-        !Number.isFinite(amount) ||
-        amount <= 0
-      ) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Invalid payment amount"
-          });
-      }
+        const defaultPay =
+          num(item.remaining) /
+          Math.max(1, num(item.months));
 
-      if (
-        amount > Number(item.remaining)
-      ) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Payment amount cannot exceed the remaining balance"
-          });
-      }
+        const amount = hasExplicitAmount
+          ? Number(req.body.amount)
+          : defaultPay;
 
-      const newPaid =
-        num(item.paid) +
-        amount;
+        if (!Number.isFinite(amount) || amount <= 0) {
+          const error = new Error("Invalid payment amount");
+          error.status = 400;
+          throw error;
+        }
 
-      const newRemaining =
-        num(item.total) -
-        newPaid;
+        if (amount > Number(item.remaining)) {
+          const error = new Error("Payment amount cannot exceed the remaining balance");
+          error.status = 400;
+          throw error;
+        }
 
-      db.run(
-        `
-        UPDATE installments
-        SET
-          paid=?,
-          remaining=?
-        WHERE id=?
-        `,
-        [
-          newPaid,
-          newRemaining,
-          id
-        ]
-      );
+        const updated = db.run(
+          `
+          UPDATE installments
+          SET paid=paid+?, remaining=remaining-?
+          WHERE id=? AND remaining>=?
+          `,
+          [amount, amount, id, amount]
+        );
 
-      logActivity( // Use centralized logger
+        if (updated.changes !== 1) {
+          const error = new Error("Installment balance changed. Refresh and try again.");
+          error.status = 409;
+          throw error;
+        }
+
+        const fresh = getItem(id);
+        return {
+          paid: num(fresh.paid),
+          remaining: num(fresh.remaining)
+        };
+      }).immediate();
+
+      logActivity(
         req.user,
         "PAY_INSTALLMENT",
-        `ID ${id} Amount ${amount}`,
+        `ID ${id} Amount ${Number(req.body.amount || 0)}`,
         req.ip
       );
-
       emit(req);
-
       return res.json({
         success: true,
-        paid: newPaid,
-        remaining:
-          newRemaining,
-        message:
-          "Payment added successfully"
+        paid: result.paid,
+        remaining: result.remaining,
+        message: "Payment added successfully"
       });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to add payment"
-        });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to add payment"
+      });
     }
   }
 );
