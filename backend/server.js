@@ -47,6 +47,15 @@ if (!JWT_SECRET) {
   );
 }
 
+if (
+  NODE_ENV !== "development" &&
+  Buffer.byteLength(JWT_SECRET, "utf8") < 32
+) {
+  throw new Error(
+    "JWT_SECRET must contain at least 32 bytes outside development"
+  );
+}
+
 process.env.JWT_SECRET = JWT_SECRET;
 
 const CLIENT_URLS = (
@@ -447,6 +456,10 @@ io.use(
 
       const decoded =
         jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
+
+      if (!Number.isFinite(decoded.exp) || !Number.isFinite(decoded.iat)) {
+        return next(new Error("Unauthorized"));
+      }
 
       const userId =
         decoded.id || decoded.userId;
