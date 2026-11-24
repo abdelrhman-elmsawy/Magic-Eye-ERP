@@ -32,6 +32,7 @@ export function getSocket() {
 }
 
 export function reconnectSocket(token) {
+  socketService.disconnectSocket();
   return socketService.connectSocket(token);
 }
 
