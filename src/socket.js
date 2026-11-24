@@ -58,6 +58,9 @@ function getSocketURL() {
   const runtimeBase = window.magicEye?.apiBaseUrl;
   if (runtimeBase) return runtimeBase.replace(/\/api\/?$/, "");
 
+  const socketEnv = process.env.REACT_APP_SOCKET_URL;
+  if (socketEnv) return socketEnv;
+
   const env =
     process.env
       .REACT_APP_API_URL;
@@ -109,17 +112,28 @@ function getSocketURL() {
    CONNECT
 ===================================== */
 
-export function connectSocket() {
+export function connectSocket(token) {
+  const authToken =
+    token || localStorage.getItem("token");
 
-  if (
-    socket?.connected
-  ) {
+  if (socket) {
+    socket.auth = authToken
+      ? { token: authToken }
+      : {};
+
+    if (!socket.connected && !socket.active) {
+      socket.connect();
+    }
+
     return socket;
   }
 
   socket = io(
     getSocketURL(),
     {
+      auth: authToken
+        ? { token: authToken }
+        : {},
       autoConnect:
         true,
 
@@ -269,6 +283,7 @@ export function disconnectSocket() {
   ) {
 
     socket.removeAllListeners();
+    socket.io.removeAllListeners();
 
     socket.disconnect();
 

@@ -8,12 +8,12 @@
   "homepage": "./",
   "main": "electron.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "axios": "^1.7.7",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^12.9.0",
+    "better-sqlite3": "^13.2.0",
     "compression": "^1.8.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -25,8 +25,8 @@
     "html2canvas": "^1.4.1",
     "jsbarcode": "^3.11.6",
     "jsonwebtoken": "^9.0.3",
-    "jspdf": "^2.5.2",
-    "jspdf-autotable": "^3.8.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lodash.escape": "^4.0.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
@@ -43,8 +43,8 @@
     "concurrently": "^9.0.1",
     "cross-env": "^7.0.3",
     "cssnano": "^7.0.6",
-    "electron": "^33.2.1",
-    "electron-builder": "^25.1.8",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "nodemon": "^3.1.10",
     "postcss": "^8.4.49",
     "react-scripts": "^5.0.1",
@@ -63,7 +63,8 @@
     "portable": "npm run build && electron-builder --win portable",
     "installer": "npm run build && electron-builder --win nsis",
     "release": "npm run dist",
-    "clean": "npx rimraf build dist release-builds"
+    "clean": "npx rimraf build dist release-builds",
+    "test": "node --test backend/test/*.test.js"
   },
   "build": {
     "appId": "com.magiceye.erp.desktop",

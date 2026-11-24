@@ -16,8 +16,8 @@ const db =
 const auth =
   require("../middleware/auth");
 
-const admin =
-  require("../middleware/admin");
+const fullAdmin =
+  require("../middleware/fullAdmin");
 
 /* ==========================================
    HELPERS
@@ -115,7 +115,7 @@ const DEFAULTS = {
 router.get(
   "/settings",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const data = {};
@@ -151,7 +151,7 @@ router.get(
 router.put(
   "/settings",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const data = {
@@ -247,7 +247,7 @@ router.put(
 router.post(
   "/reset-settings",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       Object.entries(
@@ -290,10 +290,10 @@ router.post(
 router.get(
   "/backup",
   auth,
-  admin,
-  (req, res) => {
+  fullAdmin,
+  async (req, res) => {
     try {
-      db.backup();
+      await db.backup();
 
       addLog(
         req.user.id,
@@ -306,7 +306,9 @@ router.get(
         message:
           "Backup created successfully"
       });
-    } catch {
+    } catch (err) {
+      console.error("Backup failed:", err);
+
       return res.status(500).json({
         success: false,
         message:
@@ -323,7 +325,7 @@ router.get(
 router.get(
   "/backups",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const dir =
@@ -432,7 +434,7 @@ router.get(
 router.get(
   "/system-info",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     return res.json({
       success: true,
@@ -466,7 +468,7 @@ router.get(
 router.get(
   "/db-stats",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const tables = [

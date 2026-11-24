@@ -10,8 +10,8 @@ const db =
 const auth =
   require("../middleware/auth");
 
-const admin =
-  require("../middleware/admin");
+const fullAdmin =
+  require("../middleware/fullAdmin");
 
 const logActivity =
   require("../utils/logger");
@@ -67,6 +67,32 @@ function validPassword(p) {
   );
 }
 
+function isFullAdminRole(role) {
+  return ["admin", "owner", "superadmin"].includes(
+    clean(role).toLowerCase()
+  );
+}
+
+function isOwnerRole(role) {
+  return ["owner", "superadmin"].includes(
+    clean(role).toLowerCase()
+  );
+}
+
+function countOtherActiveUsersWithRoles(id, roles) {
+  const placeholders = roles.map(() => "?").join(",");
+  return db.get(
+    `
+    SELECT COUNT(*) AS total
+    FROM users
+    WHERE id <> ?
+      AND is_active = 1
+      AND LOWER(role) IN (${placeholders})
+    `,
+    [id, ...roles]
+  )?.total || 0;
+}
+
 function emit(req) {
   req.app
     .get("io")
@@ -101,7 +127,7 @@ function getUser(id) {
 router.get(
   "/",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const q = clean(
@@ -204,7 +230,7 @@ router.get(
 router.post(
   "/",
   auth,
-  admin,
+  fullAdmin,
   async (req, res) => {
     try {
       const username =
@@ -221,6 +247,16 @@ router.post(
         validRole(
           req.body.role
         );
+
+      if (
+        ["owner", "superadmin"].includes(role) &&
+        !["owner", "superadmin"].includes(String(req.user.role || "").toLowerCase())
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can assign this role"
+        });
+      }
 
       const branchId =
         num(
@@ -328,7 +364,7 @@ router.post(
 router.put(
   "/:id",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const id = num(
@@ -346,22 +382,43 @@ router.put(
         });
       }
 
+      const actorCanManageOwners =
+        isOwnerRole(req.user.role);
+
+      if (
+        isOwnerRole(row.role) &&
+        !actorCanManageOwners
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can manage owner accounts"
+        });
+      }
+
       let role =
-        validRole(
-          req.body.role
-        );
+        req.body.role === undefined
+          ? clean(row.role).toLowerCase()
+          : validRole(req.body.role);
+
+      if (
+        ["owner", "superadmin"].includes(role) &&
+        !["owner", "superadmin"].includes(String(req.user.role || "").toLowerCase())
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can assign this role"
+        });
+      }
 
       let isActive =
-        num(
-          req.body.is_active
-        ) === 0
-          ? 0
-          : 1;
+        req.body.is_active === undefined
+          ? (Number(row.is_active) === 0 ? 0 : 1)
+          : (num(req.body.is_active) === 0 ? 0 : 1);
 
       const branchId =
-        num(
-          req.body.branch_id
-        ) || 1;
+        req.body.branch_id === undefined
+          ? (num(row.branch_id) || 1)
+          : (num(req.body.branch_id) || 1);
 
       if (id === 1) {
         role = "admin";
@@ -369,30 +426,45 @@ router.put(
       }
 
       if (
-        req.user.id === id
+        req.user.id === id &&
+        isActive === 0
       ) {
-        if (
-          isActive === 0
-        ) {
-          return res.status(400).json({
-            success: false,
-            message:
-              "You cannot disable yourself"
-          });
-        }
+        return res.status(400).json({
+          success: false,
+          message: "You cannot disable yourself"
+        });
+      }
 
-        if (
-          req.user.role ===
-            "admin" &&
-          role ===
-            "staff"
-        ) {
-          return res.status(400).json({
-            success: false,
-            message:
-              "You cannot downgrade yourself"
-          });
-        }
+      if (
+        req.user.id === id &&
+        !isFullAdminRole(role)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "You cannot remove your own full-admin access"
+        });
+      }
+
+      if (
+        isOwnerRole(row.role) &&
+        (!isOwnerRole(role) || isActive === 0) &&
+        countOtherActiveUsersWithRoles(id, ["owner", "superadmin"]) === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "The last active owner cannot be demoted or disabled"
+        });
+      }
+
+      if (
+        isFullAdminRole(row.role) &&
+        (!isFullAdminRole(role) || isActive === 0) &&
+        countOtherActiveUsersWithRoles(id, ["admin", "owner", "superadmin"]) === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "The last active administrator cannot be demoted or disabled"
+        });
       }
 
       db.run(
@@ -443,7 +515,7 @@ router.put(
 router.put(
   "/:id/password",
   auth,
-  admin,
+  fullAdmin,
   async (req, res) => {
     try {
       const id = num(
@@ -475,6 +547,16 @@ router.put(
           success: false,
           message:
             "User not found"
+        });
+      }
+
+      if (
+        isOwnerRole(row.role) &&
+        !isOwnerRole(req.user.role)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can reset an owner account password"
         });
       }
 
@@ -525,7 +607,7 @@ router.put(
 router.delete(
   "/:id",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const id = num(
@@ -558,6 +640,36 @@ router.delete(
           success: false,
           message:
             "User not found"
+        });
+      }
+
+      if (
+        isOwnerRole(row.role) &&
+        !isOwnerRole(req.user.role)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can disable an owner account"
+        });
+      }
+
+      if (
+        isOwnerRole(row.role) &&
+        countOtherActiveUsersWithRoles(id, ["owner", "superadmin"]) === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "The last active owner cannot be disabled"
+        });
+      }
+
+      if (
+        isFullAdminRole(row.role) &&
+        countOtherActiveUsersWithRoles(id, ["admin", "owner", "superadmin"]) === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "The last active administrator cannot be disabled"
         });
       }
 

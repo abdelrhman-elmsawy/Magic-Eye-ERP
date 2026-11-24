@@ -1,47 +1,11 @@
 import { useEffect, useRef } from "react";
-import { io } from "socket.io-client";
+import socketService from "../socket";
 
 /* =====================================
    CONFIG
 ===================================== */
 
 const RELOAD_DELAY = 350;
-
-const LOCAL_HOSTS = [
-  "localhost",
-  "127.0.0.1"
-];
-
-/* =====================================
-   SOCKET URL
-===================================== */
-
-function getSocketURL() {
-  const env =
-    process.env.REACT_APP_SOCKET_URL;
-
-  if (env) {
-    return env;
-  }
-
-  if (
-    ["file:", "magic-eye:"].includes(
-      window.location.protocol
-    )
-  ) {
-    return "http://127.0.0.1:5000";
-  }
-
-  if (
-    LOCAL_HOSTS.includes(
-      window.location.hostname
-    )
-  ) {
-    return "http://127.0.0.1:5000";
-  }
-
-  return window.location.origin;
-}
 
 /* =====================================
    EVENTS
@@ -60,82 +24,20 @@ const EVENTS = [
 ];
 
 /* =====================================
-   SOCKET SINGLETON
-===================================== */
-
-let socketInstance = null;
-
-/* =====================================
-   GET SOCKET
+   SHARED SOCKET SERVICE
 ===================================== */
 
 export function getSocket() {
-  if (!socketInstance) {
-    socketInstance = io(
-      getSocketURL(),
-      {
-        transports: [
-          "websocket"
-        ],
-
-        withCredentials:
-          true
-      }
-    );
-  }
-
-  return socketInstance;
+  return socketService.connectSocket();
 }
 
-/* =====================================
-   RECONNECT SOCKET
-===================================== */
-
-export function reconnectSocket(
-  token
-) {
-
-  if (socketInstance) {
-    socketInstance.removeAllListeners();
-
-    socketInstance.disconnect();
-
-    socketInstance = null;
-  }
-
-  socketInstance = io(
-    getSocketURL(),
-    {
-      transports: [
-        "websocket"
-      ],
-
-      withCredentials:
-        true,
-
-      auth: token
-        ? { token }
-        : {}
-    }
-  );
-
-  return socketInstance;
+export function reconnectSocket(token) {
+  socketService.disconnectSocket();
+  return socketService.connectSocket(token);
 }
-
-/* =====================================
-   DESTROY SOCKET
-===================================== */
 
 export function destroySocket() {
-
-  if (socketInstance) {
-
-    socketInstance.removeAllListeners();
-
-    socketInstance.disconnect();
-
-    socketInstance = null;
-  }
+  socketService.disconnectSocket();
 }
 
 /* =====================================
@@ -298,12 +200,14 @@ export default function useSocketSync(
        SOCKET EVENTS
     ========================= */
 
-    socket.io.on(
+    const manager = socket.io;
+
+    socket.on(
       "connect",
       onConnect
     );
 
-    socket.io.on(
+    socket.on(
       "disconnect",
       onDisconnect
     );
@@ -313,12 +217,12 @@ export default function useSocketSync(
       onError
     );
 
-    socket.io.on(
+    manager.on(
       "reconnect",
       onReconnect
     );
 
-    socket.io.on(
+    manager.on(
       "reconnect_attempt",
       onDisconnect
     );
@@ -378,12 +282,12 @@ export default function useSocketSync(
         onError
       );
 
-      socket.off(
+      manager.off(
         "reconnect",
         onReconnect
       );
 
-      socket.off(
+      manager.off(
         "reconnect_attempt",
         onDisconnect
       );
@@ -413,6 +317,8 @@ export default function useSocketSync(
         "visibilitychange",
         visibility
       );
+
+      destroySocket();
 
     };
 

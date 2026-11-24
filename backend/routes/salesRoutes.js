@@ -251,21 +251,19 @@ num(
 req.body.id
 );
 
-const quantity=
-Math.min(
+const quantity =
+  Number(req.body.quantity);
 
-10000,
-
-Math.max(
-1,
-
-num(
-req.body.quantity
-)
-
-)
-
-);
+if (
+  !Number.isFinite(quantity) ||
+  quantity <= 0 ||
+  quantity > 10000
+) {
+  return res.status(400).json({
+    success: false,
+    message: "Quantity must be a number greater than 0 and no more than 10000"
+  });
+}
 
 const customer=
 clean(
