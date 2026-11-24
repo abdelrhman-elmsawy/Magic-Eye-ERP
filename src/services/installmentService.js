@@ -135,6 +135,8 @@ function payloadOf(
   }
 
   return {
+    ...(data.customer_id ? { customer_id: num(data.customer_id) } : {}),
+
     customer_name:
       customer,
 
