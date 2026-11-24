@@ -142,14 +142,16 @@ async function linkHistoryRecord(record) {
   if (!selectedId || !linkCustomerHistory) return;
   setHistoryBusyKey(key);
   try {
-    await linkCustomerHistory({
+    const result = await linkCustomerHistory({
       source: record.source,
       record_id: record.id,
       customer_id: selectedId
     });
-    setUnlinkedHistory((current) =>
-      current.filter((item) => !(item.source === record.source && item.id === record.id))
-    );
+    if (result?.success) {
+      setUnlinkedHistory((current) =>
+        current.filter((item) => !(item.source === record.source && item.id === record.id))
+      );
+    }
   } finally {
     setHistoryBusyKey("");
   }
