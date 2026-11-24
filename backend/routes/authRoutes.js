@@ -68,7 +68,8 @@ function signToken(user) {
       username:
         user.username,
       branch_id:
-        user.branch_id
+        user.branch_id,
+      token_version: Number(user.token_version || 0)
     },
     JWT_SECRET,
     {
@@ -391,7 +392,8 @@ router.post(
       db.run(
         `
         UPDATE users
-        SET password=?
+        SET password=?,
+            token_version=COALESCE(token_version, 0) + 1
         WHERE id=?
         `,
         [hash, user.id]
@@ -424,6 +426,12 @@ router.post(
   "/logout",
   auth,
   (req, res) => {
+    // Revoke every active token for this account, including copied tokens.
+    db.run(
+      "UPDATE users SET token_version=COALESCE(token_version, 0) + 1 WHERE id=?",
+      [req.user.id]
+    );
+
     logActivity(
       req.user,
       "LOGOUT",
