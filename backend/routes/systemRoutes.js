@@ -294,9 +294,9 @@ router.get(
   "/backup",
   auth,
   fullAdmin,
-  (req, res) => {
+  async (req, res) => {
     try {
-      db.backup();
+      await db.backup();
 
       addLog(
         req.user.id,
@@ -309,7 +309,9 @@ router.get(
         message:
           "Backup created successfully"
       });
-    } catch {
+    } catch (err) {
+      console.error("Backup failed:", err);
+
       return res.status(500).json({
         success: false,
         message:
