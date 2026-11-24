@@ -17,7 +17,7 @@ const Database =
     "better-sqlite3"
   );
 
-const { migrateCustomerIdentity, createPreMigrationBackup } = require("./migrations/customerIdentity");
+const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
 
 /* ==========================================
    CONFIG
@@ -513,11 +513,10 @@ migrations();
 
 // Preserve a consistent pre-migration snapshot before adding customer IDs
 // to a database that already contains sales or installment records.
-const customerIdentityColumnsMissing =
-  !columnExists("sales", "customer_id") ||
-  !columnExists("installments", "customer_id");
+const customerIdentityMigrationPending =
+  !isCustomerIdentityMigrationApplied(db);
 
-if (customerIdentityColumnsMissing) {
+if (customerIdentityMigrationPending) {
   const hasHistory = db.prepare(`
     SELECT
       EXISTS(SELECT 1 FROM sales) OR
