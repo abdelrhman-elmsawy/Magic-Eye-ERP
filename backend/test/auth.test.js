@@ -23,6 +23,10 @@ const inactiveUser = db.run(
   "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, ?, ?, ?)",
   ["inactive-user", "not-used-by-this-test", "admin", 1, 0]
 ).lastInsertRowid;
+const staleUser = db.run(
+  "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, ?, ?, ?)",
+  ["stale-session-user", "not-used-by-this-test", "staff", 1, 1]
+).lastInsertRowid;
 
 function token(payload, options = {}) {
   const claims = options.omitVersion
@@ -80,10 +84,9 @@ test("rejects legacy tokens without a session version", () => {
 });
 
 test("rejects tokens after the user's session version changes", () => {
-  db.run("UPDATE users SET token_version=token_version+1 WHERE id=?", [activeUser]);
-  const stale = token({ id: activeUser }, { expiresIn: "1h" });
+  db.run("UPDATE users SET token_version=token_version+1 WHERE id=?", [staleUser]);
+  const stale = token({ id: staleUser }, { expiresIn: "1h" });
   assert.equal(invoke(stale).res.statusCode, 401);
-  db.run("UPDATE users SET token_version=token_version-1 WHERE id=?", [activeUser]);
 });
 
 test("rejects inactive accounts even when the JWT is valid", () => {
