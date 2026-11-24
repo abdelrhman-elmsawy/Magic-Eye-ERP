@@ -62,6 +62,7 @@ export default function Installments({
 
   const [form, setForm] =
     useState({
+      customer_id: "",
       customer_name: "",
       phone: "",
       product_name: "",
