@@ -19,6 +19,9 @@ const auth =
 const admin =
   require("../middleware/admin");
 
+const fullAdmin =
+  require("../middleware/fullAdmin");
+
 /* ==========================================
    HELPERS
 ========================================== */
@@ -151,7 +154,7 @@ router.get(
 router.put(
   "/settings",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const data = {
@@ -247,7 +250,7 @@ router.put(
 router.post(
   "/reset-settings",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       Object.entries(
@@ -290,7 +293,7 @@ router.post(
 router.get(
   "/backup",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       db.backup();
@@ -323,7 +326,7 @@ router.get(
 router.get(
   "/backups",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const dir =
