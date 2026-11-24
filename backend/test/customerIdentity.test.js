@@ -46,7 +46,7 @@ test("customer history migration links only unambiguous identities", () => {
   const db = fixture();
   try {
     const first = migrateCustomerIdentity(db);
-    assert.deepEqual(first, { salesLinked: 1, installmentsLinked: 2 });
+    assert.deepEqual(first, { salesLinked: 1, installmentsLinked: 2, alreadyApplied: false });
 
     assert.equal(db.prepare("SELECT customer_id FROM sales WHERE id=1").get().customer_id, 1);
     assert.equal(db.prepare("SELECT customer_id FROM sales WHERE id=2").get().customer_id, null);
@@ -58,7 +58,18 @@ test("customer history migration links only unambiguous identities", () => {
     assert.equal(db.prepare("SELECT customer_id FROM installments WHERE id=4").get().customer_id, null);
 
     assert.deepEqual(db.pragma("integrity_check"), [{ integrity_check: "ok" }]);
-    assert.deepEqual(migrateCustomerIdentity(db), { salesLinked: 0, installmentsLinked: 0 });
+    db.prepare("INSERT INTO customers (id, name, phone) VALUES (4, 'Late Customer', '444444')").run();
+    db.prepare("INSERT INTO sales (id, customer_name, total) VALUES (4, 'Late Customer', 75)").run();
+
+    assert.deepEqual(migrateCustomerIdentity(db), {
+      salesLinked: 0,
+      installmentsLinked: 0,
+      alreadyApplied: true
+    });
+    assert.equal(
+      db.prepare("SELECT customer_id FROM sales WHERE id=4").get().customer_id,
+      null
+    );
   } finally {
     db.close();
   }
