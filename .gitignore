@@ -120,3 +120,6 @@ vite.svg
 backend/database*.db
 backend/database*.db-shm
 backend/database*.db-wal
+
+# Reviewed, clean database seed intentionally included in desktop packages.
+!backend/database-seed.db

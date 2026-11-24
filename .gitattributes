@@ -62,7 +62,7 @@ pnpm-lock.yaml    text eol=lf
 *.jpeg  binary
 *.gif   binary
 *.webp  binary
-*.svg   binary
+*.svg   text eol=lf
 *.ico   binary
 *.pdf   binary
 *.zip   binary
