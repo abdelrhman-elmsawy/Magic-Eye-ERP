@@ -10,7 +10,7 @@ on:
       - 'security/**'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test-and-build:
@@ -72,6 +72,11 @@ jobs:
             }
           }
           NODE
+
+      - name: Enforce zero known dependency vulnerabilities
+        run: |
+          npm audit --audit-level=low
+          npm --prefix backend audit --audit-level=low
 
       - name: Upload audit reports and resolved lockfiles
         if: always()
