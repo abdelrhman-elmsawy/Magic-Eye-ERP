@@ -45,6 +45,7 @@ jobs:
         run: npm run build
 
       - name: Commit non-breaking lockfile updates
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
