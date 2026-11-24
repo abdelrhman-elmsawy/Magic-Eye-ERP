@@ -6,9 +6,6 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
@@ -24,13 +21,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Resolve dependency lockfile
-        run: npm install --package-lock-only
-
-      - name: Apply non-breaking dependency fixes
-        run: npm audit fix --package-lock-only || true
-
-      - name: Install audited dependency tree
+      - name: Install dependencies
         run: npm ci
 
       - name: Run backend authorization tests
@@ -47,15 +38,24 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      - name: Commit dependency lockfile updates
-        if: github.event_name == 'pull_request'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "No dependency lockfile changes to commit."
-          else
-            git commit -m "chore(deps): update audited dependency lockfile"
-            git push origin "HEAD:$GITHUB_HEAD_REF"
-          fi
+  windows-package:
+    needs: test-and-build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows installer
+        run: npm run installer
