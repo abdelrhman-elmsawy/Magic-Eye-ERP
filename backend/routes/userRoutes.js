@@ -473,7 +473,8 @@ router.put(
         SET
           role=?,
           branch_id=?,
-          is_active=?
+          is_active=?,
+          token_version=COALESCE(token_version, 0) + 1
         WHERE id=?
         `,
         [
@@ -569,7 +570,8 @@ router.put(
       db.run(
         `
         UPDATE users
-        SET password=?
+        SET password=?,
+            token_version=COALESCE(token_version, 0) + 1
         WHERE id=?
         `,
         [
@@ -676,7 +678,8 @@ router.delete(
       db.run(
         `
         UPDATE users
-        SET is_active=0
+        SET is_active=0,
+            token_version=COALESCE(token_version, 0) + 1
         WHERE id=?
         `,
         [id]
