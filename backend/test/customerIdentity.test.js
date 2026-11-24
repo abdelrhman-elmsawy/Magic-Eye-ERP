@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const Database = require("better-sqlite3");
 const { migrateCustomerIdentity, createPreMigrationBackup } = require("../migrations/customerIdentity");
 
