@@ -425,34 +425,60 @@ io.use(
     next
   ) => {
     try {
-      const token =
-        socket
-          .handshake
-          .auth
-          ?.token;
+      const authToken =
+        socket.handshake.auth?.token;
 
-      if (
-        !token
-      ) {
-        return next();
+      const cookieHeader =
+        socket.handshake.headers.cookie || "";
+
+      const cookieToken = cookieHeader
+        .split(";")
+        .map((part) => part.trim())
+        .find((part) => part.startsWith("token="))
+        ?.slice("token=".length);
+
+      const token =
+        authToken ||
+        (cookieToken ? decodeURIComponent(cookieToken) : null);
+
+      if (!token) {
+        return next(new Error("Unauthorized"));
       }
 
-      const user =
-        jwt.verify(
-          token,
-          JWT_SECRET
-        );
+      const decoded =
+        jwt.verify(token, JWT_SECRET);
 
-      socket.user =
-        user;
+      const userId =
+        decoded.id || decoded.userId;
 
-      next();
-    } catch {
-      next(
-        new Error(
-          "Unauthorized"
-        )
+      if (!userId) {
+        return next(new Error("Unauthorized"));
+      }
+
+      const user = db.get(
+        `
+        SELECT id, username, role, branch_id, is_active
+        FROM users
+        WHERE id=?
+        LIMIT 1
+        `,
+        [userId]
       );
+
+      if (!user || Number(user.is_active) !== 1) {
+        return next(new Error("Unauthorized"));
+      }
+
+      socket.user = {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        branch_id: user.branch_id
+      };
+
+      return next();
+    } catch {
+      return next(new Error("Unauthorized"));
     }
   }
 );
