@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [main, 'fix/**']
+    branches: [main]
 
 permissions:
   contents: write
@@ -49,7 +51,7 @@ jobs:
         run: npm run build
 
       - name: Commit dependency lockfile updates
-        if: startsWith(github.ref, 'refs/heads/fix/')
+        if: github.event_name == 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
