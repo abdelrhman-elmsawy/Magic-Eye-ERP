@@ -60,7 +60,7 @@ jobs:
             echo "No dependency lockfile changes to commit."
           else
             git commit -m "chore(deps): update SQLite native binding lockfiles"
-            git push origin "HEAD:$GITHUB_HEAD_REF"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
   windows-package:
