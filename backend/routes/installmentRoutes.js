@@ -338,13 +338,17 @@ router.put(
           )
         );
 
-      let amount =
-        num(
-          req.body.amount
-        ) ||
-        defaultPay;
+      const hasExplicitAmount =
+        req.body.amount !== undefined &&
+        req.body.amount !== null &&
+        req.body.amount !== "";
+
+      const amount = hasExplicitAmount
+        ? Number(req.body.amount)
+        : defaultPay;
 
       if (
+        !Number.isFinite(amount) ||
         amount <= 0
       ) {
         return res
@@ -357,11 +361,15 @@ router.put(
       }
 
       if (
-        amount >
-        item.remaining
+        amount > Number(item.remaining)
       ) {
-        amount =
-          item.remaining;
+        return res
+          .status(400)
+          .json({
+            success: false,
+            message:
+              "Payment amount cannot exceed the remaining balance"
+          });
       }
 
       const newPaid =
