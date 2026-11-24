@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, 'fix/**']
 
 permissions:
   contents: write
@@ -51,7 +51,7 @@ jobs:
         run: npm run build
 
       - name: Commit dependency lockfile updates
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
