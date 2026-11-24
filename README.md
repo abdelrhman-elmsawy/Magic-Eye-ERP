@@ -116,12 +116,20 @@ Protected routes with secure login.
 
 ## Run locally
 
-From the project directory, install dependencies and start both the API and React app:
+From the project directory, install dependencies and start both the API and React app in a browser:
 
 ```bash
 npm install
 npm run dev
 ```
+
+To launch the Electron desktop shell during development (Electron starts its own backend process), use:
+
+```bash
+npm run electron-dev
+```
+
+`npm run desktop` is an alias for the same Electron development workflow. `npm run dist`, `npm run installer`, and `npm run portable` create the packaged deliverables.
 
 The React app runs at `http://localhost:3000` and the API listens on `127.0.0.1:5000`. The API creates a local SQLite database on first start. Set `ADMIN_USER` and `ADMIN_PASS` in `backend/.env` before the first start to choose the initial administrator credentials; otherwise the API prints a generated password in its startup log.
 
