@@ -25,7 +25,10 @@ const inactiveUser = db.run(
 ).lastInsertRowid;
 
 function token(payload, options = {}) {
-  return jwt.sign(payload, process.env.JWT_SECRET, {
+  const claims = options.omitVersion
+    ? payload
+    : { token_version: 0, ...payload };
+  return jwt.sign(claims, process.env.JWT_SECRET, {
     algorithm: options.algorithm || "HS256",
     ...(options.expiresIn ? { expiresIn: options.expiresIn } : {})
   });
@@ -62,13 +65,24 @@ test("rejects malformed and expired JWTs", () => {
 });
 
 test("rejects correctly signed JWTs that have no expiration claim", () => {
-  const nonExpiring = token({ id: activeUser });
+  const nonExpiring = token({ id: activeUser }, { omitVersion: true });
   assert.equal(invoke(nonExpiring).res.statusCode, 401);
 });
 
 test("rejects JWTs signed with an algorithm other than HS256", () => {
   const wrongAlgorithm = token({ id: activeUser }, { algorithm: "HS384", expiresIn: "1h" });
   assert.equal(invoke(wrongAlgorithm).res.statusCode, 401);
+});
+
+test("rejects legacy tokens without a session version", () => {
+  const legacy = token({ id: activeUser }, { omitVersion: true, expiresIn: "1h" });
+  assert.equal(invoke(legacy).res.statusCode, 401);
+});
+
+test("rejects tokens after the user's session version changes", () => {
+  db.run("UPDATE users SET token_version=token_version+1 WHERE id=?", [activeUser]);
+  const stale = token({ id: activeUser }, { expiresIn: "1h" });
+  assert.equal(invoke(stale).res.statusCode, 401);
 });
 
 test("rejects inactive accounts even when the JWT is valid", () => {
