@@ -58,18 +58,8 @@ if (
 
 process.env.JWT_SECRET = JWT_SECRET;
 
-const CLIENT_URLS = (
-  process.env.CLIENT_URLS ||
-  process.env.CLIENT_URL ||
-  "http://localhost:3000"
-)
-  .split(",")
-  .map((x) => x.trim())
-  .filter(Boolean);
-
-if (process.env.ELECTRON_APP_ORIGIN) {
-  CLIENT_URLS.push(process.env.ELECTRON_APP_ORIGIN);
-}
+const { getAllowedClientOrigins } = require("./utils/clientOrigins");
+const CLIENT_URLS = getAllowedClientOrigins(process.env);
 
 /* ==================================
    DIRS
