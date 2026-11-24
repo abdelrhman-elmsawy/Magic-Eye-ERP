@@ -10,7 +10,7 @@ on:
       - 'security/**'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   test-and-build:
@@ -90,6 +90,21 @@ jobs:
             backend/package-lock.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Commit generated dependency lockfiles
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/security/')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git reset --mixed "origin/${GITHUB_REF_NAME}"
+          git add package-lock.json backend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles are already current."
+          else
+            git commit -m "chore(deps): lock verified security updates"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
   windows-package:
     needs: test-and-build
