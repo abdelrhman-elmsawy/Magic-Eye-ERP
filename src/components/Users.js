@@ -55,6 +55,15 @@ export default function Users({
       user?.role
     );
 
+  const canManageOwners =
+    ["owner", "superadmin"].includes(
+      String(user?.role || "").trim().toLowerCase()
+    );
+
+  const roleOptions = canManageOwners
+    ? [...VALID_ROLES, "owner", "superadmin"]
+    : VALID_ROLES;
+
 const limit=10;
 
 const[
@@ -347,7 +356,7 @@ item.username
 password:"",
 role:
 
-VALID_ROLES.includes(
+roleOptions.includes(
 item.role
 )
 
@@ -648,6 +657,12 @@ UI
                       item.is_active
                     ) === 1;
 
+                  const canManageItem =
+                    canManageOwners ||
+                    !["owner", "superadmin"].includes(
+                      String(item.role || "").trim().toLowerCase()
+                    );
+
                   return (
                     <tr
                       key={item.id}
@@ -685,6 +700,7 @@ UI
                         <div className="flex gap-2 flex-wrap">
 
                           {adminAccess &&
+                            canManageItem &&
                             item.id !==
                             user?.id && (
                               <button
@@ -697,7 +713,7 @@ UI
                               </button>
                             )}
 
-                          {adminAccess && (
+                          {adminAccess && canManageItem && (
                             <button
                               onClick={() =>
                                 resetPass(
@@ -711,6 +727,7 @@ UI
                           )}
 
                           {adminAccess &&
+                            canManageItem &&
                             item.id !==
                             user?.id && (
                               <button
@@ -855,7 +872,7 @@ UI
                 )
               }
             >
-              {VALID_ROLES.map(
+              {roleOptions.map(
                 (r) => (
                   <option
                     key={r}
