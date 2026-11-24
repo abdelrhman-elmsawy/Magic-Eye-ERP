@@ -182,6 +182,7 @@ module.exports = function (
         role,
         branch_id,
         is_active,
+        token_version,
         last_seen,
         created_at
       FROM users
@@ -198,6 +199,15 @@ module.exports = function (
         "User not found"
       );
 
+    }
+
+    // Tokens issued before session versioning are intentionally invalidated.
+    if (
+      !Number.isInteger(decoded.token_version) ||
+      decoded.token_version !== Number(user.token_version || 0)
+    ) {
+      res.clearCookie("token");
+      return unauthorized(res, "Session revoked. Please sign in again");
     }
 
     if (

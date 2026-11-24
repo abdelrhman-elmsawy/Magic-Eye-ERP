@@ -282,6 +282,13 @@ function migrations() {
     "last_seen"
   );
 
+  // Incremented whenever a user's sessions must be revoked.
+  addColumn(
+    "users",
+    "token_version INTEGER NOT NULL DEFAULT 0",
+    "token_version"
+  );
+
   /* =========================
      PRODUCTS
   ========================= */
