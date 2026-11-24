@@ -17,7 +17,7 @@ const Database =
     "better-sqlite3"
   );
 
-const { migrateCustomerIdentity } = require("./migrations/customerIdentity");
+const { migrateCustomerIdentity, createPreMigrationBackup } = require("./migrations/customerIdentity");
 
 /* ==========================================
    CONFIG
@@ -530,8 +530,7 @@ if (customerIdentityColumnsMissing) {
     fs.mkdirSync(backupDir, { recursive: true });
     const backupName = `pre_customer_identity_${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
     const backupPath = path.join(backupDir, backupName);
-    const escapedBackupPath = backupPath.replace(/'/g, "''");
-    db.exec(`VACUUM INTO '${escapedBackupPath}'`);
+    createPreMigrationBackup(db, backupPath);
     log("Pre-migration customer history backup created:", backupPath);
   }
 }
