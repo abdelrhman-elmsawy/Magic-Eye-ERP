@@ -129,7 +129,9 @@ jobs:
           npm ci
 
       - name: Build Windows installer and portable package
-        run: npm run installer
+        run: |
+          npm run installer
+          npm run portable
 
       - name: Upload Windows installers
         if: success()
