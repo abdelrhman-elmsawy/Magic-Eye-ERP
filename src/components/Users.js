@@ -19,8 +19,7 @@ import {
   Users as UsersIcon,
   Eye,
   EyeOff,
-  Activity,
-  Crown
+  Activity
 } from "lucide-react";
 
 import { formatDate } from "../utils/dates"; // Import centralized formatDate
