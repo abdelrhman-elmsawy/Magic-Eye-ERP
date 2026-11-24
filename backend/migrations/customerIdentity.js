@@ -90,4 +90,13 @@ function migrateCustomerIdentity(db) {
   return run.immediate();
 }
 
-module.exports = { migrateCustomerIdentity };
+function createPreMigrationBackup(db, backupPath) {
+  const escapedPath = String(backupPath).replace(/'/g, "''");
+  db.exec(`VACUUM INTO '${escapedPath}'`);
+  return backupPath;
+}
+
+module.exports = {
+  migrateCustomerIdentity,
+  createPreMigrationBackup
+};
