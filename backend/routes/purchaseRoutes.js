@@ -12,6 +12,7 @@ const admin =
 
 const logActivity =
   require("../utils/logger");
+const { roundMoney } = require("../utils/money");
 
 /* =======================================
    HELPERS
@@ -197,9 +198,7 @@ router.post(
         });
       }
 
-      const total =
-        quantity *
-        costPrice;
+      const total = roundMoney(quantity * costPrice);
 
       const supplier =
         supplierId

@@ -1,178 +1,45 @@
-require("dotenv").config();
+require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 
-const path =
-  require("path");
+const fs = require("fs");
+const path = require("path");
+const Database = require("better-sqlite3");
 
-const bcrypt =
-  require("bcryptjs");
-
-const Database =
-  require(
-    "better-sqlite3"
-  );
-
-/* ==================================
-   CONFIG
-================================== */
-
-const DB_PATH =
-  path.join(
-    __dirname,
-    process.env.DB_FILE ||
-      "database.db"
-  );
-
-const db =
-  new Database(
-    DB_PATH
-  );
-
-function isHash(v) {
-  const s = String(
-    v || ""
-  );
-
-  return (
-    s.startsWith(
-      "$2a$"
-    ) ||
-    s.startsWith(
-      "$2b$"
-    ) ||
-    s.startsWith(
-      "$2y$"
-    )
-  );
+function resolveDatabasePath() {
+  const configured = process.env.DB_FILE || "database.db";
+  return path.isAbsolute(configured) ? configured : path.join(__dirname, configured);
 }
 
-/* ==================================
-   MAIN
-================================== */
+function run() {
+  const dbPath = resolveDatabasePath();
+  if (!fs.existsSync(dbPath)) {
+    console.error("Database file not found. Diagnostic exited without creating one.");
+    process.exitCode = 1;
+    return;
+  }
 
-(async () => {
+  const username = String(process.argv[2] || "admin").trim();
+  const db = new Database(dbPath, { readonly: true, fileMustExist: true });
   try {
-    const username =
-      (
-        process.argv[2] ||
-        "admin"
-      ).toLowerCase();
-
-    const user = db
-      .prepare(
-        `
-        SELECT
-          id,
-          username,
-          password,
-          role,
-          is_active
-        FROM users
-        WHERE LOWER(username)=LOWER(?)
-        LIMIT 1
-        `
-      )
-      .get(username);
-
+    const user = db.prepare("SELECT id, username, role, is_active, token_version FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1").get(username);
     if (!user) {
-      console.log(
-        "❌ User not found"
-      );
+      console.log("Account not found.");
+      process.exitCode = 1;
       return;
     }
-
-    console.log(
-      "\n📋 DB User:"
-    );
-
-    console.log(
-      " id       :",
-      user.id
-    );
-
-    console.log(
-      " username :",
-      user.username
-    );
-
-    console.log(
-      " role     :",
-      user.role
-    );
-
-    console.log(
-      " active   :",
-      user.is_active
-    );
-
-    console.log(
-      " password :",
-      isHash(
-        user.password
-      )
-          ? "bcrypt hash"
-          : "plain text / unknown"
-    );
-
-    const envPass =
-      process.env
-        .ADMIN_PASS;
-
-    const testList = [
-      envPass,
-      "admin123",
-      "admin",
-      "Admin123",
-      "ChangeThisAdmin123"
-    ].filter(Boolean);
-
-    console.log(
-      "\n🔍 ADMIN_PASS from .env:",
-      JSON.stringify(
-        envPass
-      )
-    );
-
-    console.log(
-      "\n🧪 Testing passwords:\n"
-    );
-
-    for (const pw of testList) {
-      let ok = false;
-
-      if (
-        isHash(
-          user.password
-        )
-      ) {
-        ok =
-          await bcrypt.compare(
-            pw,
-            user.password
-          );
-      } else {
-        ok =
-          pw ===
-          user.password;
-      }
-
-      console.log(
-        ` ${
-          ok
-            ? "✅"
-            : "❌"
-        } "${pw}"`
-      );
-    }
-
-    console.log(
-      "\n✅ Use password marked with ✅\n"
-    );
-  } catch (err) {
-    console.error(
-      "❌ Error:",
-      err.message
-    );
+    console.log("Account diagnostic:");
+    console.log(" id: " + user.id);
+    console.log(" username: " + user.username);
+    console.log(" role: " + user.role);
+    console.log(" active: " + (Number(user.is_active) === 1));
+    console.log(" session version: " + Number(user.token_version || 0));
+    console.log("Password values and hashes are never displayed or tested.");
   } finally {
     db.close();
   }
-})();
+}
+
+try { run(); }
+catch (error) {
+  console.error("Diagnostic failed:", error.message);
+  process.exitCode = 1;
+}

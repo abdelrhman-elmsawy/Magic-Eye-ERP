@@ -542,14 +542,9 @@ function load(
       "Loaded:",
       url
     );
-  } catch (
-    e
-  ) {
-    error(
-      "Route Error:",
-      file,
-      e.message
-    );
+  } catch (e) {
+    error("Required route failed to load:", file, e.message);
+    throw e;
   }
 }
 

@@ -12,6 +12,7 @@ const admin =
 
 const logActivity =
   require("../utils/logger");
+const { roundMoney } = require("../utils/money");
 
 /* =======================================
    HELPERS
@@ -385,21 +386,9 @@ throw new Error(
 
 }
 
-const total=
+const total = roundMoney(unitPrice * quantity);
 
-unitPrice
-*
-quantity;
-
-const profit=
-
-(
-unitPrice
--
-cost
-)
-*
-quantity;
+const profit = roundMoney((unitPrice - cost) * quantity);
 
 db.run(
 
