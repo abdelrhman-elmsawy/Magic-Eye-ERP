@@ -470,7 +470,7 @@ io.use(
 
       const user = db.get(
         `
-        SELECT id, username, role, branch_id, is_active
+        SELECT id, username, role, branch_id, is_active, token_version
         FROM users
         WHERE id=?
         LIMIT 1
@@ -478,7 +478,12 @@ io.use(
         [userId]
       );
 
-      if (!user || Number(user.is_active) !== 1) {
+      if (
+        !user ||
+        Number(user.is_active) !== 1 ||
+        !Number.isInteger(decoded.token_version) ||
+        decoded.token_version !== Number(user.token_version || 0)
+      ) {
         return next(new Error("Unauthorized"));
       }
 
