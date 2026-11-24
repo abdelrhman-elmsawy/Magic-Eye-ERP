@@ -139,58 +139,17 @@ value
 SALES MAP
 ===================================== */
 
-const salesMap=
-useMemo(()=>{
-
-const map={};
-
-sales.forEach(
-item=>{
-
-const key=
-String(
-item.customer_name
-||
-""
-)
-.trim();
-
-if(!key)
-return;
-
-if(
-!map[key]
-){
-
-map[key]={
-
-count:0,
-
-total:0
-
-};
-
-}
-
-map[key]
-.count+=1;
-
-map[key]
-.total+=
-Number(
-item.total
-||
-0
-);
-
-}
-);
-
-return map;
-
-},[
-sales
-]);
+const salesMap = useMemo(() => {
+  const map = {};
+  sales.forEach((item) => {
+    if (!item.customer_id) return;
+    const key = String(item.customer_id);
+    if (!map[key]) map[key] = { count: 0, total: 0 };
+    map[key].count += 1;
+    map[key].total += Number(item.total || 0);
+  });
+  return map;
+}, [sales]);
 
 /* =====================================
 STATS
@@ -566,7 +525,7 @@ id
           value={
             customers.filter(
               (x) =>
-                salesMap[x.name]?.count > 0
+                salesMap[String(x.id)]?.count > 0
             ).length
           }
           icon={
@@ -640,7 +599,7 @@ id
               {rows.map(
                 (item) => {
                   const s =
-                    salesMap[item.name];
+                    salesMap[String(item.id)];
 
                   const phone =
                     normalizePhone(
