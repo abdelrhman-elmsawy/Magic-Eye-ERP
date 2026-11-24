@@ -71,6 +71,7 @@ function migrateCustomerIdentity(db) {
         )
         WHERE i.customer_id IS NULL
           AND trim(COALESCE(i.customer_name, '')) <> ''
+          AND lower(trim(i.customer_name)) <> 'cash'
           AND (
             SELECT COUNT(*)
             FROM customers c
