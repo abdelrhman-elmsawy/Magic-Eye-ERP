@@ -36,6 +36,9 @@ jobs:
       - name: Run backend authorization tests
         run: npm test
 
+      - name: Inspect vulnerable library usage
+        run: git grep -n -i -E 'jspdf|autoTable|xlsx|exceljs' -- src || true
+
       - name: Report dependency vulnerabilities
         run: |
           npm audit --json > npm-audit.json || true
