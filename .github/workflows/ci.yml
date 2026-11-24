@@ -102,8 +102,11 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Resolve Windows lockfile and install dependencies
+        run: |
+          npm install --package-lock-only
+          npm audit fix --package-lock-only || true
+          npm ci
 
       - name: Build Windows installer and portable package
         run: npm run installer
