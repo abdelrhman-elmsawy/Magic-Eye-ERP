@@ -135,7 +135,7 @@ The React app runs at `http://localhost:3000` and the API listens on `127.0.0.1:
 
 ## Windows handoff
 
-Run `npm run dist` from `frontend/` to build both Windows deliverables:
+Run `npm run dist` from the repository root to build both Windows deliverables:
 
 - `dist/Magic-Eye-ERP-Setup.exe` — guided installer.
 - `dist/Magic-Eye-ERP-Portable.exe` — portable app.
@@ -150,15 +150,19 @@ The app displays publisher and copyright information for **Abdelrhman Elmsawy** 
 
 # 📂 Project Structure
 
-```bash
-frontend/
-  backend/
-  electron.js
-  src/
-  public/
-  package.json
-  README.md
-
+```text
+.github/
+backend/
+public/
+src/
+electron.js
+index.html
+package.json
+package-lock.json
+preload.js
+README.md
+vite.config.mjs
+```
 
 ## Database and account maintenance
 
