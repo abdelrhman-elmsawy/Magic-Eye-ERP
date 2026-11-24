@@ -157,6 +157,10 @@ module.exports = function (
         { algorithms: ["HS256"] }
       );
 
+    if (!Number.isFinite(decoded.exp) || !Number.isFinite(decoded.iat)) {
+      return unauthorized(res, "Invalid token");
+    }
+
     const userId =
       decoded.id ||
       decoded.userId;
