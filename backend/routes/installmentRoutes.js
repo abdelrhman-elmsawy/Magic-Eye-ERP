@@ -11,7 +11,10 @@ const admin =
   require("../middleware/admin");
 
 const logActivity =
-  require("../utils/logger"); // Import centralized logger
+  require("../utils/logger");
+
+const { applyInstallmentPayment } =
+  require("../utils/installmentPayment");
 
 /* ==========================================
    HELPERS
@@ -351,70 +354,16 @@ router.put(
   auth,
   (req, res) => {
     try {
-      const id = Number(req.params.id);
-      if (!Number.isSafeInteger(id) || id <= 0) {
-        return res.status(400).json({ success: false, message: "Invalid installment id" });
-      }
-
-      const hasExplicitAmount =
-        req.body.amount !== undefined &&
-        req.body.amount !== null &&
-        req.body.amount !== "";
-
-      const result = db.transaction(() => {
-        const item = getItem(id);
-        if (!item) {
-          const error = new Error("Installment not found");
-          error.status = 404;
-          throw error;
-        }
-
-        const defaultPay =
-          num(item.remaining) /
-          Math.max(1, num(item.months));
-
-        const amount = hasExplicitAmount
-          ? Number(req.body.amount)
-          : defaultPay;
-
-        if (!Number.isFinite(amount) || amount <= 0) {
-          const error = new Error("Invalid payment amount");
-          error.status = 400;
-          throw error;
-        }
-
-        if (amount > Number(item.remaining)) {
-          const error = new Error("Payment amount cannot exceed the remaining balance");
-          error.status = 400;
-          throw error;
-        }
-
-        const updated = db.run(
-          `
-          UPDATE installments
-          SET paid=paid+?, remaining=remaining-?
-          WHERE id=? AND remaining>=?
-          `,
-          [amount, amount, id, amount]
-        );
-
-        if (updated.changes !== 1) {
-          const error = new Error("Installment balance changed. Refresh and try again.");
-          error.status = 409;
-          throw error;
-        }
-
-        const fresh = getItem(id);
-        return {
-          paid: num(fresh.paid),
-          remaining: num(fresh.remaining)
-        };
-      }).immediate();
+      const result = applyInstallmentPayment(
+        db.raw,
+        req.params.id,
+        req.body.amount
+      );
 
       logActivity(
         req.user,
         "PAY_INSTALLMENT",
-        `ID ${id} Amount ${Number(req.body.amount || 0)}`,
+        `ID ${req.params.id} Amount ${result.amount}`,
         req.ip
       );
       emit(req);
