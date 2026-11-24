@@ -58,18 +58,8 @@ if (
 
 process.env.JWT_SECRET = JWT_SECRET;
 
-const CLIENT_URLS = (
-  process.env.CLIENT_URLS ||
-  process.env.CLIENT_URL ||
-  "http://localhost:3000"
-)
-  .split(",")
-  .map((x) => x.trim())
-  .filter(Boolean);
-
-if (process.env.ELECTRON_APP_ORIGIN) {
-  CLIENT_URLS.push(process.env.ELECTRON_APP_ORIGIN);
-}
+const { getAllowedClientOrigins } = require("./utils/clientOrigins");
+const CLIENT_URLS = getAllowedClientOrigins(process.env);
 
 /* ==================================
    DIRS
@@ -321,7 +311,7 @@ app.use(
       () => {
         log(
           req.method,
-          req.originalUrl,
+          req.path, // Exclude query strings, which may contain customer or search data.
           res.statusCode,
           `${Date.now() - start}ms`,
           req.id
@@ -542,14 +532,9 @@ function load(
       "Loaded:",
       url
     );
-  } catch (
-    e
-  ) {
-    error(
-      "Route Error:",
-      file,
-      e.message
-    );
+  } catch (e) {
+    error("Required route failed to load:", file, e.message);
+    throw e;
   }
 }
 

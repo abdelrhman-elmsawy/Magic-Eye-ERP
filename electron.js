@@ -482,7 +482,7 @@ app.whenReady().then(
     process.env.APP_DATA_DIR = dataDirectory;
     process.env.ELECTRON_APP_ORIGIN = app.isPackaged
       ? "magic-eye://erp"
-      : "";
+      : "http://127.0.0.1:3000";
     delete process.env.RESET_ADMIN_PASSWORD;
 
     const bundledDatabase = path.join(

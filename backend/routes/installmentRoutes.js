@@ -15,6 +15,8 @@ const logActivity =
 
 const { applyInstallmentPayment } =
   require("../utils/installmentPayment");
+const { toCents, fromCents } =
+  require("../utils/money");
 
 /* ==========================================
    HELPERS
@@ -288,8 +290,15 @@ router.post(
           });
       }
 
-      const remaining =
-        total - paid;
+      const totalCents = toCents(total);
+      const paidCents = toCents(paid);
+      if (totalCents <= 0 || paidCents < 0) {
+        return res.status(400).json({ success: false, message: "Invalid installment amounts" });
+      }
+      if (paidCents > totalCents) {
+        return res.status(400).json({ success: false, message: "Paid cannot exceed total" });
+      }
+      const remainingCents = totalCents - paidCents;
 
       const info =
         db.transaction(() => db.run(
@@ -300,9 +309,9 @@ router.post(
             customer_name,
             phone,
             product_name,
-            total,
-            paid,
-            remaining,
+            fromCents(totalCents),
+            fromCents(paidCents),
+            fromCents(remainingCents),
             months
           )
           VALUES (?,?,?,?,?,?,?,?)
@@ -335,14 +344,12 @@ router.post(
         message:
           "Installment created successfully"
       });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to create installment"
-        });
+    } catch (error) {
+      if (!error.status) console.error("Create installment error:", error);
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to create installment"
+      });
     }
   }
 );

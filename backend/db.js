@@ -138,9 +138,11 @@ function addColumn(
       );
     }
   } catch (err) {
-    console.error(
-      err.message
-    );
+    // Another process may have completed the same additive migration after
+    // our initial column check. Ignore only that already-applied case.
+    if (columnExists(table, column)) return;
+    err.message = `Database migration failed for ${table}.${column}: ${err.message}`;
+    throw err;
   }
 }
 

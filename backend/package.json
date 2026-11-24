@@ -15,8 +15,9 @@
     "seed": "node seed.js",
     "migrate": "node migrate.js",
     "hash": "node hash.js",
-    "debug-login": "node debug-login.js",
-    "import": "node import-all.js"
+    "import": "node import-all.js",
+    "diagnose-user": "node debug-login.js",
+    "reset-password": "node reset-admin.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
