@@ -58,6 +58,20 @@ test("customer history migration links only unambiguous identities", () => {
     assert.equal(db.prepare("SELECT customer_id FROM installments WHERE id=4").get().customer_id, null);
 
     assert.deepEqual(db.pragma("integrity_check"), [{ integrity_check: "ok" }]);
+
+    assert.throws(
+      () => db.prepare("INSERT INTO sales (customer_name, customer_id, total) VALUES ('Invalid', 999, 10)").run(),
+      /Invalid sales customer_id/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM customers WHERE id=1").run(),
+      /Customer has financial history/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM customers WHERE id=2").run(),
+      /Customer has financial history/
+    );
+
     db.prepare("INSERT INTO customers (id, name, phone) VALUES (4, 'Late Customer', '444444')").run();
     db.prepare("INSERT INTO sales (id, customer_name, total) VALUES (4, 'Late Customer', 75)").run();
 
