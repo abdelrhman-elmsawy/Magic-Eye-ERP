@@ -28,11 +28,27 @@ function ensureCustomerId(db, table) {
  * Ambiguous/unmatched rows remain intact and unlinked for manual review.
  */
 function migrateCustomerIdentity(db) {
-  if (!tableExists(db, "customers")) return { salesLinked: 0, installmentsLinked: 0 };
+  if (!tableExists(db, "customers")) {
+    return { salesLinked: 0, installmentsLinked: 0, alreadyApplied: false };
+  }
 
   const run = db.transaction(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS app_migrations (
+        name TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     ensureCustomerId(db, "sales");
     ensureCustomerId(db, "installments");
+
+    const alreadyApplied = Boolean(
+      db.prepare("SELECT 1 FROM app_migrations WHERE name=?").get("customer_identity_v1")
+    );
+    if (alreadyApplied) {
+      return { salesLinked: 0, installmentsLinked: 0, alreadyApplied: true };
+    }
 
     let salesLinked = 0;
     let installmentsLinked = 0;
@@ -85,11 +101,13 @@ function migrateCustomerIdentity(db) {
       installmentsLinked = result.changes;
     }
 
-    return { salesLinked, installmentsLinked };
+    db.prepare("INSERT INTO app_migrations (name) VALUES (?)").run("customer_identity_v1");
+    return { salesLinked, installmentsLinked, alreadyApplied: false };
   });
 
   return run.immediate();
 }
+
 
 function createPreMigrationBackup(db, backupPath) {
   const escapedPath = String(backupPath).replace(/'/g, "''");
@@ -97,7 +115,15 @@ function createPreMigrationBackup(db, backupPath) {
   return backupPath;
 }
 
+function isCustomerIdentityMigrationApplied(db) {
+  if (!tableExists(db, "app_migrations")) return false;
+  return Boolean(
+    db.prepare("SELECT 1 FROM app_migrations WHERE name=?").get("customer_identity_v1")
+  );
+}
+
 module.exports = {
   migrateCustomerIdentity,
+  isCustomerIdentityMigrationApplied,
   createPreMigrationBackup
 };
