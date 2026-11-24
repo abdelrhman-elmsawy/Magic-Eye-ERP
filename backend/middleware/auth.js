@@ -153,7 +153,8 @@ module.exports = function (
     const decoded =
       jwt.verify(
         token,
-        JWT_SECRET
+        JWT_SECRET,
+        { algorithms: ["HS256"] }
       );
 
     const userId =
