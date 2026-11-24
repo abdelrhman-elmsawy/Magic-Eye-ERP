@@ -35,14 +35,10 @@ function applyInstallmentPayment(db, installmentId, requestedAmount) {
       }
       amountCents = toCents(rawAmount);
     } else {
-      const totalCents = toCents(item.total);
       const months = Math.max(1, Math.trunc(Number(item.months) || 1));
-      if (totalCents <= 0) {
-        const error = new Error("Installment total is invalid"); error.status = 409; throw error;
-      }
-      // Round the regular monthly amount up to a cent, then cap the final
-      // payment at the actual balance so the contract clears within its term.
-      amountCents = Math.min(remainingCents, Math.ceil(totalCents / months));
+      // Match the existing UI rule: distribute the current remaining balance
+      // across the configured month count, then normalize the result to cents.
+      amountCents = toCents((remainingCents / 100) / months);
     }
     if (amountCents <= 0) {
       const error = new Error("Payment amount must be at least 0.01"); error.status = 400; throw error;
