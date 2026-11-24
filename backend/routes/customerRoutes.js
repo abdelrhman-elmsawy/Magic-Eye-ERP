@@ -209,12 +209,8 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
         error.status = 400;
         throw error;
       }
-      if (table === "installments" && clean(record.phone) && clean(customer.phone) &&
-          clean(record.phone) !== clean(customer.phone)) {
-        const error = new Error("Customer phone does not match the installment record");
-        error.status = 400;
-        throw error;
-      }
+      // This endpoint is full-admin-only: the admin's explicit customer selection
+      // may override a historical phone mismatch (for example, a changed phone number).
 
       const updated = db.run(
         `UPDATE ${table} SET customer_id=? WHERE id=? AND customer_id IS NULL`,
