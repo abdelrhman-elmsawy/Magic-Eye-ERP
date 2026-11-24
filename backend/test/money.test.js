@@ -6,6 +6,7 @@ test("money helpers normalize decimal values to cents", () => {
   assert.equal(toCents(0.1 + 0.2), 30);
   assert.equal(fromCents(30), 0.3);
   assert.equal(roundMoney(19.999), 20);
+  assert.equal(roundMoney(-1.005), -1.01);
 });
 
 test("money helpers reject non-finite and unsafe values", () => {

@@ -3,7 +3,7 @@
 function toCents(value) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) throw new TypeError("Money value must be a finite number");
-  const cents = Math.round((amount + Number.EPSILON) * 100);
+  const cents = Math.sign(amount) * Math.round(Math.abs(amount) * 100 + Number.EPSILON);
   if (!Number.isSafeInteger(cents)) throw new RangeError("Money value is outside the supported range");
   return cents;
 }
