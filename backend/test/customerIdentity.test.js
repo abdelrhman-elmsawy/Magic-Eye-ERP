@@ -28,13 +28,13 @@ function fixture() {
     INSERT INTO customers (id, name, phone) VALUES
       (1, 'Alice', '111111'),
       (2, 'Sam', '222222'),
-      (3, 'Sam', '333333');
+      (3, 'SAM', '333333');
     INSERT INTO sales (id, customer_name, total) VALUES
-      (1, 'Alice', 100),
+      (1, ' alice ', 100),
       (2, 'Sam', 200),
       (3, 'Cash', 50);
     INSERT INTO installments (id, customer_name, phone, total) VALUES
-      (1, 'Alice', '111111', 100),
+      (1, 'ALICE', '111111', 100),
       (2, 'Sam', '333333', 200),
       (3, 'Sam', '999999', 300),
       (4, 'Sam', '', 400);
