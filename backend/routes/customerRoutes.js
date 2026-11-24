@@ -544,24 +544,31 @@ router.delete(
           });
       }
 
-      const sales =
+      const history =
         db.get(
           `
-          SELECT id
-          FROM sales
-          WHERE customer_name=?
-          LIMIT 1
+          SELECT
+            EXISTS(
+              SELECT 1
+              FROM sales
+              WHERE customer_name=?
+            ) AS has_sales,
+            EXISTS(
+              SELECT 1
+              FROM installments
+              WHERE customer_name=?
+            ) AS has_installments
           `,
-          [row.name]
+          [row.name, row.name]
         );
 
-      if (sales) {
+      if (history?.has_sales || history?.has_installments) {
         return res
           .status(400)
           .json({
             success: false,
             message:
-              "Cannot delete customer with sales history"
+              "Cannot delete customer with sales or installment history"
           });
       }
 
