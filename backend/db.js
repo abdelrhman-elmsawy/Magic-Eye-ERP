@@ -467,7 +467,7 @@ function createDefaultAdmin() {
    BACKUP
 ========================================== */
 
-function backup() {
+async function backup() {
   const dir =
     path.join(
       path.dirname(dbPath),
@@ -493,14 +493,13 @@ function backup() {
       `backup_${Date.now()}.db`
     );
 
-  fs.copyFileSync(
-    dbPath,
-    file
-  );
+  await db.backup(file);
 
   log(
     "Backup created"
   );
+
+  return file;
 }
 
 /* ==========================================
