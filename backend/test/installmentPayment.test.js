@@ -119,3 +119,12 @@ test("default split payments round to cents without floating-point residue", () 
     assert.deepEqual(db.prepare("SELECT paid, remaining FROM installments WHERE id=1").get(), { paid: 0.09, remaining: 0.01 });
   } finally { db.close(); }
 });
+
+
+test("cent-based balance guard accepts legacy floating-point residue", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("CREATE TABLE installments (id INTEGER PRIMARY KEY, total REAL NOT NULL, paid REAL NOT NULL, remaining REAL NOT NULL, months INTEGER NOT NULL); INSERT INTO installments VALUES (1, 0.3, 0.1, 0.19999999999999998, 1);");
+    assert.deepEqual(applyInstallmentPayment(db, 1, 0.2), { amount: 0.2, paid: 0.3, remaining: 0 });
+  } finally { db.close(); }
+});

@@ -44,8 +44,8 @@ function applyInstallmentPayment(db, installmentId, requestedAmount) {
 
     const nextPaidCents = paidCents + amountCents;
     const nextRemainingCents = remainingCents - amountCents;
-    const updated = db.prepare("UPDATE installments SET paid=?, remaining=? WHERE id=? AND remaining>=?").run(
-      fromCents(nextPaidCents), fromCents(nextRemainingCents), id, fromCents(amountCents)
+    const updated = db.prepare("UPDATE installments SET paid=?, remaining=? WHERE id=? AND CAST(ROUND(remaining * 100) AS INTEGER)>=?").run(
+      fromCents(nextPaidCents), fromCents(nextRemainingCents), id, amountCents
     );
     if (updated.changes !== 1) {
       const error = new Error("Installment balance changed. Refresh and try again."); error.status = 409; throw error;
