@@ -58,6 +58,9 @@ function getSocketURL() {
   const runtimeBase = window.magicEye?.apiBaseUrl;
   if (runtimeBase) return runtimeBase.replace(/\/api\/?$/, "");
 
+  const socketEnv = process.env.REACT_APP_SOCKET_URL;
+  if (socketEnv) return socketEnv;
+
   const env =
     process.env
       .REACT_APP_API_URL;
@@ -280,6 +283,7 @@ export function disconnectSocket() {
   ) {
 
     socket.removeAllListeners();
+    socket.io.removeAllListeners();
 
     socket.disconnect();
 
