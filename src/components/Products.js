@@ -47,6 +47,7 @@ const EMPTY_FORM = {
 export default function Products({
   user,
   products = [],
+  customers = [],
   search: externalSearch,
   setSearch: externalSetSearch,
   sellProduct,
@@ -85,6 +86,7 @@ export default function Products({
   const [barcode, setBarcode] = useState("");
   const [barcodeBusy, setBarcodeBusy] = useState(false);
   const [barcodeMessage, setBarcodeMessage] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
 
   const limit = 10;
 
@@ -238,12 +240,21 @@ export default function Products({
       setBarcodeMessage("Insufficient stock");
       return false;
     }
-    const result = await sellProduct?.(product.id, quantity, "Cash");
+    const selectedCustomer = customers.find(
+      (customer) => String(customer.id) === String(selectedCustomerId)
+    );
+    const customerName = selectedCustomer?.name || "Cash";
+    const result = await sellProduct?.(
+      product.id,
+      quantity,
+      customerName,
+      selectedCustomer?.id || null
+    );
     if (result?.success === false) return false;
     const data = result?.data || {};
     setInvoice?.({
       id: data.saleId,
-      customer_name: "Cash",
+      customer_name: customerName,
       quantity,
       total: num(data.total) || num(product.price) * quantity,
       paid: num(data.total) || num(product.price) * quantity,
@@ -387,6 +398,19 @@ export default function Products({
 
         <div className="md:col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
           <div className="flex flex-col sm:flex-row gap-3">
+            <select
+              aria-label="Sale customer"
+              value={selectedCustomerId}
+              onChange={(event) => setSelectedCustomerId(event.target.value)}
+              className="h-11 sm:w-64 rounded-2xl bg-slate-900 border border-white/10 px-3"
+            >
+              <option value="">Cash sale (no customer)</option>
+              {customers.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.name}{customer.phone ? ` — ${customer.phone}` : ""}
+                </option>
+              ))}
+            </select>
             <div className="relative flex-1">
               <ScanLine size={18} className="absolute left-3 top-3.5 text-emerald-300" />
               <input
