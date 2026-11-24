@@ -35,6 +35,7 @@ import StatCard from "./ui/StatCard"; // Centralized StatCard
 
 export default function Installments({
   installments = [],
+  customers = [],
   addInstallment,
   payInstallment,
   deleteInstallment,
@@ -278,6 +279,7 @@ months
 
   function resetForm() {
     setForm({
+      customer_id: "",
       customer_name: "",
       phone: "",
       product_name: "",
@@ -675,8 +677,28 @@ months
               </button>
             </div>
             <div className="grid gap-4">
-              <input className="input" placeholder="Customer Name" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} />
-              <input className="input" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <select
+                className="input"
+                value={form.customer_id}
+                onChange={(e) => {
+                  const selected = customers.find((customer) => String(customer.id) === e.target.value);
+                  setForm({
+                    ...form,
+                    customer_id: e.target.value,
+                    customer_name: selected?.name || form.customer_name,
+                    phone: selected?.phone || form.phone
+                  });
+                }}
+              >
+                <option value="">Select existing customer (optional)</option>
+                {customers.map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}{customer.phone ? ` — ${customer.phone}` : ""}
+                  </option>
+                ))}
+              </select>
+              <input className="input" placeholder="Customer Name" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_id: "", customer_name: e.target.value })} />
+              <input className="input" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, customer_id: "", phone: e.target.value })} />
               <input className="input" placeholder="Product" value={form.product_name} onChange={(e) => setForm({ ...form, product_name: e.target.value })} />
               <input className="input" inputMode="decimal" type="number" min="0" placeholder="Total Price" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
               <input className="input" inputMode="decimal" type="number" min="0" placeholder="Paid" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} />
