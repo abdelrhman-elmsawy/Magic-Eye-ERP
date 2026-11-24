@@ -30,10 +30,10 @@ function ensureCustomerId(db, table) {
 function migrateCustomerIdentity(db) {
   if (!tableExists(db, "customers")) return { salesLinked: 0, installmentsLinked: 0 };
 
-  ensureCustomerId(db, "sales");
-  ensureCustomerId(db, "installments");
-
   const run = db.transaction(() => {
+    ensureCustomerId(db, "sales");
+    ensureCustomerId(db, "installments");
+
     let salesLinked = 0;
     let installmentsLinked = 0;
 
