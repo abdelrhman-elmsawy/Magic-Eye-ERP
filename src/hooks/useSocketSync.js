@@ -298,12 +298,14 @@ export default function useSocketSync(
        SOCKET EVENTS
     ========================= */
 
-    socket.io.on(
+    const manager = socket.io;
+
+    socket.on(
       "connect",
       onConnect
     );
 
-    socket.io.on(
+    socket.on(
       "disconnect",
       onDisconnect
     );
@@ -313,12 +315,12 @@ export default function useSocketSync(
       onError
     );
 
-    socket.io.on(
+    manager.on(
       "reconnect",
       onReconnect
     );
 
-    socket.io.on(
+    manager.on(
       "reconnect_attempt",
       onDisconnect
     );
@@ -378,12 +380,12 @@ export default function useSocketSync(
         onError
       );
 
-      socket.off(
+      manager.off(
         "reconnect",
         onReconnect
       );
 
-      socket.off(
+      manager.off(
         "reconnect_attempt",
         onDisconnect
       );
