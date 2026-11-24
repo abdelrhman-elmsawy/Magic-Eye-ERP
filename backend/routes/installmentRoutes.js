@@ -73,6 +73,8 @@ function resolveCustomerId(rawId, customerName, phone) {
     return customer.id;
   }
 
+  if (clean(customerName).toLowerCase() === "cash") return null;
+
   const candidates = db.query(
     "SELECT id, name, phone FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE",
     [customerName]
