@@ -34,6 +34,10 @@ import {
   isAdmin
 } from "../utils/permissions";
 
+import {
+  getUnlinkedCustomerHistory
+} from "../services/customerService";
+
 /* =====================================
    COMPONENT
 ===================================== */
@@ -44,6 +48,7 @@ export default function Customers({
   addCustomer,
   deleteCustomer,
   updateCustomer,
+  linkCustomerHistory,
   user
 }) {
   const adminAccess =
@@ -105,6 +110,50 @@ phone:"",
 address:""
 
 });
+
+const [unlinkedHistory, setUnlinkedHistory] = useState([]);
+const [historySelections, setHistorySelections] = useState({});
+const [historyLoading, setHistoryLoading] = useState(false);
+const [historyBusyKey, setHistoryBusyKey] = useState("");
+
+const refreshUnlinkedHistory = useCallback(async () => {
+  if (!adminAccess) return;
+  setHistoryLoading(true);
+  try {
+    const rows = await getUnlinkedCustomerHistory();
+    setUnlinkedHistory(Array.isArray(rows) ? rows : []);
+  } catch {
+    setUnlinkedHistory([]);
+  } finally {
+    setHistoryLoading(false);
+  }
+}, [adminAccess]);
+
+useEffect(() => {
+  refreshUnlinkedHistory();
+}, [refreshUnlinkedHistory]);
+
+async function linkHistoryRecord(record) {
+  const key = `${record.source}:${record.id}`;
+  const selectedId = historySelections[key] ||
+    (record.candidate_customers?.length === 1
+      ? String(record.candidate_customers[0].id)
+      : "");
+  if (!selectedId || !linkCustomerHistory) return;
+  setHistoryBusyKey(key);
+  try {
+    await linkCustomerHistory({
+      source: record.source,
+      record_id: record.id,
+      customer_id: selectedId
+    });
+    setUnlinkedHistory((current) =>
+      current.filter((item) => !(item.source === record.source && item.id === record.id))
+    );
+  } finally {
+    setHistoryBusyKey("");
+  }
+}
 
 /* =====================================
 UPDATE FIELD
@@ -487,6 +536,79 @@ id
           </button>
         )}
       </div>
+
+      {adminAccess && (
+        <div className="rounded-3xl border border-amber-400/20 bg-amber-400/5 p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">Unlinked legacy history</h2>
+              <p className="text-sm text-slate-400">
+                Records with ambiguous names stay unassigned until an admin confirms the customer. No history is deleted.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={refreshUnlinkedHistory}
+              disabled={historyLoading}
+              className="h-9 px-3 rounded-xl bg-white/10 text-sm disabled:opacity-50"
+            >
+              {historyLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+          {unlinkedHistory.length === 0 ? (
+            <p className="text-sm text-slate-400">
+              {historyLoading ? "Loading records..." : "No unlinked customer history found."}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {unlinkedHistory.map((record) => {
+                const key = `${record.source}:${record.id}`;
+                const candidates = record.candidate_customers || [];
+                const selected = historySelections[key] ||
+                  (candidates.length === 1 ? String(candidates[0].id) : "");
+                return (
+                  <div key={key} className="rounded-2xl bg-slate-950/60 border border-white/5 p-3 flex flex-col lg:flex-row lg:items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">
+                        {record.customer_name || "Unnamed customer"} — {record.source} #{record.id}
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1">
+                        {record.reason === "ambiguous" ? "Multiple possible customers" : "No exact customer match"}
+                        {record.phone ? ` · Phone: ${record.phone}` : ""}
+                        {record.remaining !== undefined ? ` · Remaining: ${money(record.remaining)}` : ""}
+                      </div>
+                    </div>
+                    <select
+                      className="input lg:max-w-xs"
+                      value={selected}
+                      disabled={candidates.length === 0}
+                      onChange={(event) => setHistorySelections((current) => ({
+                        ...current,
+                        [key]: event.target.value
+                      }))}
+                    >
+                      <option value="">Choose matching customer</option>
+                      {candidates.map((candidate) => (
+                        <option key={candidate.id} value={candidate.id}>
+                          #{candidate.id} · {candidate.name}{candidate.phone ? ` · ${candidate.phone}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => linkHistoryRecord(record)}
+                      disabled={!selected || historyBusyKey === key || !linkCustomerHistory}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 disabled:opacity-40"
+                    >
+                      {historyBusyKey === key ? "Linking..." : "Link history"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
