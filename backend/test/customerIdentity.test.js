@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Database = require("better-sqlite3");
-const { migrateCustomerIdentity } = require("../migrations/customerIdentity");
+const { migrateCustomerIdentity, createPreMigrationBackup } = require("../migrations/customerIdentity");
 
 function fixture() {
   const db = new Database(":memory:");
@@ -80,3 +80,32 @@ test("customer history migration safely adds columns to an existing legacy schem
     db.close();
   }
 });
+
+test("pre-migration VACUUM backup preserves a consistent WAL database snapshot", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "magic-eye-customer-backup-"));
+  const sourcePath = path.join(directory, "live.db");
+  const backupPath = path.join(directory, "before-migration.db");
+  const source = new Database(sourcePath);
+  try {
+    source.pragma("journal_mode = WAL");
+    source.exec("CREATE TABLE records (id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
+    source.prepare("INSERT INTO records (value) VALUES (?)").run("preserve-this-row");
+    createPreMigrationBackup(source, backupPath);
+
+    const snapshot = new Database(backupPath, { readonly: true });
+    try {
+      assert.equal(
+        snapshot.prepare("SELECT value FROM records WHERE id=1").get().value,
+        "preserve-this-row"
+      );
+      assert.deepEqual(snapshot.pragma("integrity_check"), [{ integrity_check: "ok" }]);
+    } finally {
+      snapshot.close();
+    }
+    assert.equal(source.prepare("SELECT COUNT(*) AS count FROM records").get().count, 1);
+  } finally {
+    source.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
