@@ -61,6 +61,11 @@ test("rejects malformed and expired JWTs", () => {
   assert.equal(invoke(expired).res.statusCode, 401);
 });
 
+test("rejects correctly signed JWTs that have no expiration claim", () => {
+  const nonExpiring = token({ id: activeUser });
+  assert.equal(invoke(nonExpiring).res.statusCode, 401);
+});
+
 test("rejects JWTs signed with an algorithm other than HS256", () => {
   const wrongAlgorithm = token({ id: activeUser }, { algorithm: "HS384", expiresIn: "1h" });
   assert.equal(invoke(wrongAlgorithm).res.statusCode, 401);
