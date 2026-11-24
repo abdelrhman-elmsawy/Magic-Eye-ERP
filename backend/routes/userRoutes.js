@@ -399,9 +399,9 @@ router.put(
       }
 
       let role =
-        validRole(
-          req.body.role
-        );
+        req.body.role === undefined
+          ? clean(row.role).toLowerCase()
+          : validRole(req.body.role);
 
       if (
         ["owner", "superadmin"].includes(role) &&
@@ -414,16 +414,14 @@ router.put(
       }
 
       let isActive =
-        num(
-          req.body.is_active
-        ) === 0
-          ? 0
-          : 1;
+        req.body.is_active === undefined
+          ? (Number(row.is_active) === 0 ? 0 : 1)
+          : (num(req.body.is_active) === 0 ? 0 : 1);
 
       const branchId =
-        num(
-          req.body.branch_id
-        ) || 1;
+        req.body.branch_id === undefined
+          ? (num(row.branch_id) || 1)
+          : (num(req.body.branch_id) || 1);
 
       if (id === 1) {
         role = "admin";
