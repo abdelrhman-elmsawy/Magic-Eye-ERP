@@ -24,8 +24,7 @@ function getBaseURL() {
   if (runtimeBase) return runtimeBase;
 
   const env =
-    process.env
-      .REACT_APP_API_URL;
+    import.meta.env.VITE_API_URL;
 
   if (env) {
     return env;
