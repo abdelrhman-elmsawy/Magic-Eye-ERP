@@ -85,72 +85,72 @@ async function seed() {
       }
     ];
 
+    // Hash passwords before opening the synchronous SQLite transaction.
+    const preparedUsers = await Promise.all(
+      users.map(async (item) => ({
+        ...item,
+        hash: await bcrypt.hash(item.password, ROUNDS)
+      }))
+    );
+
     const trx =
-      db.transaction(
-        async () => {
-          if (RESET) {
-            db.prepare(`
-              DELETE FROM users
-              WHERE role IN ('admin','staff')
-            `).run();
+      db.transaction(() => {
+        if (RESET) {
+          db.prepare(`
+            DELETE FROM users
+            WHERE role IN ('admin','staff')
+          `).run();
 
-            log(
-              "🧹 Existing seed users removed"
-            );
-          }
-
-          for (const item of users) {
-            const exists =
-              db.prepare(`
-                SELECT id
-                FROM users
-                WHERE LOWER(username)=LOWER(?)
-                LIMIT 1
-              `).get(
-                item.username
-              );
-
-            if (exists) {
-              log(
-                `⚠️ ${item.username} already exists`
-              );
-              continue;
-            }
-
-            const hash =
-              await bcrypt.hash(
-                item.password,
-                ROUNDS
-              );
-
-            db.prepare(`
-              INSERT INTO users
-              (
-                username,
-                password,
-                role,
-                is_active,
-                branch_id,
-                last_seen
-              )
-              VALUES (?,?,?,?,?,?)
-            `).run(
-              item.username,
-              hash,
-              item.role,
-              1,
-              1,
-              now()
-            );
-
-            log(
-              `✅ Created ${item.role}: ${item.username}`
-            );
-          }
+          log(
+            "🧹 Existing seed users removed"
+          );
         }
-      );
 
-    await trx();
+        for (const item of preparedUsers) {
+          const exists =
+            db.prepare(`
+              SELECT id
+              FROM users
+              WHERE LOWER(username)=LOWER(?)
+              LIMIT 1
+            `).get(
+              item.username
+            );
+
+          if (exists) {
+            log(
+              `⚠️ ${item.username} already exists`
+            );
+            continue;
+          }
+
+          db.prepare(`
+            INSERT INTO users
+            (
+              username,
+              password,
+              role,
+              is_active,
+              branch_id,
+              last_seen
+            )
+            VALUES (?,?,?,?,?,?)
+          `).run(
+            item.username,
+            item.hash,
+            item.role,
+            1,
+            1,
+            now()
+          );
+
+          log(
+            `✅ Created ${item.role}: ${item.username}`
+          );
+        }
+      });
+
+    trx();
 
     log(
       "\n🔥 Seed completed successfully"
