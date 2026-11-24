@@ -394,6 +394,9 @@ const ROUTES = [
       installments:
         stats.installments,
 
+      customers:
+        stats.customers,
+
       addInstallment:
         actions.addInstallment,
 
