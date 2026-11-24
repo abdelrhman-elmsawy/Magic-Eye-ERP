@@ -104,7 +104,7 @@ function getUser(id) {
 router.get(
   "/",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const q = clean(
