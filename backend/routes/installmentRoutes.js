@@ -11,7 +11,10 @@ const admin =
   require("../middleware/admin");
 
 const logActivity =
-  require("../utils/logger"); // Import centralized logger
+  require("../utils/logger");
+
+const { applyInstallmentPayment } =
+  require("../utils/installmentPayment");
 
 /* ==========================================
    HELPERS
@@ -50,6 +53,49 @@ function getItem(id) {
     `,
     [id]
   );
+}
+
+function resolveCustomerId(rawId, customerName, phone) {
+  const suppliedId = rawId !== undefined && rawId !== null && rawId !== "";
+  if (suppliedId) {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      const error = new Error("Invalid customer id"); error.status = 400; throw error;
+    }
+    const customer = db.get("SELECT id, name, phone FROM customers WHERE id=? LIMIT 1", [id]);
+    if (!customer) { const error = new Error("Customer not found"); error.status = 404; throw error; }
+    if (clean(customer.name).toLowerCase() !== clean(customerName).toLowerCase()) {
+      const error = new Error("Customer id does not match customer name"); error.status = 400; throw error;
+    }
+    if (clean(phone) && clean(customer.phone) && clean(phone) !== clean(customer.phone)) {
+      const error = new Error("Customer phone does not match the selected customer"); error.status = 400; throw error;
+    }
+    return customer.id;
+  }
+
+  if (clean(customerName).toLowerCase() === "cash") return null;
+
+  const candidates = db.query(
+    "SELECT id, name, phone FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE",
+    [customerName]
+  );
+  if (clean(phone)) {
+    const phoneMatches = candidates.filter((customer) => clean(customer.phone) === clean(phone));
+    if (phoneMatches.length === 1) return phoneMatches[0].id;
+    if (phoneMatches.length > 1 || candidates.length > 1) {
+      const error = new Error("Multiple customers have this name. Select the correct customer from the customer list.");
+      error.status = 409; throw error;
+    }
+    if (candidates.length === 1) {
+      const error = new Error("The phone number does not match the existing customer. Select the correct customer or update the customer record.");
+      error.status = 409; throw error;
+    }
+  }
+  if (candidates.length > 1) {
+    const error = new Error("Multiple customers have this name. Select the correct customer from the customer list.");
+    error.status = 409; throw error;
+  }
+  return candidates.length === 1 ? candidates[0].id : null;
 }
 
 /* ==========================================
@@ -202,28 +248,26 @@ router.post(
             .product_name
         );
 
-      const total =
-        num(
-          req.body.total
-        );
-
-      const paid =
-        num(
-          req.body.paid
-        );
-
-      const months =
-        Math.max(
-          1,
-          num(
-            req.body.months
-          )
-        );
+      const total = Number(req.body.total);
+      const paid = req.body.paid === undefined || req.body.paid === "" ? 0 : Number(req.body.paid);
+      const months = Number(req.body.months);
+      const customerId = resolveCustomerId(
+        req.body.customer_id,
+        customerName,
+        phone
+      );
 
       if (
         !customerName ||
         !productName ||
-        total <= 0
+        !Number.isFinite(total) ||
+        total <= 0 ||
+        total > 1000000000 ||
+        !Number.isFinite(paid) ||
+        paid < 0 ||
+        !Number.isInteger(months) ||
+        months < 1 ||
+        months > 600
       ) {
         return res
           .status(400)
@@ -248,10 +292,11 @@ router.post(
         total - paid;
 
       const info =
-        db.run(
+        db.transaction(() => db.run(
           `
           INSERT INTO installments
           (
+            customer_id,
             customer_name,
             phone,
             product_name,
@@ -260,9 +305,10 @@ router.post(
             remaining,
             months
           )
-          VALUES (?,?,?,?,?,?,?)
+          VALUES (?,?,?,?,?,?,?,?)
           `,
           [
+            customerId,
             customerName,
             phone,
             productName,
@@ -271,7 +317,7 @@ router.post(
             remaining,
             months
           ]
-        );
+        )).immediate();
 
       logActivity( // Use centralized logger
         req.user,
@@ -310,116 +356,30 @@ router.put(
   auth,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
+      const result = applyInstallmentPayment(
+        db.raw,
+        req.params.id,
+        req.body.amount
       );
 
-      const item =
-        getItem(id);
-
-      if (!item) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message:
-              "Installment not found"
-          });
-      }
-
-      const defaultPay =
-        num(
-          item.remaining
-        ) /
-        Math.max(
-          1,
-          num(
-            item.months
-          )
-        );
-
-      const hasExplicitAmount =
-        req.body.amount !== undefined &&
-        req.body.amount !== null &&
-        req.body.amount !== "";
-
-      const amount = hasExplicitAmount
-        ? Number(req.body.amount)
-        : defaultPay;
-
-      if (
-        !Number.isFinite(amount) ||
-        amount <= 0
-      ) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Invalid payment amount"
-          });
-      }
-
-      if (
-        amount > Number(item.remaining)
-      ) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Payment amount cannot exceed the remaining balance"
-          });
-      }
-
-      const newPaid =
-        num(item.paid) +
-        amount;
-
-      const newRemaining =
-        num(item.total) -
-        newPaid;
-
-      db.run(
-        `
-        UPDATE installments
-        SET
-          paid=?,
-          remaining=?
-        WHERE id=?
-        `,
-        [
-          newPaid,
-          newRemaining,
-          id
-        ]
-      );
-
-      logActivity( // Use centralized logger
+      logActivity(
         req.user,
         "PAY_INSTALLMENT",
-        `ID ${id} Amount ${amount}`,
+        `ID ${req.params.id} Amount ${result.amount}`,
         req.ip
       );
-
       emit(req);
-
       return res.json({
         success: true,
-        paid: newPaid,
-        remaining:
-          newRemaining,
-        message:
-          "Payment added successfully"
+        paid: result.paid,
+        remaining: result.remaining,
+        message: "Payment added successfully"
       });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to add payment"
-        });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to add payment"
+      });
     }
   }
 );

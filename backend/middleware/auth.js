@@ -153,8 +153,13 @@ module.exports = function (
     const decoded =
       jwt.verify(
         token,
-        JWT_SECRET
+        JWT_SECRET,
+        { algorithms: ["HS256"] }
       );
+
+    if (!Number.isFinite(decoded.exp) || !Number.isFinite(decoded.iat)) {
+      return unauthorized(res, "Invalid token");
+    }
 
     const userId =
       decoded.id ||

@@ -73,7 +73,8 @@ function signToken(user) {
     JWT_SECRET,
     {
       expiresIn:
-        JWT_EXPIRES
+        JWT_EXPIRES,
+      algorithm: "HS256"
     }
   );
 }

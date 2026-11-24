@@ -156,7 +156,8 @@ function productPayload(
 function salePayload({
   id,
   quantity,
-  customer_name
+  customer_name,
+  customer_id
 }) {
   const safeQty =
     num(quantity);
@@ -178,7 +179,9 @@ function salePayload({
     customer_name:
       clean(
         customer_name
-      )
+      ),
+
+    ...(customer_id ? { customer_id: num(customer_id) } : {})
   };
 }
 
@@ -345,7 +348,8 @@ export async function updateStock(
 export async function sellProduct(
   id,
   quantity,
-  customer_name = ""
+  customer_name = "",
+  customer_id = null
 ) {
   return request(
     () =>
@@ -354,7 +358,8 @@ export async function sellProduct(
         salePayload({
           id,
           quantity,
-          customer_name
+          customer_name,
+          customer_id
         })
       ),
     "Sale failed"

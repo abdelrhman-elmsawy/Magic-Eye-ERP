@@ -67,6 +67,30 @@ LIMIT 1
 
 }
 
+function resolveCustomerIdentity(rawId, customerName) {
+  const suppliedId = rawId !== undefined && rawId !== null && rawId !== "";
+  if (suppliedId) {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0) { const error = new Error("Invalid customer id"); error.status = 400; throw error; }
+    const customer = db.get("SELECT id, name FROM customers WHERE id=? LIMIT 1", [id]);
+    if (!customer) { const error = new Error("Customer not found"); error.status = 404; throw error; }
+    if (customerName && customerName.toLowerCase() !== "cash" && clean(customer.name).toLowerCase() !== clean(customerName).toLowerCase()) {
+      const error = new Error("Customer id does not match customer name"); error.status = 400; throw error;
+    }
+    return { id: customer.id, name: customer.name };
+  }
+  if (!customerName || customerName.toLowerCase() === "cash") return { id: null, name: customerName || "Cash" };
+  const candidates = db.query(
+    "SELECT id, name FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE",
+    [customerName]
+  );
+  if (candidates.length > 1) {
+    const error = new Error("Multiple customers have this name. Select the customer by ID before recording the sale.");
+    error.status = 409; throw error;
+  }
+  return candidates.length ? { id: candidates[0].id, name: candidates[0].name } : { id: null, name: customerName };
+}
+
 function getSale(
 id
 ){
@@ -265,12 +289,9 @@ if (
   });
 }
 
-const customer=
-clean(
-req.body.customer_name
-)
-||
-"Cash";
+const requestedCustomerName = clean(req.body.customer_name) || "Cash";
+const customerIdentity = resolveCustomerIdentity(req.body.customer_id, requestedCustomerName);
+const customer = customerIdentity.name;
 
 const item=
 getProduct(
@@ -403,6 +424,7 @@ db.run(
 INSERT INTO sales
 (
 product_id,
+customer_id,
 product_name,
 customer_name,
 quantity,
@@ -413,11 +435,12 @@ created_by
 )
 
 VALUES
-(?,?,?,?,?,?,?,?)
+(?,?,?,?,?,?,?,?,?)
 `,
 
 [
 fresh.id,
+customerIdentity.id,
 fresh.name,
 customer,
 quantity,
@@ -447,7 +470,7 @@ fresh.name
 );
 
 const result=
-trx();
+trx.immediate();
 
 logActivity(
 
@@ -489,7 +512,7 @@ err
 );
 
 return res
-.status(400)
+.status(err.status || 400)
 .json({
 
 success:false,

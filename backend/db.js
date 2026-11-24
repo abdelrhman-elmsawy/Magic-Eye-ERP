@@ -17,6 +17,8 @@ const Database =
     "better-sqlite3"
   );
 
+const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
+
 /* ==========================================
    CONFIG
 ========================================== */
@@ -508,6 +510,31 @@ async function backup() {
 
 createTables();
 migrations();
+
+// Preserve a consistent pre-migration snapshot before adding customer IDs
+// to a database that already contains sales or installment records.
+const customerIdentityMigrationPending =
+  !isCustomerIdentityMigrationApplied(db);
+
+if (customerIdentityMigrationPending) {
+  const hasHistory = db.prepare(`
+    SELECT
+      EXISTS(SELECT 1 FROM sales) OR
+      EXISTS(SELECT 1 FROM installments)
+      AS has_history
+  `).get().has_history;
+
+  if (hasHistory) {
+    const backupDir = path.join(path.dirname(dbPath), "backups");
+    fs.mkdirSync(backupDir, { recursive: true });
+    const backupName = `pre_customer_identity_${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
+    const backupPath = path.join(backupDir, backupName);
+    createPreMigrationBackup(db, backupPath);
+    log("Pre-migration customer history backup created:", backupPath);
+  }
+}
+
+migrateCustomerIdentity(db);
 createDefaultAdmin();
 
 /* ==========================================

@@ -10,6 +10,8 @@ const auth =
 const admin =
   require("../middleware/admin");
 
+const fullAdmin = require("../middleware/fullAdmin");
+
 /* ==========================================
    HELPERS
 ========================================== */
@@ -78,6 +80,160 @@ function getCustomer(id) {
     [id]
   );
 }
+
+function normalizedName(value) {
+  return clean(value).toLocaleLowerCase();
+}
+
+function findCustomerCandidates(name, phone = "") {
+  if (!clean(name)) return [];
+  const candidates = db.query(
+    `
+    SELECT id, name, phone
+    FROM customers
+    WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE
+    ORDER BY id
+    `,
+    [name]
+  );
+  if (clean(phone)) {
+    const exactPhone = candidates.filter(
+      (customer) => clean(customer.phone) === clean(phone)
+    );
+    if (exactPhone.length) return exactPhone;
+  }
+  return candidates;
+}
+
+/* ==========================================
+   LEGACY HISTORY RECONCILIATION
+========================================== */
+
+router.get("/history/unlinked", auth, fullAdmin, (req, res) => {
+  try {
+    const sales = db.query(`
+      SELECT id, customer_name, total, created_at
+      FROM sales
+      WHERE customer_id IS NULL
+        AND trim(COALESCE(customer_name, '')) <> ''
+        AND lower(trim(customer_name)) <> 'cash'
+      ORDER BY id DESC
+      LIMIT 500
+    `).map((record) => {
+      const candidates = findCustomerCandidates(record.customer_name);
+      return {
+        ...record,
+        source: "sales",
+        reason: candidates.length > 1 ? "ambiguous" : "unmatched",
+        candidate_customers: candidates
+      };
+    });
+
+    const installments = db.query(`
+      SELECT id, customer_name, phone, total, remaining, created_at
+      FROM installments
+      WHERE customer_id IS NULL
+        AND trim(COALESCE(customer_name, '')) <> ''
+      ORDER BY id DESC
+      LIMIT 500
+    `).map((record) => {
+      const candidates = findCustomerCandidates(record.customer_name, record.phone);
+      return {
+        ...record,
+        source: "installments",
+        reason: candidates.length > 1 ? "ambiguous" : "unmatched",
+        candidate_customers: candidates
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: [...sales, ...installments],
+      counts: {
+        sales: sales.length,
+        installments: installments.length,
+        total: sales.length + installments.length
+      }
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load unlinked customer history"
+    });
+  }
+});
+
+router.post("/history/link", auth, fullAdmin, (req, res) => {
+  try {
+    const source = clean(req.body.source);
+    const recordId = Number(req.body.record_id);
+    const customerId = Number(req.body.customer_id);
+    const table = source === "sales"
+      ? "sales"
+      : source === "installments"
+        ? "installments"
+        : null;
+
+    if (!table || !Number.isSafeInteger(recordId) || recordId <= 0 ||
+        !Number.isSafeInteger(customerId) || customerId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid source, record_id and customer_id are required"
+      });
+    }
+
+    const result = db.transaction(() => {
+      const customer = getCustomer(customerId);
+      if (!customer) {
+        const error = new Error("Customer not found");
+        error.status = 404;
+        throw error;
+      }
+
+      const record = db.get(
+        `SELECT id, customer_name, phone, customer_id FROM ${table} WHERE id=?`,
+        [recordId]
+      );
+      if (!record) {
+        const error = new Error("History record not found");
+        error.status = 404;
+        throw error;
+      }
+      if (record.customer_id) {
+        const error = new Error("History record is already linked");
+        error.status = 409;
+        throw error;
+      }
+      if (normalizedName(record.customer_name) !== normalizedName(customer.name)) {
+        const error = new Error("Customer name does not match the history record");
+        error.status = 400;
+        throw error;
+      }
+      // This endpoint is full-admin-only: the admin's explicit customer selection
+      // may override a historical phone mismatch (for example, a changed phone number).
+
+      const updated = db.run(
+        `UPDATE ${table} SET customer_id=? WHERE id=? AND customer_id IS NULL`,
+        [customerId, recordId]
+      );
+      if (updated.changes !== 1) {
+        const error = new Error("History record could not be linked");
+        error.status = 409;
+        throw error;
+      }
+      return { source, recordId, customerId };
+    }).immediate();
+
+    addLog(req.user.id, "LINK_CUSTOMER_HISTORY", `${source} #${recordId} -> customer #${customerId}`);
+    emit(req);
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status ? error.message : "Failed to link customer history"
+    });
+  }
+});
 
 /* ==========================================
    GET CUSTOMERS
@@ -214,12 +370,12 @@ router.get(
           `
           SELECT *
           FROM sales
-          WHERE customer_name=?
+          WHERE customer_id=?
           ORDER BY id DESC
           LIMIT 50
           `,
           [
-            customer.name
+            id
           ]
         );
 
@@ -228,11 +384,11 @@ router.get(
           `
           SELECT *
           FROM installments
-          WHERE customer_name=?
+          WHERE customer_id=?
           ORDER BY id DESC
           `,
           [
-            customer.name
+            id
           ]
         );
 
@@ -242,10 +398,10 @@ router.get(
           SELECT
             IFNULL(SUM(total),0) spent
           FROM sales
-          WHERE customer_name=?
+          WHERE customer_id=?
           `,
           [
-            customer.name
+            id
           ]
         );
 
@@ -551,15 +707,17 @@ router.delete(
             EXISTS(
               SELECT 1
               FROM sales
-              WHERE customer_name=?
+              WHERE customer_id=?
+                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE)
             ) AS has_sales,
             EXISTS(
               SELECT 1
               FROM installments
-              WHERE customer_name=?
+              WHERE customer_id=?
+                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE)
             ) AS has_installments
           `,
-          [row.name, row.name]
+          [id, row.name, id, row.name]
         );
 
       if (history?.has_sales || history?.has_installments) {

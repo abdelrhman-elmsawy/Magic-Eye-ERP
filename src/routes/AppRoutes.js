@@ -190,6 +190,9 @@ const ROUTES = [
       products:
         stats.products,
 
+      customers:
+        stats.customers,
+
       addProduct:
         actions.addProduct,
 
@@ -305,7 +308,10 @@ const ROUTES = [
         actions.updateCustomer,
 
       deleteCustomer:
-        actions.deleteCustomer
+        actions.deleteCustomer,
+
+      linkCustomerHistory:
+        actions.linkCustomerHistory
     })
   },
 
@@ -393,6 +399,9 @@ const ROUTES = [
 
       installments:
         stats.installments,
+
+      customers:
+        stats.customers,
 
       addInstallment:
         actions.addInstallment,

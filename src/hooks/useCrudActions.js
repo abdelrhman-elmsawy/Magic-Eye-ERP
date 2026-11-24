@@ -33,7 +33,8 @@ import {
 import {
   addCustomer as svcAddCustomer,
   updateCustomer as svcUpdateCustomer,
-  deleteCustomer as svcDeleteCustomer
+  deleteCustomer as svcDeleteCustomer,
+  linkCustomerHistory as svcLinkCustomerHistory
 } from "../services/customerService";
 
 /* =====================================
@@ -130,6 +131,11 @@ const CRUD_CONFIG = {
   deleteCustomer: [
     svcDeleteCustomer,
     "Customer deleted"
+  ],
+
+  linkCustomerHistory: [
+    svcLinkCustomerHistory,
+    "Customer history linked"
   ],
 
   /* suppliers */

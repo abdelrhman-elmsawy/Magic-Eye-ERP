@@ -226,6 +226,28 @@ export async function searchCustomers(
 }
 
 /* =====================================
+   HISTORY RECONCILIATION
+===================================== */
+
+export async function getUnlinkedCustomerHistory() {
+  return request(
+    () => api.get(`${BASE}/history/unlinked`),
+    "Failed loading unlinked customer history"
+  );
+}
+
+export async function linkCustomerHistory(data) {
+  return request(
+    () => api.post(`${BASE}/history/link`, {
+      source: data.source,
+      record_id: Number(data.record_id),
+      customer_id: Number(data.customer_id)
+    }),
+    "Failed linking customer history"
+  );
+}
+
+/* =====================================
    DEFAULT EXPORT
 ===================================== */
 
@@ -235,5 +257,7 @@ export default {
   addCustomer,
   updateCustomer,
   deleteCustomer,
-  searchCustomers
+  searchCustomers,
+  getUnlinkedCustomerHistory,
+  linkCustomerHistory
 };

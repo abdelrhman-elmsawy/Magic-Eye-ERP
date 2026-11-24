@@ -4,10 +4,16 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/security-role-escalation]
+    branches:
+      - main
+      - fix/security-role-escalation
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test-and-build:
@@ -24,46 +30,65 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Resolve lockfiles
-        run: |
-          npm install --package-lock-only
-          npm --prefix backend install --package-lock-only
-          npm audit fix --package-lock-only || true
-          npm --prefix backend audit fix --package-lock-only || true
-
       - name: Install dependencies
         run: |
           npm ci
           npm --prefix backend ci
 
-      - name: Run backend authorization tests
+      - name: Run backend tests
         run: npm test
-
-      - name: Inspect vulnerable library usage
-        run: git grep -n -i -E 'jspdf|autoTable|xlsx|exceljs' -- src || true
-
-      - name: Report dependency vulnerabilities
-        run: |
-          npm audit --json > npm-audit.json || true
-          node -e "const a=require('./npm-audit.json'); console.log('Vulnerability totals:', JSON.stringify(a.metadata?.vulnerabilities || {})); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name, severity:v.severity, direct:v.isDirect, range:v.range, fixAvailable:v.fixAvailable, via:(v.via || []).map(x => typeof x === 'string' ? x : x.title)}));"
 
       - name: Build frontend
         run: npm run build
 
-      - name: Commit dependency lockfile updates
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
+      - name: Generate dependency audit reports
+        if: always()
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json backend/package-lock.json
-          if git diff --cached --quiet; then
-            echo "No dependency lockfile changes to commit."
-          else
-            git commit -m "chore(deps): update SQLite native binding lockfiles"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+          npm audit --json > npm-audit.json || true
+          npm --prefix backend audit --json > backend/npm-audit.json || true
+          node <<'NODE'
+          const fs = require('fs');
+          for (const file of ['npm-audit.json', 'backend/npm-audit.json']) {
+            try {
+              const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+              console.log(file, JSON.stringify(report.metadata?.vulnerabilities || {}));
+              for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+                console.log(JSON.stringify({
+                  package: name,
+                  severity: item.severity,
+                  direct: item.isDirect,
+                  range: item.range,
+                  fixAvailable: item.fixAvailable,
+                  via: (item.via || []).map(entry => typeof entry === 'string' ? entry : entry.title)
+                }));
+              }
+            } catch (error) {
+              console.error('Could not parse audit report:', file, error.message);
+              process.exitCode = 1;
+            }
+          }
+          NODE
+
+      - name: Enforce zero known dependency vulnerabilities
+        run: |
+          npm audit --audit-level=low
+          npm --prefix backend audit --audit-level=low
+
+      - name: Upload audit reports and resolved lockfiles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-and-lockfiles
+          path: |
+            npm-audit.json
+            package-lock.json
+            backend/npm-audit.json
+            backend/package-lock.json
+          if-no-files-found: warn
+          retention-days: 14
 
   windows-package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test-and-build
     runs-on: windows-latest
     timeout-minutes: 25
@@ -79,8 +104,20 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Install Windows dependencies from the committed lockfile
         run: npm ci
 
-      - name: Build Windows installer
-        run: npm run installer
+      - name: Build Windows installer and portable package
+        run: |
+          npm run installer
+          npm run portable
+
+      - name: Upload Windows installers
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: magic-eye-windows-installers
+          path: |
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 14

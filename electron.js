@@ -118,7 +118,7 @@ function preloadPath() {
 
 function frontendURL() {
   if (isDev) {
-    return "http://localhost:3000";
+    return "http://127.0.0.1:3000";
   }
   return "magic-eye://erp/index.html";
 }
