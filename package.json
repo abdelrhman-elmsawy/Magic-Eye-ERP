@@ -83,6 +83,7 @@
       "backend/routes/**/*.js",
       "backend/middleware/**/*.js",
       "backend/utils/**/*.js",
+      "backend/migrations/**/*.js",
       "backend/validators/**/*.js",
       "electron.js",
       "preload.js",
