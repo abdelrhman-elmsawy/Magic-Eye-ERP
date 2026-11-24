@@ -83,6 +83,7 @@ test("rejects tokens after the user's session version changes", () => {
   db.run("UPDATE users SET token_version=token_version+1 WHERE id=?", [activeUser]);
   const stale = token({ id: activeUser }, { expiresIn: "1h" });
   assert.equal(invoke(stale).res.statusCode, 401);
+  db.run("UPDATE users SET token_version=token_version-1 WHERE id=?", [activeUser]);
 });
 
 test("rejects inactive accounts even when the JWT is valid", () => {
