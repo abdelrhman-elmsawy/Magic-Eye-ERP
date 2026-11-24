@@ -25,5 +25,10 @@ jobs:
       - name: Run backend authorization tests
         run: npm test
 
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log('Vulnerability totals:', JSON.stringify(a.metadata?.vulnerabilities || {})); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name, severity:v.severity, direct:v.isDirect, range:v.range, fixAvailable:v.fixAvailable, via:(v.via || []).map(x => typeof x === 'string' ? x : x.title)}));"
+
       - name: Build frontend
         run: npm run build
