@@ -311,7 +311,7 @@ app.use(
       () => {
         log(
           req.method,
-          req.originalUrl,
+          req.path, // Exclude query strings, which may contain customer or search data.
           res.statusCode,
           `${Date.now() - start}ms`,
           req.id
