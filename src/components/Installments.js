@@ -687,7 +687,7 @@ months
                     ...form,
                     customer_id: e.target.value,
                     customer_name: selected?.name || form.customer_name,
-                    phone: selected?.phone || form.phone
+                    phone: selected?.phone || ""
                   });
                 }}
               >
