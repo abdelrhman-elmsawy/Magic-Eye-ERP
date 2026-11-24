@@ -118,7 +118,7 @@ const DEFAULTS = {
 router.get(
   "/settings",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const data = {};
@@ -437,7 +437,7 @@ router.get(
 router.get(
   "/system-info",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     return res.json({
       success: true,
@@ -471,7 +471,7 @@ router.get(
 router.get(
   "/db-stats",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const tables = [
