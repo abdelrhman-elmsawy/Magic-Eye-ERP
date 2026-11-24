@@ -10,9 +10,6 @@ const db =
 const auth =
   require("../middleware/auth");
 
-const admin =
-  require("../middleware/admin");
-
 const fullAdmin =
   require("../middleware/fullAdmin");
 
