@@ -190,6 +190,9 @@ const ROUTES = [
       products:
         stats.products,
 
+      customers:
+        stats.customers,
+
       addProduct:
         actions.addProduct,
 
