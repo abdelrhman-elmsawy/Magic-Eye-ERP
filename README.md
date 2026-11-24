@@ -63,6 +63,8 @@ It provides complete control over:
 
 ## 👮 User Roles
 
+- Superadmin
+- Owner
 - Admin
 - Manager
 - Staff
@@ -107,9 +109,14 @@ Protected routes with secure login.
 
 - Electron.js
 
+## Requirements
+
+- Node.js 22 or later (required by the current SQLite native binding).
+- npm compatible with the installed Node.js release.
+
 ## Run locally
 
-From the `frontend/` directory, install dependencies and start both the API and React app:
+From the project directory, install dependencies and start both the API and React app:
 
 ```bash
 npm install
