@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { io } from "socket.io-client";
+import socketService from "../socket";
 
 /* =====================================
    CONFIG
@@ -60,82 +60,19 @@ const EVENTS = [
 ];
 
 /* =====================================
-   SOCKET SINGLETON
-===================================== */
-
-let socketInstance = null;
-
-/* =====================================
-   GET SOCKET
+   SHARED SOCKET SERVICE
 ===================================== */
 
 export function getSocket() {
-  if (!socketInstance) {
-    socketInstance = io(
-      getSocketURL(),
-      {
-        transports: [
-          "websocket"
-        ],
-
-        withCredentials:
-          true
-      }
-    );
-  }
-
-  return socketInstance;
+  return socketService.connectSocket();
 }
 
-/* =====================================
-   RECONNECT SOCKET
-===================================== */
-
-export function reconnectSocket(
-  token
-) {
-
-  if (socketInstance) {
-    socketInstance.removeAllListeners();
-
-    socketInstance.disconnect();
-
-    socketInstance = null;
-  }
-
-  socketInstance = io(
-    getSocketURL(),
-    {
-      transports: [
-        "websocket"
-      ],
-
-      withCredentials:
-        true,
-
-      auth: token
-        ? { token }
-        : {}
-    }
-  );
-
-  return socketInstance;
+export function reconnectSocket(token) {
+  return socketService.connectSocket(token);
 }
-
-/* =====================================
-   DESTROY SOCKET
-===================================== */
 
 export function destroySocket() {
-
-  if (socketInstance) {
-
-    socketInstance.removeAllListeners();
-
-    socketInstance.disconnect();
-
-    socketInstance = null;
-  }
+  socketService.disconnectSocket();
 }
 
 /* =====================================
@@ -415,6 +352,8 @@ export default function useSocketSync(
         "visibilitychange",
         visibility
       );
+
+      destroySocket();
 
     };
 
