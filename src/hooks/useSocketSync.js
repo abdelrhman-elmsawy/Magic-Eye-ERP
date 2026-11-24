@@ -7,42 +7,6 @@ import socketService from "../socket";
 
 const RELOAD_DELAY = 350;
 
-const LOCAL_HOSTS = [
-  "localhost",
-  "127.0.0.1"
-];
-
-/* =====================================
-   SOCKET URL
-===================================== */
-
-function getSocketURL() {
-  const env =
-    process.env.REACT_APP_SOCKET_URL;
-
-  if (env) {
-    return env;
-  }
-
-  if (
-    ["file:", "magic-eye:"].includes(
-      window.location.protocol
-    )
-  ) {
-    return "http://127.0.0.1:5000";
-  }
-
-  if (
-    LOCAL_HOSTS.includes(
-      window.location.hostname
-    )
-  ) {
-    return "http://127.0.0.1:5000";
-  }
-
-  return window.location.origin;
-}
-
 /* =====================================
    EVENTS
 ===================================== */
