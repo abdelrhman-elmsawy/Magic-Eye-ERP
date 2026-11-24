@@ -8,6 +8,14 @@ export const permissions =
       "*"
     ],
 
+    owner: [
+      "*"
+    ],
+
+    superadmin: [
+      "*"
+    ],
+
     manager: [
       "dashboard",
       "reports",
@@ -96,10 +104,11 @@ export function canAccess(
 export function isAdmin(
   role
 ) {
-  return (
-    normalize(role) ===
-    "admin"
-  );
+  return [
+    "admin",
+    "owner",
+    "superadmin"
+  ].includes(normalize(role));
 }
 
 export function getAllowedPages(
@@ -163,6 +172,12 @@ export const roleLabels =
   Object.freeze({
     admin:
       "Administrator",
+
+    owner:
+      "Owner",
+
+    superadmin:
+      "Super Administrator",
 
     manager:
       "Manager",
