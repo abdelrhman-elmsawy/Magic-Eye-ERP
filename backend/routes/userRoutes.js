@@ -13,6 +13,9 @@ const auth =
 const admin =
   require("../middleware/admin");
 
+const fullAdmin =
+  require("../middleware/fullAdmin");
+
 const logActivity =
   require("../utils/logger");
 
@@ -204,7 +207,7 @@ router.get(
 router.post(
   "/",
   auth,
-  admin,
+  fullAdmin,
   async (req, res) => {
     try {
       const username =
@@ -221,6 +224,16 @@ router.post(
         validRole(
           req.body.role
         );
+
+      if (
+        ["owner", "superadmin"].includes(role) &&
+        !["owner", "superadmin"].includes(String(req.user.role || "").toLowerCase())
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can assign this role"
+        });
+      }
 
       const branchId =
         num(
@@ -328,7 +341,7 @@ router.post(
 router.put(
   "/:id",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const id = num(
@@ -350,6 +363,16 @@ router.put(
         validRole(
           req.body.role
         );
+
+      if (
+        ["owner", "superadmin"].includes(role) &&
+        !["owner", "superadmin"].includes(String(req.user.role || "").toLowerCase())
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Only an owner or superadmin can assign this role"
+        });
+      }
 
       let isActive =
         num(
@@ -443,7 +466,7 @@ router.put(
 router.put(
   "/:id/password",
   auth,
-  admin,
+  fullAdmin,
   async (req, res) => {
     try {
       const id = num(
@@ -525,7 +548,7 @@ router.put(
 router.delete(
   "/:id",
   auth,
-  admin,
+  fullAdmin,
   (req, res) => {
     try {
       const id = num(
