@@ -21,6 +21,67 @@ function ensureCustomerId(db, table) {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_${table}_customer_id ON ${table}(customer_id)`);
 }
 
+function ensureCustomerIdentityGuards(db) {
+  if (tableExists(db, "sales")) {
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS trg_sales_customer_id_insert
+      BEFORE INSERT ON sales
+      WHEN NEW.customer_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM customers WHERE id=NEW.customer_id)
+      BEGIN
+        SELECT RAISE(ABORT, 'Invalid sales customer_id');
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS trg_sales_customer_id_update
+      BEFORE UPDATE OF customer_id ON sales
+      WHEN NEW.customer_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM customers WHERE id=NEW.customer_id)
+      BEGIN
+        SELECT RAISE(ABORT, 'Invalid sales customer_id');
+      END;
+    `);
+  }
+
+  if (tableExists(db, "installments")) {
+    db.exec(`
+      CREATE TRIGGER IF NOT EXISTS trg_installments_customer_id_insert
+      BEFORE INSERT ON installments
+      WHEN NEW.customer_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM customers WHERE id=NEW.customer_id)
+      BEGIN
+        SELECT RAISE(ABORT, 'Invalid installments customer_id');
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS trg_installments_customer_id_update
+      BEFORE UPDATE OF customer_id ON installments
+      WHEN NEW.customer_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM customers WHERE id=NEW.customer_id)
+      BEGIN
+        SELECT RAISE(ABORT, 'Invalid installments customer_id');
+      END;
+    `);
+  }
+
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS trg_customers_prevent_financial_history_delete
+    BEFORE DELETE ON customers
+    WHEN
+      EXISTS (
+        SELECT 1 FROM sales
+        WHERE customer_id=OLD.id
+          OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(OLD.name) COLLATE NOCASE)
+      )
+      OR EXISTS (
+        SELECT 1 FROM installments
+        WHERE customer_id=OLD.id
+          OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(OLD.name) COLLATE NOCASE)
+      )
+    BEGIN
+      SELECT RAISE(ABORT, 'Customer has financial history');
+    END;
+  `);
+}
+
 /**
  * Link legacy history only when the customer identity is provable.
  * Sales have no historical phone field, so only unique normalized names match.
@@ -42,6 +103,7 @@ function migrateCustomerIdentity(db) {
 
     ensureCustomerId(db, "sales");
     ensureCustomerId(db, "installments");
+    ensureCustomerIdentityGuards(db);
 
     const alreadyApplied = Boolean(
       db.prepare("SELECT 1 FROM app_migrations WHERE name=?").get("customer_identity_v1")
