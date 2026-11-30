@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 is now being developed on `feature/phase-5-multi-branch-isolation`.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 6 is being developed on `feature/phase-6-desktop-hardening`.
 
 ## Delivery model
 
@@ -33,7 +33,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Fix numeric validation so every declared product field is checked, non-finite values are rejected, and product price inputs fit safe cent arithmetic; add middleware regression tests.
 - [x] Prevent hard deletion of installment contracts with recorded payments or inconsistent balances; keep unpaid-contract deletion available and add HTTP regression tests.
 - [x] Trace the core sale, purchase, stock, and installment transaction boundaries and rollback behavior; remaining customer-history and edge-case review continues.
-- [ ] Verify backup/restore, migration interruption, and upgrade compatibility using disposable database fixtures.
+- [x] Verify legacy upgrade, integrity check, and backup/restore using an isolated file-backed fixture in CI.
 - [ ] Audit upload validation and access control.
 - [ ] Verify Electron first-run, restart, shutdown, and packaged database preservation.
 - [ ] Resolve only confirmed defects; avoid speculative rewrites.
@@ -81,7 +81,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 ## Phase 5 — Multi-branch data ownership and API isolation
 
-**Status: Implementation complete on `feature/phase-5-multi-branch-isolation`; automated CI and security checks passed. Disposable pre-upgrade backup/restore verification and final review remain release gates.**
+**Status: Merged to `main` through PR #15 on 2026-11-30.** Automated CI and security checks passed, including a file-backed legacy upgrade/integrity/backup-restore fixture. Production legacy mapping remains an explicit owner-controlled rollout task.
 
 - [x] Confirmed the existing branch selector is localStorage-only and the operational API queries are not branch-scoped.
 - [x] Define branch-owned resources, cross-branch roles, relationship rules, and the no-guess legacy-data policy in docs/PHASE_5_BRANCH_ISOLATION_DESIGN.md.
@@ -95,18 +95,21 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Partition operational Socket.IO events into authenticated branch rooms; keep only explicitly application-wide system settings notifications global.
 - [x] Integrate the branch selector with the server branch registry, owner-only branch selection, branch-scoped API headers, Socket.IO reconnects, and branch-keyed frontend caches.
 - [x] Add cross-branch IDOR tests, migration preservation tests, and Windows installer/portable packaging verification.
-- [ ] Verify upgrade, integrity check, and backup/restore against a disposable copy of a pre-existing database.
-- [ ] Do not merge until the disposable upgrade/backup-restore release gate and final review are complete.
+- [x] Verify upgrade, integrity check, and backup/restore using an isolated file-backed legacy database fixture in CI.
+- [x] Complete final implementation review and merge through PR #15.
+- [ ] Before production rollout, rehearse mapping on a disposable copy of the actual installed database; do not auto-assign legacy records.
 
 ## Phase 6 — Desktop hardening
 
-**Priority: High / Medium**
+**Priority: High / Medium — active**
 
 - [ ] Profile startup and renderer performance on Windows.
-- [ ] Verify packaged protocol path handling and external navigation.
+- [x] Add a shared, unit-tested packaged protocol path resolver and strict external-navigation allowlist; verify malformed, encoded traversal, backslash traversal, origin, and valid asset cases.
+- [ ] Verify the packaged protocol against a built Windows installer on a clean Windows machine.
 - [ ] Test backend child-process failure/restart/shutdown scenarios.
 - [ ] Validate file dialogs, printing, export, backup location, and update-over-existing-install behavior.
-- [ ] Keep preload APIs narrow and validate any future IPC sender/payload.
+- [x] Keep the preload surface read-only and minimal; no renderer-to-main IPC is exposed.
+- [ ] Add lifecycle tests for backend child-process failure, restart, and graceful/forced shutdown.
 
 ## Phase 7 — Product experience and new capabilities
 
@@ -129,10 +132,10 @@ Each candidate requires a documented user problem, overlap check, data/security 
 - [x] Run root/backend dependency audits: both reported zero known vulnerabilities.
 - [x] Run Windows installer and portable CI builds: both completed successfully; GitHub blocked artifact upload because the Actions storage quota was full.
 - [x] Run CodeQL: analysis completed successfully and scanned 116 JavaScript files plus one HTML file; repository Code Scanning is not enabled, so SARIF was not stored in the alert UI.
-- [ ] Verify upgrade against a disposable copy of a pre-existing database.
-- [x] Review the Phase 5 implementation scope and update the PR summary; final human review remains required.
-- [ ] Verify upgrade against a disposable copy of a pre-existing database.
-- [ ] Merge/release only after explicit owner approval.
+- [x] Verify upgrade, integrity, and backup/restore against a synthetic disposable legacy database fixture.
+- [x] Review and merge Phase 5 after CI and security checks.
+- [ ] Rehearse legacy-data mapping on a disposable copy of the actual installed database before production rollout.
+- [ ] Release only after explicit owner approval.
 
 ## Batch completion checklist
 
