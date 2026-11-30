@@ -131,8 +131,8 @@ export default function MainLayout({
                     : (activeBranches[0]?.id ?? null))
             )
           : (
-              isActive(assignedBranchId)
-                ? assignedBranchId
+              activeBranches.length === 1
+                ? activeBranches[0].id
                 : null
             );
 
@@ -140,7 +140,7 @@ export default function MainLayout({
         setSelectedBranchId(selectedId);
 
         try {
-          if (selectedId) {
+          if (canSwitchBranches && selectedId) {
             localStorage.setItem("selected_branch_id", String(selectedId));
           } else {
             localStorage.removeItem("selected_branch_id");
