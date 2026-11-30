@@ -4,28 +4,35 @@ const ALLOWED_EXTERNAL_HOSTS = new Set(["abdelrhman-elmsawy.github.io"]);
 
 function resolvePackagedAssetPath(buildDirectory, requestUrl) {
   const root = path.resolve(buildDirectory);
+  const rawMatch = String(requestUrl).match(/^magic-eye:\/\/[^/?#]*(\/[^?#]*)?/i);
+  if (!rawMatch) throw new Error("Malformed asset URL");
+
+  let rawDecodedPath;
+  try {
+    rawDecodedPath = decodeURIComponent(rawMatch[1] || "/");
+  } catch {
+    throw new Error("Malformed asset path encoding");
+  }
+
+  if (/[\\\\\0]/.test(rawDecodedPath)) throw new Error("Invalid asset path");
+  const segments = rawDecodedPath.split("/").filter(Boolean);
+  if (segments.some((segment) =>
+    segment === "." ||
+    segment === ".." ||
+    /[<>:"|?*]/.test(segment) ||
+    /[\\x00-\\x1f]/.test(segment)
+  )) {
+    throw new Error("Asset path traversal rejected");
+  }
+
   let parsed;
   try {
     parsed = new URL(requestUrl);
   } catch {
     throw new Error("Malformed asset URL");
   }
-
   if (parsed.protocol !== "magic-eye:" || parsed.hostname !== "erp") {
     throw new Error("Unexpected asset origin");
-  }
-
-  let decodedPath;
-  try {
-    decodedPath = decodeURIComponent(parsed.pathname);
-  } catch {
-    throw new Error("Malformed asset path encoding");
-  }
-
-  if (decodedPath.includes("\0")) throw new Error("Invalid asset path");
-  const segments = decodedPath.replace(/\\/g, "/").split("/").filter(Boolean);
-  if (segments.some((segment) => segment === "." || segment === ".." || segment.includes(":"))) {
-    throw new Error("Asset path traversal rejected");
   }
 
   const resolvedPath = path.resolve(root, segments.length ? path.join(...segments) : "index.html");
