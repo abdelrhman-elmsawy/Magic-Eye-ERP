@@ -31,7 +31,7 @@ const token = jwt.sign(
 
 function createInstallment({ total, paid, remaining, customerName }) {
   return db.run(
-    "INSERT INTO installments (customer_name, product_name, total, paid, remaining, months) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO installments (customer_name, product_name, total, paid, remaining, months, branch_id) VALUES (?, ?, ?, ?, ?, ?, 1)",
     [customerName, "Test Product", total, paid, remaining, 6]
   ).lastInsertRowid;
 }

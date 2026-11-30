@@ -19,6 +19,7 @@ const { toCents, fromCents } =
   require("../utils/money");
 const { getPagination } = require("../utils/pagination");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* ==========================================
    HELPERS
@@ -47,26 +48,26 @@ function emit(req) {
 }
 
 
-function getItem(id) {
+function getItem(id, branchId) {
   return db.get(
     `
     SELECT *
     FROM installments
-    WHERE id=?
+    WHERE id=? AND branch_id=?
     LIMIT 1
     `,
-    [id]
+    [id, branchId]
   );
 }
 
-function resolveCustomerId(rawId, customerName, phone) {
+function resolveCustomerId(rawId, customerName, phone, branchId) {
   const suppliedId = rawId !== undefined && rawId !== null && rawId !== "";
   if (suppliedId) {
     const id = Number(rawId);
     if (!Number.isSafeInteger(id) || id <= 0) {
       const error = new Error("Invalid customer id"); error.status = 400; throw error;
     }
-    const customer = db.get("SELECT id, name, phone FROM customers WHERE id=? LIMIT 1", [id]);
+    const customer = db.get("SELECT id, name, phone FROM customers WHERE id=? AND branch_id=? LIMIT 1", [id, branchId]);
     if (!customer) { const error = new Error("Customer not found"); error.status = 404; throw error; }
     if (clean(customer.name).toLowerCase() !== clean(customerName).toLowerCase()) {
       const error = new Error("Customer id does not match customer name"); error.status = 400; throw error;
@@ -80,8 +81,8 @@ function resolveCustomerId(rawId, customerName, phone) {
   if (clean(customerName).toLowerCase() === "cash") return null;
 
   const candidates = db.query(
-    "SELECT id, name, phone FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE",
-    [customerName]
+    "SELECT id, name, phone FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE AND branch_id=?",
+    [customerName, branchId]
   );
   if (clean(phone)) {
     const phoneMatches = candidates.filter((customer) => clean(customer.phone) === clean(phone));
@@ -109,6 +110,8 @@ function resolveCustomerId(rawId, customerName, phone) {
 router.get(
   "/",
   auth,
+
+  branchContext,
   requireResource("installments"),
   (req, res) => {
     try {
@@ -121,16 +124,18 @@ router.get(
       let sql = `
         SELECT *
         FROM installments
+        WHERE branch_id=?
       `;
 
-      const params = [];
+      const params = [req.branchId];
 
       if (q) {
         sql += `
-          WHERE
+          AND (
             customer_name LIKE ?
             OR phone LIKE ?
             OR product_name LIKE ?
+          )
         `;
 
         params.push(
@@ -182,6 +187,8 @@ router.get(
 router.get(
   "/active",
   auth,
+
+  branchContext,
   requireResource("installments"),
   (req, res) => {
     try {
@@ -189,9 +196,9 @@ router.get(
         db.query(`
           SELECT *
           FROM installments
-          WHERE remaining > 0
+          WHERE branch_id=? AND remaining > 0
           ORDER BY id DESC
-        `);
+        `, [req.branchId]);
 
       return res.json({
         success: true,
@@ -216,6 +223,8 @@ router.get(
 router.post(
   "/",
   auth,
+
+  branchContext,
   admin,
   requirePage("installments"),
   (req, res) => {
@@ -243,7 +252,8 @@ router.post(
       const customerId = resolveCustomerId(
         req.body.customer_id,
         customerName,
-        phone
+        phone,
+        req.branchId
       );
 
       if (
@@ -299,9 +309,10 @@ router.post(
             total,
             paid,
             remaining,
-            months
+            months,
+            branch_id
           )
-          VALUES (?,?,?,?,?,?,?,?)
+          VALUES (?,?,?,?,?,?,?,?,?)
           `,
           [
             customerId,
@@ -311,7 +322,8 @@ router.post(
             fromCents(totalCents),
             fromCents(paidCents),
             fromCents(remainingCents),
-            months
+            months,
+            req.branchId
           ]
         )).immediate();
 
@@ -319,7 +331,8 @@ router.post(
         req.user,
         "ADD_INSTALLMENT",
         `${customerName} - ${productName}`,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
       emit(req);
@@ -348,6 +361,8 @@ router.post(
 router.put(
   "/:id/pay",
   auth,
+
+  branchContext,
   requireResource("installments"),
   requirePage("installments"),
   (req, res) => {
@@ -355,14 +370,16 @@ router.put(
       const result = applyInstallmentPayment(
         db.raw,
         req.params.id,
-        req.body.amount
+        req.body.amount,
+        req.branchId
       );
 
       logActivity(
         req.user,
         "PAY_INSTALLMENT",
         `ID ${req.params.id} Amount ${result.amount}`,
-        req.ip
+        req.ip,
+        req.branchId
       );
       emit(req);
       return res.json({
@@ -387,6 +404,8 @@ router.put(
 router.delete(
   "/:id",
   auth,
+
+  branchContext,
   admin,
   requirePage("installments"),
   (req, res) => {
@@ -397,7 +416,7 @@ router.delete(
       }
 
       const result = db.transaction(() => {
-        const item = getItem(id);
+        const item = getItem(id, req.branchId);
         if (!item) {
           return { error: { status: 404, message: "Installment not found" } };
         }
@@ -430,11 +449,11 @@ router.delete(
         const deletion = db.run(
           `
           DELETE FROM installments
-          WHERE id=?
+          WHERE id=? AND branch_id=?
             AND CAST(ROUND(paid * 100) AS INTEGER)=0
             AND CAST(ROUND(remaining * 100) AS INTEGER)=CAST(ROUND(total * 100) AS INTEGER)
           `,
-          [id]
+          [id, req.branchId]
         );
         if (deletion.changes !== 1) {
           return {
@@ -454,7 +473,7 @@ router.delete(
         });
       }
 
-      logActivity(req.user, "DELETE_INSTALLMENT", "ID " + id, req.ip);
+      logActivity(req.user, "DELETE_INSTALLMENT", "ID " + id, req.ip, req.branchId);
       emit(req);
       return res.json({ success: true, message: "Installment deleted successfully" });
     } catch (error) {
