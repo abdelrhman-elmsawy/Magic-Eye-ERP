@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { resolvePackagedAssetPath, isAllowedExternalUrl } = require("../../desktop/runtimeSafety");
+const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("../../desktop/runtimeSafety");
 
 const buildDirectory = path.join("C:", "Magic Eye", "resources", "app.asar", "build");
 
@@ -29,4 +29,14 @@ test("allows only the configured HTTPS portfolio host for external navigation", 
   assert.equal(isAllowedExternalUrl("https://abdelrhman-elmsawy.github.io.evil.test/"), false);
   assert.equal(isAllowedExternalUrl("https://user@abdelrhman-elmsawy.github.io/"), false);
   assert.equal(isAllowedExternalUrl("https://abdelrhman-elmsawy.github.io:444/"), false);
+});
+
+test("keeps renderer navigation on the expected app origin", () => {
+  assert.equal(isAllowedAppNavigation("http://127.0.0.1:3000/sales", true), true);
+  assert.equal(isAllowedAppNavigation("http://localhost:3000/sales", true), false);
+  assert.equal(isAllowedAppNavigation("https://example.com/", true), false);
+  assert.equal(isAllowedAppNavigation("magic-eye://erp/sales", false), true);
+  assert.equal(isAllowedAppNavigation("magic-eye://erp.evil.test/sales", false), false);
+  assert.equal(isAllowedAppNavigation("magic-eye://user@erp/sales", false), false);
+  assert.equal(isAllowedAppNavigation("https://example.com/", false), false);
 });
