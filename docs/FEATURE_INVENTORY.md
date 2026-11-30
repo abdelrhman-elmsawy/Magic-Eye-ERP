@@ -1,0 +1,52 @@
+# Magic Eye ERP — Feature Inventory
+
+## Baseline
+
+Inventory derived from the route configuration, component/service names, backend route mounts, package scripts, and README at baseline commit `39a57511a6f30926249cea78edb2a7b4aee484b5`. This is a module inventory; detailed workflow acceptance criteria and role-by-role permissions remain to be mapped.
+
+## Implemented product areas
+
+| Area | Frontend evidence | Backend/API evidence |
+|---|---|---|
+| Authentication | `LoginPage`, auth boot in `App` | `authRoutes`, JWT auth middleware |
+| Dashboard | `Dashboard`, dashboard charts | `dashboardRoutes` |
+| Products & inventory | `Products`, barcode-related UI, stock actions | `productRoutes` |
+| Sales / POS | `Sales`, `InvoiceModal`, `ThermalInvoice` | `salesRoutes` |
+| Purchases | `Purchases` | `purchaseRoutes` |
+| Customers / CRM | `Customers` | `customerRoutes` |
+| Suppliers | `Suppliers` | `supplierRoutes` |
+| Users & roles | `Users`, permission utilities | `userRoutes`, auth/authorization middleware |
+| Installments | `Installments` | `installmentRoutes` |
+| Reports | `Reports`, charts, export buttons | `dashboardRoutes` |
+| Search | Search integration in app/services to be mapped | `searchRoutes` |
+| Alerts & notifications | `AlertsPanel`, `NotificationBell`, `VoiceAlert` | `systemRoutes` and live events |
+| Settings | `SettingsPage`, theme/language controls | `systemRoutes` |
+| Branch metadata (incomplete) | Standalone `BranchSelector` persists a local display label | `users.branch_id` only; no branch registry or branch-scoped operational queries were found in the inspected route modules |
+| Live updates | `useSocketSync`, online-user UI | Socket.IO server and authenticated socket |
+| Export / printing | Excel/report export, invoice components | report and domain endpoints |
+| Desktop runtime | Electron splash, first-run flow, external-link policy | child-process backend and health endpoint |
+
+## Shared foundations already present
+
+- Toast provider and notification hooks.
+- Error boundary component.
+- Lazy-loaded route screens.
+- Service modules for core domain operations.
+- Shared CRUD and app-data hooks.
+- Theme, localization, permissions, money, date, and string utilities.
+- SQLite migrations and test coverage for authentication, backups, client origins, customer identity, installment payment, money helpers, route loading, and full-admin behavior.
+
+## Business workflows to map in the next audit pass
+
+1. Product lifecycle: create/edit/archive or delete, barcode uniqueness, stock adjustment, low-stock thresholds.
+2. POS lifecycle: cart validation, pricing, payment, stock decrement, invoice persistence, print/reprint, and cancellation/refund behavior.
+3. Purchase lifecycle: supplier selection, line items, stock increase, payment, and reversal.
+4. Customer lifecycle: identity matching, history linking, financial references, and deletion constraints.
+5. Installment lifecycle: schedule creation, payment allocation, overdue handling, balance calculation, and deletion/reversal.
+6. User lifecycle: role changes, branch scope, active/inactive state, session revocation, and last-admin protection.
+7. Reporting: source queries, date boundaries, branch scope, rounding, export parity, and access controls.
+8. Backup/restore: backup creation, integrity verification, restore safety, and recovery UX.
+
+## Not assumed
+
+The presence of a screen or API route does not prove that every edge case is implemented correctly. The next phase must inspect each workflow's full frontend-to-backend path and verify it with tests before declaring it complete.

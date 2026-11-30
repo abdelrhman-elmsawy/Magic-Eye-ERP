@@ -309,9 +309,9 @@ router.post(
             customer_name,
             phone,
             product_name,
-            fromCents(totalCents),
-            fromCents(paidCents),
-            fromCents(remainingCents),
+            total,
+            paid,
+            remaining,
             months
           )
           VALUES (?,?,?,?,?,?,?,?)
@@ -321,9 +321,9 @@ router.post(
             customerName,
             phone,
             productName,
-            total,
-            paid,
-            remaining,
+            fromCents(totalCents),
+            fromCents(paidCents),
+            fromCents(remainingCents),
             months
           ]
         )).immediate();
@@ -416,6 +416,27 @@ router.delete(
             message:
               "Installment not found"
           });
+      }
+
+      let totalCents;
+      let paidCents;
+      let remainingCents;
+      try {
+        totalCents = toCents(item.total);
+        paidCents = toCents(item.paid ?? 0);
+        remainingCents = toCents(item.remaining);
+      } catch {
+        return res.status(409).json({
+          success: false,
+          message: "Cannot delete an installment with an invalid financial balance"
+        });
+      }
+
+      if (paidCents !== 0 || remainingCents !== totalCents) {
+        return res.status(409).json({
+          success: false,
+          message: "Cannot delete an installment with recorded payments. Preserve the financial record and use an adjustment workflow."
+        });
       }
 
       db.run(

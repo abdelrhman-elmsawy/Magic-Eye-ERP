@@ -5,6 +5,7 @@ const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const logActivity = require("../utils/logger");
 const { required, maxLength, isNumber, min, max } = require("../utils/validate");
+const { toCents } = require("../utils/money");
 
 /* ==========================================
    CONFIG
@@ -45,6 +46,14 @@ return Math.max(
 num(v)
 );
 
+}
+
+function isSafeMoney(v) {
+  try {
+    return toCents(v) >= 0;
+  } catch {
+    return false;
+  }
 }
 
 function qty(v){
@@ -439,6 +448,13 @@ router.post(
       quantity = qty(quantity);
       min_quantity = qty(min_quantity);
 
+      if (!isSafeMoney(price) || !isSafeMoney(cost_price)) {
+        return res.status(400).json({
+          success: false,
+          message: "Price and cost price must be valid monetary amounts"
+        });
+      }
+
       // Existing validation checks for uniqueness, keep these as they are database-specific logic.
       const exists = db.get(
         `
@@ -609,6 +625,13 @@ router.put(
 "/:id",
 auth,
 admin,
+required("name", "price", "cost_price", "min_quantity"),
+maxLength("name", MAX_NAME_LENGTH),
+isNumber("price", "cost_price", "min_quantity"),
+min("price", 0),
+min("cost_price", 0),
+min("min_quantity", 0),
+max("min_quantity", 999999),
 
 (req,res)=>{
 
@@ -659,6 +682,13 @@ barcode=
 clean(
 barcode
 );
+
+if (!isSafeMoney(price) || !isSafeMoney(cost_price)) {
+  return res.status(400).json({
+    success: false,
+    message: "Price and cost price must be valid monetary amounts"
+  });
+}
 
 if(
 name.length>

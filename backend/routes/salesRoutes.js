@@ -22,6 +22,12 @@ function clean(v) {
   return String(v || "").trim();
 }
 
+function canViewProfit(role) {
+  return ["admin", "owner", "superadmin", "manager"].includes(
+    String(role || "").trim().toLowerCase()
+  );
+}
+
 function num(v) {
   const n =
     Number(v);
@@ -220,8 +226,9 @@ return res.json({
 
 success:true,
 
-data:
-rows,
+data: canViewProfit(req.user.role)
+  ? rows
+  : rows.map(({ profit, ...sale }) => sale),
 
 pagination:{
 
@@ -487,8 +494,9 @@ result.info
 total:
 result.total,
 
-profit:
-result.profit
+...(canViewProfit(req.user.role)
+  ? { profit: result.profit }
+  : {})
 
 });
 
