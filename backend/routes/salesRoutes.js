@@ -240,6 +240,7 @@ router.post(
 "/sell",
 auth,
 requirePage("products"),
+requireResource("sales"),
 (req,res)=>{
 try{
 const id = Number(req.body.id);

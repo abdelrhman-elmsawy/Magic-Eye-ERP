@@ -15,7 +15,7 @@ const logActivity =
 const { roundMoney, toCents } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
-const { requireResource } = require("../middleware/authorizeResource");
+const { requireResource, requirePage } = require("../middleware/authorizeResource");
 
 /* =======================================
    HELPERS
@@ -162,6 +162,7 @@ router.post(
   "/",
   auth,
   admin,
+  requirePage("purchases"),
   (req, res) => {
     try {
       const supplierId =
@@ -404,6 +405,7 @@ router.delete(
   "/:id",
   auth,
   admin,
+  requirePage("purchases"),
   (req, res) => {
     try {
       const id = Number(req.params.id);

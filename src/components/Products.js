@@ -25,7 +25,7 @@ import { money } from "../utils/money"; // Import centralized money helper
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
 import { getProductByBarcode } from "../services/productService";
-import { isOperationsAdmin, canViewFinancialDetails } from "../utils/permissions";
+import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
 
 /* =====================================
    HELPERS
@@ -62,6 +62,7 @@ export default function Products({
   const role = String(user?.role || "staff").trim().toLowerCase();
   const isAdmin = isOperationsAdmin(role);
   const canViewCosts = canViewFinancialDetails(role);
+  const canSell = canAccessResource(role, "sales");
   const isStaff = ["staff", "cashier"].includes(role);
 
   const [page, setPage] =
@@ -393,6 +394,7 @@ export default function Products({
           </button>
         )}
 
+        {canSell && (
         <div className="md:col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
           <div className="flex flex-col sm:flex-row gap-3">
             <select
@@ -425,6 +427,7 @@ export default function Products({
           </div>
           {barcodeMessage && <p role="status" className="mt-2 text-sm text-slate-300">{barcodeMessage}</p>}
         </div>
+        )}
 
       </div>
 
@@ -443,7 +446,7 @@ export default function Products({
                 {canViewCosts && <th className="p-4">Cost</th>}
                 <th className="p-4">Price</th>
                 <th className="p-4">Qty</th>
-                <th className="p-4">Sell</th>
+                {canSell && <th className="p-4">Sell</th>}
                 {isAdmin && <th className="p-4">Actions</th>}
               </tr>
             </thead>
@@ -488,6 +491,7 @@ export default function Products({
                       </span>
                     </td>
 
+                    {canSell && (
                     <td className="p-4">
                       <div className="flex gap-2">
 
@@ -522,6 +526,7 @@ export default function Products({
 
                       </div>
                     </td>
+                    )}
 
                     {isAdmin && <td className="p-4">
 

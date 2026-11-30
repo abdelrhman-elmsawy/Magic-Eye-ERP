@@ -152,7 +152,7 @@ export default function useAppData(
       ) => {
 
         const now = Date.now();
-        const roleKey = String(user?.role || "staff").trim().toLowerCase();
+        const roleKey = `${user?.id ?? "anonymous"}:${String(user?.role || "staff").trim().toLowerCase()}`;
 
         /* CACHE */
 
@@ -401,11 +401,21 @@ const results =
 
       },
       [
+        user?.id,
         user?.role,
         showToast,
         safeSet
       ]
     );
+
+  /* =====================================
+     ROLE / ACCOUNT CHANGE
+  ===================================== */
+
+  useEffect(() => {
+    cacheRef.current = { data: null, time: 0, role: null };
+    setStats(createEmptyStats());
+  }, [user?.id, user?.role]);
 
   /* =====================================
      INIT

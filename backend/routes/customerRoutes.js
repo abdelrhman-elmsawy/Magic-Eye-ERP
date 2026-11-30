@@ -14,7 +14,7 @@ const fullAdmin = require("../middleware/fullAdmin");
 
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails, canAccessResource } = require("../utils/rolePolicy");
-const { requireResource } = require("../middleware/authorizeResource");
+const { requireResource, requirePage } = require("../middleware/authorizeResource");
 
 /* ==========================================
    HELPERS
@@ -425,6 +425,7 @@ router.post(
   "/",
   auth,
   requireResource("customers"),
+  requirePage("customers"),
   (req, res) => {
     try {
       const name =
@@ -537,6 +538,8 @@ router.post(
 router.put(
   "/:id",
   auth,
+  requireResource("customers"),
+  requirePage("customers"),
   admin,
   (req, res) => {
     try {
@@ -672,6 +675,8 @@ router.put(
 router.delete(
   "/:id",
   auth,
+  requireResource("customers"),
+  requirePage("customers"),
   admin,
   (req, res) => {
     try {

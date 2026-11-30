@@ -139,6 +139,13 @@ test("cashier can use the POS sell endpoint but accountant cannot use it outside
   });
   assert.equal(denied.response.status, 403);
 
+  const storekeeperDenied = await request("/sales/sell", "storekeeper", "POST", {
+    id: productId,
+    quantity: 1,
+    customer_name: "Cash"
+  });
+  assert.equal(storekeeperDenied.response.status, 403);
+
   const allowed = await request("/sales/sell", "cashier", "POST", {
     id: productId,
     quantity: 1,
@@ -146,6 +153,26 @@ test("cashier can use the POS sell endpoint but accountant cannot use it outside
   });
   assert.equal(allowed.response.status, 200, JSON.stringify(allowed.body));
   assert.equal(allowed.body.success, true);
+});
+
+test("manager can read purchase report data but cannot create through the hidden Purchases page", async () => {
+  const visible = await request("/purchases", "manager");
+  assert.equal(visible.response.status, 200);
+  const create = await request("/purchases", "manager", "POST", {
+    product_name: "Manager Hidden Purchase",
+    quantity: 1,
+    cost_price: 10,
+    price: 20
+  });
+  assert.equal(create.response.status, 403);
+  assert.equal(db.get("SELECT id FROM products WHERE name=?", ["Manager Hidden Purchase"]), undefined);
+});
+
+test("manager can read installment report data but cannot pay through the hidden Installments page", async () => {
+  const visible = await request("/installments", "manager");
+  assert.equal(visible.response.status, 200);
+  const pay = await request("/installments/1/pay", "manager", "PUT", { amount: 1 });
+  assert.equal(pay.response.status, 403);
 });
 
 test("non-financial product roles never receive cost price through the product API", async () => {
