@@ -34,7 +34,7 @@ function resolvePackagedAssetPath(buildDirectory, requestUrl) {
   } catch {
     throw new Error("Malformed asset URL");
   }
-  if (parsed.protocol !== "magic-eye:" || parsed.hostname !== "erp") {
+  if (parsed.protocol !== "magic-eye:" || parsed.hostname !== "erp" || parsed.username || parsed.password || parsed.port) {
     throw new Error("Unexpected asset origin");
   }
 
@@ -44,6 +44,16 @@ function resolvePackagedAssetPath(buildDirectory, requestUrl) {
     throw new Error("Asset path escapes build directory");
   }
   return resolvedPath;
+}
+
+function isAllowedAppNavigation(value, isDev) {
+  try {
+    const target = new URL(value);
+    if (isDev) return target.origin === "http://127.0.0.1:3000";
+    return target.protocol === "magic-eye:" && target.hostname === "erp" && !target.username && !target.password && !target.port;
+  } catch {
+    return false;
+  }
 }
 
 function isAllowedExternalUrl(value) {
@@ -58,4 +68,4 @@ function isAllowedExternalUrl(value) {
   }
 }
 
-module.exports = { resolvePackagedAssetPath, isAllowedExternalUrl };
+module.exports = { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl };
