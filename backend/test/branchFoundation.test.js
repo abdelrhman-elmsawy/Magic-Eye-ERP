@@ -24,7 +24,7 @@ function createLegacyDatabase() {
     "INSERT INTO purchases (id, product_id, supplier_id) VALUES (15, 11, 13)",
     "INSERT INTO installments (id, customer_id) VALUES (16, 12)",
     "INSERT INTO logs (id, details) VALUES (17, 'Legacy activity')"
-  ].join("\n"));
+  ].join(";\n") + ";");
   return db;
 }
 

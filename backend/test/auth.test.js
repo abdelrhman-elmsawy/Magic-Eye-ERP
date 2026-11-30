@@ -15,6 +15,9 @@ process.env.NODE_ENV = "test";
 const db = require("../db");
 const auth = require("../middleware/auth");
 
+// This test explicitly uses branch 2; provision a valid active branch first.
+db.run("UPDATE branches SET is_active=1, name=? WHERE id=2", ["Test Branch 2"]);
+
 const activeUser = db.run(
   "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, ?, ?, ?)",
   ["active-staff", "not-used-by-this-test", "staff", 2, 1]
