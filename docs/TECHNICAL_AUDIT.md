@@ -103,6 +103,14 @@
 - Product updates now use the same required/numeric/range validation chain as creation. Product create/update also verify that prices fit the existing safe integer-cent money representation.
 - Added `backend/test/validation.test.js` covering all fields, invalid types, Infinity, and range checks. CI execution is pending.
 
+### High — installment deletion could erase paid financial history
+
+- Baseline `DELETE /installments/:id` hard-deleted a contract after an admin/manager permission check, even when `paid` was non-zero.
+- The current model stores paid and remaining balances on the contract row and has no separate installment-payment ledger table, so hard deletion removes the contract's cumulative payment state.
+- This branch now rejects deletion when any payment is recorded or when the stored remaining balance differs from the total; it also refuses deletion when the stored monetary balance cannot be safely interpreted.
+- Unpaid contracts remain deletable. A future cancellation/adjustment workflow should preserve history rather than hard-delete paid contracts.
+- Added `backend/test/installmentDeleteSafety.test.js` covering both paid-record preservation and deletion of an unpaid contract. CI execution is pending.
+
 ### High — branch assignment is not end-to-end data isolation
 
 - The baseline `users` table has a `branch_id`, but the inspected operational tables (products, sales, purchases, customers, suppliers, and installments) do not have branch ownership.
