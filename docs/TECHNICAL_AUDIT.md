@@ -87,10 +87,26 @@
 - Added `backend/test/installmentCreate.test.js` to exercise the authenticated HTTP endpoint, persisted monetary balances, and rejection of an initial payment above the contract total.
 - The change is committed to the isolated feature branch. Automated execution is still pending; no passing test claim is made until CI reports a result.
 
+### High — sales profit was exposed to staff API clients
+
+- Baseline `GET /sales` returned `SELECT *` for every authenticated user, including the `profit` field. `POST /sales/sell` also returned calculated profit to every caller.
+- This conflicted with the existing product API behavior, which removes `cost_price` from staff responses, and with the intended separation of product cost data.
+- This branch now omits profit from staff list and sale-create responses, while preserving it for admin/owner/superadmin/manager roles. The Sales screen hides profit summaries/columns from staff.
+- The Sales table row was also corrected to align product, customer, quantity, total, optional profit, date, and actions with their headers.
+- Added `backend/test/salesProfitVisibility.test.js` for staff GET/POST responses and authorized administrator visibility. CI execution is pending.
+
+### High — branch assignment is not end-to-end data isolation
+
+- The baseline `users` table has a `branch_id`, but the inspected operational tables (products, sales, purchases, customers, suppliers, and installments) do not have branch ownership.
+- The inspected operational route modules do not filter data using `req.user.branch_id`.
+- The standalone BranchSelector stores a display label in localStorage; it is not connected to the main app shell/data-loading flow and does not change backend query scope.
+- Therefore, the current user branch assignment must not be interpreted as branch-level data isolation. Operational records are shared at the database/API level.
+- This is a product/data-model decision, not a safe one-line patch: a real multi-branch implementation needs a branch registry, explicit ownership for operational records, branch-aware constraints/queries, and a safe mapping rule for existing records. No such migration is performed in this phase.
+
 ## Immediate next actions
 
-1. Run CI for the feature branch and repair any failures caused by the new regression test or the current branch state.
+1. Re-run CI after the artifact-quota workflow adjustment and verify Windows packaging.
 2. Continue backend route authorization and financial transaction review.
-3. Complete frontend component/UI inventory and CSS/token review.
-4. Add focused regression tests for any further confirmed workflow defects.
-5. Start larger UI improvements only after the baseline and affected workflows are captured.
+3. Decide and design the actual multi-branch data model before exposing branch selection as an operational control.
+4. Complete frontend component/UI inventory and CSS/token review.
+5. Add focused regression tests for any further confirmed workflow defects.
