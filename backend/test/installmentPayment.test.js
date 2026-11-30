@@ -128,3 +128,20 @@ test("cent-based balance guard accepts legacy floating-point residue", () => {
     assert.deepEqual(applyInstallmentPayment(db, 1, 0.2), { amount: 0.2, paid: 0.3, remaining: 0 });
   } finally { db.close(); }
 });
+
+test("refuses to modify a contract whose total does not equal paid plus remaining", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("CREATE TABLE installments (id INTEGER PRIMARY KEY, total REAL NOT NULL, paid REAL NOT NULL, remaining REAL NOT NULL, months INTEGER NOT NULL); INSERT INTO installments VALUES (1, 100, 20, 70, 4);");
+    assert.throws(
+      () => applyInstallmentPayment(db, 1, 5),
+      (error) => error.status === 409 && /inconsistent/i.test(error.message)
+    );
+    assert.deepEqual(
+      db.prepare("SELECT total, paid, remaining FROM installments WHERE id=1").get(),
+      { total: 100, paid: 20, remaining: 70 }
+    );
+  } finally {
+    db.close();
+  }
+});

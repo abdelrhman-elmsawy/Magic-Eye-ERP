@@ -48,6 +48,12 @@ const unpaidId = createInstallment({
   remaining: 100,
   customerName: "Unpaid Customer"
 });
+const inconsistentId = createInstallment({
+  total: 100,
+  paid: 0,
+  remaining: 99,
+  customerName: "Inconsistent Customer"
+});
 
 const app = express();
 app.use(express.json());
@@ -87,6 +93,15 @@ test("still allows deletion of a contract with no payments", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.success, true);
   assert.equal(db.get("SELECT id FROM installments WHERE id=?", [unpaidId]), undefined);
+});
+
+test("refuses deletion when a zero-paid contract has an inconsistent remaining balance", async () => {
+  const response = await deleteInstallment(inconsistentId);
+  const body = await response.json();
+
+  assert.equal(response.status, 409);
+  assert.equal(body.success, false);
+  assert.ok(db.get("SELECT id FROM installments WHERE id=?", [inconsistentId]));
 });
 
 test.after(async () => {
