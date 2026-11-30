@@ -85,7 +85,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 - [x] Confirmed the existing branch selector is localStorage-only and the operational API queries are not branch-scoped.
 - [x] Define branch-owned resources, cross-branch roles, relationship rules, and the no-guess legacy-data policy in docs/PHASE_5_BRANCH_ISOLATION_DESIGN.md.
-- [ ] Add a backward-compatible branch registry and nullable branch ownership columns without auto-assigning historical records.
+- [x] Add a backward-compatible branch registry and nullable branch ownership columns without auto-assigning historical records.
 - [ ] Resolve the active branch from authenticated server-side user data; authorize owner/superadmin branch selection.
 - [ ] Scope every list/detail/search/dashboard/report/export and mutation route.
 - [ ] Validate same-branch product, customer, and supplier relationships inside transactions.

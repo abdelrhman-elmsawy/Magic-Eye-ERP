@@ -101,9 +101,11 @@ test("branch guards reject unknown or inactive branch IDs", () => {
       /Unknown or inactive branch_id/
     );
     assert.throws(
-      () => db.prepare("UPDATE users SET branch_id=2 WHERE id=7").run(),
+      () => db.prepare("UPDATE users SET branch_id=999 WHERE id=7").run(),
       /Unknown or inactive branch_id/
     );
+    // Existing users may continue to be edited without changing an inactive legacy assignment.
+    db.prepare("UPDATE users SET branch_id=2 WHERE id=7").run();
     db.prepare("INSERT INTO products (id, name, branch_id) VALUES (31, 'Main branch product', 1)").run();
     assert.equal(
       db.prepare("SELECT branch_id FROM products WHERE id=31").get().branch_id,
