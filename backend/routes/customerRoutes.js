@@ -233,6 +233,9 @@ router.post("/history/link", auth, branchContext, fullAdmin, (req, res) => {
     emit(req);
     return res.json({ success: true, data: result });
   } catch (error) {
+    if (!error.status) {
+      console.error("Link customer history error:", error);
+    }
     return res.status(error.status || 500).json({
       success: false,
       message: error.status ? error.message : "Failed to link customer history"
