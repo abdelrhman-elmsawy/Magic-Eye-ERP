@@ -22,7 +22,8 @@ import {
 
 import { num } from "../utils/numbers";
 import { money } from "../utils/money"; // Import centralized money helper
-import StatCard from "./ui/StatCard"; // Import centralized StatCard component
+import StatCard from "./ui/StatCard";
+import PageHeader from "./ui/PageHeader";
 import { getProductByBarcode } from "../services/productService";
 
 /* =====================================
@@ -325,7 +326,12 @@ export default function Products({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="app-page">
+
+      <PageHeader
+        title="Products & inventory"
+        description="Manage your catalog, stock levels and barcode sales"
+      />
 
       {/* CARDS */}
 
@@ -377,7 +383,7 @@ export default function Products({
 
       {/* SEARCH */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4 grid gap-3 md:grid-cols-[1fr_auto]">
+      <div className="app-toolbar p-4 grid gap-3 md:grid-cols-[1fr_auto]">
 
         <input
           value={search}
@@ -433,11 +439,11 @@ export default function Products({
 
       {/* TABLE */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
+      <div className="app-table-surface">
 
         <div className="overflow-auto">
 
-          <table className={`w-full ${isStaff ? "min-w-[850px]" : "min-w-[1200px]"}`}>
+          <table className={`app-data-table ${isStaff ? "min-w-[850px]" : "min-w-[1200px]"}`}>
 
             <thead className="bg-white/5 text-left">
               <tr>

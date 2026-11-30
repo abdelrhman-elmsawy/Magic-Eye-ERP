@@ -20,6 +20,28 @@ function val(
   );
 }
 
+function canViewFinancialDetails(role) {
+  return ["admin", "owner", "superadmin", "manager"].includes(
+    String(role || "").trim().toLowerCase()
+  );
+}
+
+function dashboardStatsForRole(data, role) {
+  if (canViewFinancialDetails(role)) return data;
+
+  const safe = { ...data };
+  [
+    "purchases",
+    "inventoryValue",
+    "profit",
+    "todayProfit",
+    "monthProfit",
+    "netProfit"
+  ].forEach((field) => delete safe[field]);
+
+  return safe;
+}
+
 function one(
   sql,
   params = []
@@ -56,7 +78,7 @@ router.get(
           CACHE_MS
       ) {
         return res.json(
-          statsCache.data
+          dashboardStatsForRole(statsCache.data, req.user.role)
         );
       }
 
@@ -212,7 +234,7 @@ router.get(
       };
 
       return res.json(
-        data
+        dashboardStatsForRole(data, req.user.role)
       );
     } catch {
       return res
@@ -247,9 +269,13 @@ router.get(
           ORDER BY day ASC
         `);
 
+      const safeRows = canViewFinancialDetails(req.user.role)
+        ? rows
+        : rows.map(({ profit, ...row }) => row);
+
       return res.json({
         success: true,
-        data: rows
+        data: safeRows
       });
     } catch {
       return res

@@ -33,16 +33,16 @@ const Stat = memo(function Stat({
   label
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+    <div className="app-mini-stat">
       <div className="flex items-center gap-3">
         <div>{icon}</div>
 
         <div className="min-w-0">
-          <div className="font-bold truncate">
+          <div className="app-mini-stat__value font-bold truncate">
             {value}
           </div>
 
-          <div className="text-xs text-slate-400 truncate">
+          <div className="app-mini-stat__label text-xs truncate">
             {label}
           </div>
         </div>
@@ -331,11 +331,11 @@ export default function Topbar({
     alerts.length;
 
   return (
-    <div className="space-y-4 relative">
+    <div className="app-topbar space-y-4 relative">
 
       {/* HEADER */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
+      <div className="app-surface app-topbar-card">
         <div className="grid xl:grid-cols-3 gap-4 items-center">
 
           {/* LEFT */}

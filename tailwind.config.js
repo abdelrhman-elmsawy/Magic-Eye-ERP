@@ -25,20 +25,21 @@ module.exports = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#3b82f6",
-          dark: "#2563eb",
-          light: "#60a5fa"
+          DEFAULT: "var(--primary)",
+          dark: "var(--primary2)",
+          light: "#818cf8"
         },
 
         surface: {
-          bg: "#0b1120",
-          card: "#111827",
-          soft: "#1f2937"
+          bg: "var(--bg)",
+          card: "var(--card)",
+          soft: "var(--card2)",
+          border: "var(--line)"
         },
 
-        success: "#16a34a",
-        danger: "#dc2626",
-        warning: "#f59e0b"
+        success: "var(--success)",
+        danger: "var(--danger)",
+        warning: "var(--warning)"
       },
 
       boxShadow: {

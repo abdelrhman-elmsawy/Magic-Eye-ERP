@@ -33,6 +33,8 @@ import {
  formatDate
 }
 from "../utils/dates";
+import PageHeader from "./ui/PageHeader";
+import StatCard from "./ui/StatCard";
 
 /* ===========================
 HELPERS
@@ -447,26 +449,18 @@ false
   ===================================== */
 
   return (
-    <div className="space-y-6">
+    <div className="app-page">
 
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
-
-        <div>
-          <h1 className="text-3xl font-bold">
-            Purchases
-          </h1>
-
-          <p className="text-slate-400 mt-1">
-            Supplier buying & stock management
-          </p>
-        </div>
-
-        <div className="px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-sm flex items-center gap-2">
-          <Sparkles size={14} />
-          Live Inventory Input
-        </div>
-
-      </div>
+      <PageHeader
+        title="Purchases"
+        description="Supplier buying & stock management"
+        actions={
+          <span className="px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-sm flex items-center gap-2">
+            <Sparkles size={14} />
+            Live Inventory Input
+          </span>
+        }
+      />
 
       {/* STATS */}
 
@@ -516,7 +510,7 @@ false
 
       {/* TOOLBAR */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4 grid md:grid-cols-4 gap-3">
+      <div className="app-toolbar p-4 grid md:grid-cols-4 gap-3">
 
         <input
           value={search}
@@ -581,9 +575,9 @@ false
 
       {/* TABLE */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 overflow-auto">
-
-        <table className="w-full min-w-[1000px]">
+      <div className="app-table-surface">
+        <div className="overflow-auto">
+        <table className="app-data-table min-w-[1000px]">
 
           <thead className="bg-white/5 text-left">
             <tr>
@@ -660,7 +654,7 @@ false
           </tbody>
 
         </table>
-
+        </div>
       </div>
 
       {/* PAGINATION */}
@@ -726,31 +720,3 @@ false
   );
 }
 
-
-/* =====================================
-   SUB
-===================================== */
-
-function StatCard({
-  title,
-  value,
-  icon
-}) {
-  return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-5 flex justify-between items-center">
-      <div>
-        <p className="text-sm text-slate-400">
-          {title}
-        </p>
-
-        <h3 className="text-2xl font-bold mt-2">
-          {value}
-        </h3>
-      </div>
-
-      <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-        {icon}
-      </div>
-    </div>
-  );
-}

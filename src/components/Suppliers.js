@@ -26,6 +26,7 @@ import { money } from "../utils/money";
 import { normalizePhone } from "../utils/phone"; // Centralized phone utility
 import { isAdmin } from "../utils/permissions"; // Centralized isAdmin check
 import StatCard from "./ui/StatCard"; // Centralized StatCard
+import PageHeader from "./ui/PageHeader";
 
 export default function Suppliers({
   suppliers = [],
@@ -279,17 +280,12 @@ export default function Suppliers({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="app-page">
 
-      <div>
-        <h1 className="text-3xl font-bold">
-          Suppliers
-        </h1>
-
-        <p className="text-slate-400 mt-1">
-          Vendor management system
-        </p>
-      </div>
+      <PageHeader
+        title="Suppliers"
+        description="Vendor management system"
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
@@ -319,7 +315,7 @@ export default function Suppliers({
 
       </div>
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4 grid md:grid-cols-2 gap-3">
+      <div className="app-toolbar p-4 grid md:grid-cols-2 gap-3">
 
         <div className="relative">
           <Search
@@ -351,9 +347,9 @@ export default function Suppliers({
 
       </div>
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 overflow-auto">
-
-        <table className="w-full min-w-[1100px]">
+      <div className="app-table-surface">
+        <div className="overflow-auto">
+        <table className="app-data-table min-w-[1100px]">
 
           <thead className="bg-white/5 text-left">
             <tr>
@@ -474,7 +470,7 @@ export default function Suppliers({
           </tbody>
 
         </table>
-
+        </div>
       </div>
 
       <div className="flex items-center justify-center gap-3">

@@ -38,6 +38,8 @@ import {
   getUnlinkedCustomerHistory
 } from "../services/customerService";
 
+import PageHeader from "./ui/PageHeader";
+
 /* =====================================
    COMPONENT
 ===================================== */
@@ -517,27 +519,19 @@ id
   return (
     <div className="space-y-6">
 
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">
-            Customers
-          </h1>
-
-          <p className="text-slate-400 mt-1">
-            CRM & sales management
-          </p>
-        </div>
-
-        {canAddCustomer && (
+      <PageHeader
+        title="Customers"
+        description="CRM & sales management"
+        actions={canAddCustomer && (
           <button
             onClick={openAdd}
-            className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
+            className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2 px-4 font-semibold"
           >
             <Plus size={18} />
             Add Customer
           </button>
         )}
-      </div>
+      />
 
       {adminAccess && (
         <div className="rounded-3xl border border-amber-400/20 bg-amber-400/5 p-4 space-y-3">

@@ -3,27 +3,28 @@ export default function StatCard({
   value,
   sub,
   icon,
-  color
+  color,
+  className = ""
 }) {
-  const accentStyle = color
-    ? { color }
+  const iconStyle = color
+    ? { color, backgroundColor: `${color}20` }
     : undefined;
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/5 p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm text-slate-400">{title}</p>
-          <p className="mt-2 text-2xl font-bold text-white" style={accentStyle}>
+    <section
+      className={`app-stat-card ${className}`.trim()}
+      style={color ? { "--app-stat-tint": `${color}14` } : undefined}
+    >
+      <div className="app-stat-card__content">
+        <div className="app-stat-card__copy">
+          <p className="app-stat-card__label">{title}</p>
+          <p className="app-stat-card__value" style={color ? { color } : undefined}>
             {value}
           </p>
-          {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+          {sub && <p className="app-stat-card__sub">{sub}</p>}
         </div>
         {icon && (
-          <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300"
-            style={color ? { color, backgroundColor: `${color}22` } : undefined}
-          >
+          <div className="app-stat-card__icon" style={iconStyle} aria-hidden="true">
             {icon}
           </div>
         )}

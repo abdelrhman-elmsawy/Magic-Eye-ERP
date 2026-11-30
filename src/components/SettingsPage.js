@@ -18,6 +18,7 @@ import {
 
 import api from "../api";
 import { logoOrDefault } from "../utils/branding";
+import PageHeader from "./ui/PageHeader";
 
 const DEFAULTS = {
   company_name:
@@ -292,15 +293,14 @@ export default function SettingsPage({
         };
 
   return (
-    <div className="space-y-6">
+    <div className="app-page">
 
-      <div>
-        <h1 className="text-3xl font-bold">
-          {t.title}
-        </h1>
-      </div>
+      <PageHeader
+        title={t.title}
+        description={language === "ar" ? "إدارة هوية المتجر وتفضيلاته" : "Manage your store identity and preferences"}
+      />
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-6 space-y-6">
+      <div className="app-surface app-section space-y-6">
 
         {/* COMPANY */}
 
@@ -510,11 +510,11 @@ export default function SettingsPage({
 
       </div>
 
-      <section className="rounded-3xl border border-white/10 bg-white/5 p-6" aria-labelledby="app-about-title">
+      <section className="app-surface app-section" aria-labelledby="app-about-title">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-slate-400">{t.about}</p>
-            <h2 id="app-about-title" className="mt-1 text-lg font-semibold">Magic Eye ERP <span className="text-sm font-normal text-slate-400">5.0.3</span></h2>
+            <h2 id="app-about-title" className="mt-1 text-lg font-semibold">Magic Eye ERP <span className="text-sm font-normal text-slate-400">5.0.8</span></h2>
             <p className="mt-2 text-sm text-slate-300">{t.publisher}: <span className="font-medium text-white">Abdelrhman Elmsawy</span></p>
             <p className="mt-1 text-xs text-slate-400">© 2026 Abdelrhman Elmsawy · {t.rights}</p>
           </div>

@@ -128,11 +128,8 @@ const Item = memo(function Item({
           ? item.label
           : ""
       }
-      className={`w-full h-12 rounded-2xl flex items-center gap-3 px-4 mb-2 transition ${
-        active
-          ? "bg-indigo-600 text-white shadow-lg"
-          : "hover:bg-white/5 text-slate-200"
-      }`}
+      aria-current={active ? "page" : undefined}
+      className={`app-sidebar-item ${active ? "is-active" : ""}`}
     >
       {item.icon}
 
@@ -288,8 +285,7 @@ export default function Sidebar({
   }
 
   const sidebarClass = `
-    fixed lg:static z-50 top-0 left-0 h-screen
-    border-r border-white/10 bg-slate-950
+    app-sidebar-panel fixed lg:static z-50 top-0 h-screen
     flex flex-col transition-all duration-300
     ${collapsed ? "w-[92px]" : "w-[290px]"}
     ${
@@ -309,7 +305,7 @@ export default function Sidebar({
             true
           )
         }
-        className="lg:hidden fixed top-4 left-4 z-40 w-11 h-11 rounded-2xl bg-slate-950 border border-white/10 grid place-items-center"
+        className="app-sidebar-trigger lg:hidden fixed top-4 z-40 w-11 h-11 rounded-2xl border border-white/10 grid place-items-center"
       >
         <Menu size={18} />
       </button>

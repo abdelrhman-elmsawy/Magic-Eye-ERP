@@ -218,7 +218,7 @@ export default function MainLayout({
   ===================================== */
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex overflow-hidden">
+    <div className="app-shell min-h-screen flex overflow-hidden">
 
       {/* MOBILE OVERLAY */}
 
@@ -234,7 +234,7 @@ export default function MainLayout({
       {/* SIDEBAR */}
 
       <aside
-        className={`fixed lg:static top-0 left-0 z-50 h-screen transition-transform duration-300 ${
+        className={`app-sidebar-position fixed lg:static top-0 z-50 h-screen transition-transform duration-300 ${
           menuOpen
             ? "translate-x-0"
             : "-translate-x-full lg:translate-x-0"
@@ -259,7 +259,7 @@ export default function MainLayout({
 
       {/* CONTENT */}
 
-      <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6">
+      <main className="app-main flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6">
 
         {/* MOBILE TOPBAR */}
 
@@ -367,7 +367,7 @@ export default function MainLayout({
 
         {/* CONTENT */}
 
-        <div className="mt-6">
+        <div className="app-route-content mt-6">
 
           {loading ? (
             <div className="grid gap-4">

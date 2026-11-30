@@ -18,14 +18,18 @@ import {
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
+import PageHeader from "./ui/PageHeader";
 
 export default function Reports({
   sales = [],
   purchases = [],
   customers = [],
   installments = [],
-  products = []
+  products = [],
+  user
 }) {
+  const role = String(user?.role || "").trim().toLowerCase();
+  const canViewFinancialDetails = ["admin", "owner", "superadmin", "manager"].includes(role);
   const [range, setRange] =
     useState("today");
 
@@ -273,21 +277,16 @@ export default function Reports({
   }
 
   function exportCSV() {
+    const headers = canViewFinancialDetails
+      ? ["Product", "Qty", "Total", "Profit"]
+      : ["Product", "Qty", "Total"];
     const rows = [
-      [
-        "Product",
-        "Qty",
-        "Total",
-        "Profit"
-      ],
-      ...salesRows.map(
-        (x) => [
-          x.product_name,
-          x.quantity,
-          x.total,
-          x.profit
-        ]
-      )
+      headers,
+      ...salesRows.map((x) => {
+        const row = [x.product_name, x.quantity, x.total];
+        if (canViewFinancialDetails) row.push(x.profit);
+        return row;
+      })
     ];
 
     const csv =
@@ -333,39 +332,24 @@ export default function Reports({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="app-page">
 
       {/* Header */}
 
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
-
-        <div>
-          <h1 className="text-3xl font-bold">
-            Reports
-          </h1>
-
-          <p className="text-slate-400 mt-1">
-            Executive business analytics center
-          </p>
-        </div>
-
-        <div className="text-sm px-4 py-2 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2">
-          <CalendarDays size={14} />
-
-          {range ===
-          "today"
-            ? "Today"
-            : range ===
-              "month"
-            ? "This Month"
-            : "All Time"}
-        </div>
-
-      </div>
+      <PageHeader
+        title="Reports"
+        description="Executive business analytics center"
+        actions={
+          <span className="text-sm px-4 py-2 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2">
+            <CalendarDays size={14} />
+            {range === "today" ? "Today" : range === "month" ? "This Month" : "All Time"}
+          </span>
+        }
+      />
 
       {/* Toolbar */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4 no-print">
+      <div className="app-toolbar p-4 no-print">
 
         <div className="grid md:grid-cols-3 gap-3">
 
@@ -431,47 +415,32 @@ export default function Reports({
           }
         />
 
-        <StatCard // Using centralized StatCard
-          title="Profit"
-          value={money(
-            stats.profit
-          )}
-          sub={`Margin ${stats.margin}%`}
-          icon={
-            <TrendingUp size={20} />
-          }
-        />
+        {canViewFinancialDetails && (
+          <StatCard
+            title="Profit"
+            value={money(stats.profit)}
+            sub={`Margin ${stats.margin}%`}
+            icon={<TrendingUp size={20} />}
+          />
+        )}
 
-        <StatCard // Using centralized StatCard
-          title="Purchases"
-          value={money(
-            stats.purchasesTotal
-          )}
-          sub="Stock expenses"
-          icon={
-            <ShoppingBag size={20} />
-          }
-        />
+        {canViewFinancialDetails && (
+          <StatCard
+            title="Purchases"
+            value={money(stats.purchasesTotal)}
+            sub="Stock expenses"
+            icon={<ShoppingBag size={20} />}
+          />
+        )}
 
-        <StatCard // Using centralized StatCard
-          title="Net Flow"
-          value={money(
-            stats.net
-          )}
-          sub={
-            stats.net >= 0
-              ? "Positive"
-              : "Negative"
-          }
-          icon={
-            stats.net >=
-            0 ? (
-              <ArrowUpRight size={20} />
-            ) : (
-              <ArrowDownRight size={20} />
-            )
-          }
-        />
+        {canViewFinancialDetails && (
+          <StatCard
+            title="Net Flow"
+            value={money(stats.net)}
+            sub={stats.net >= 0 ? "Positive" : "Negative"}
+            icon={stats.net >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />}
+          />
+        )}
 
       </div>
 
@@ -481,7 +450,7 @@ export default function Reports({
 
         {/* Trend */}
 
-        <div className="xl:col-span-2 rounded-3xl border border-white/10 bg-white/5 p-5">
+        <div className="xl:col-span-2 app-surface app-section">
 
           <div className="flex items-center justify-between mb-5">
 
@@ -532,7 +501,7 @@ export default function Reports({
 
         <div className="space-y-5">
 
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+          <div className="app-surface app-section">
 
             <h2 className="font-semibold text-lg mb-4">
               Top Products
@@ -574,7 +543,7 @@ export default function Reports({
 
           </div>
 
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+          <div className="app-surface app-section">
 
             <h2 className="font-semibold text-lg mb-4">
               Installments
@@ -607,7 +576,7 @@ export default function Reports({
 
       {/* Table */}
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+      <div className="app-table-surface app-section">
 
         <div className="flex items-center justify-between mb-5">
 
@@ -623,7 +592,7 @@ export default function Reports({
 
         <div className="overflow-auto">
 
-          <table className="w-full min-w-[750px]">
+          <table className="app-data-table min-w-[750px]">
 
             <thead className="text-left border-b border-white/10">
               <tr>
@@ -636,9 +605,7 @@ export default function Reports({
                 <th className="pb-3">
                   Total
                 </th>
-                <th className="pb-3">
-                  Profit
-                </th>
+                {canViewFinancialDetails && <th className="pb-3">Profit</th>}
               </tr>
             </thead>
 
@@ -676,11 +643,9 @@ export default function Reports({
                         )}
                       </td>
 
-                      <td className="py-3 text-emerald-400">
-                        {money(
-                          row.profit
-                        )}
-                      </td>
+                      {canViewFinancialDetails && (
+                        <td className="py-3 text-emerald-400">{money(row.profit)}</td>
+                      )}
 
                     </tr>
                   )
@@ -689,7 +654,7 @@ export default function Reports({
               {!salesRows.length && (
                 <tr>
                   <td
-                    colSpan="4"
+                    colSpan={canViewFinancialDetails ? 4 : 3}
                     className="py-8 text-center text-slate-400"
                   >
                     No records
