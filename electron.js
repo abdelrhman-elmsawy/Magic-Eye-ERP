@@ -25,6 +25,8 @@ const crypto =
 const { pathToFileURL } =
   require("url");
 
+const { resolvePackagedAssetPath, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
+
 const {
   fork
 } = require("child_process");
@@ -346,12 +348,8 @@ function createMainWindow() {
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
-      const target = new URL(url);
-      if (
-        target.protocol === "https:" &&
-        target.hostname === "abdelrhman-elmsawy.github.io"
-      ) {
-        shell.openExternal(target.href).catch(() => {});
+      if (isAllowedExternalUrl(url)) {
+        shell.openExternal(url).catch((error) => log("External navigation failed:", error));
       }
     } catch {}
     return { action: "deny" };
@@ -452,21 +450,25 @@ app.whenReady().then(
         "build"
       );
 
-      protocol.handle("magic-eye", (request) => {
-        const requestedPath = decodeURIComponent(
-          new URL(request.url).pathname
-        ).replace(/^\/+/, "");
-        const filePath = path.resolve(
-          buildDirectory,
-          requestedPath || "index.html"
-        );
-        const safeRoot = `${path.resolve(buildDirectory)}${path.sep}`;
-
-        if (!filePath.startsWith(safeRoot)) {
+      protocol.handle("magic-eye", async (request) => {
+        let filePath;
+        try {
+          filePath = resolvePackagedAssetPath(buildDirectory, request.url);
+        } catch (error) {
+          log("Rejected packaged asset request:", error.message);
           return new Response("Not found", { status: 404 });
         }
 
-        return electronNet.fetch(pathToFileURL(filePath).href);
+        try {
+          const response = await electronNet.fetch(pathToFileURL(filePath).href);
+          if (!response.ok) {
+            return new Response("Not found", { status: response.status === 404 ? 404 : 500 });
+          }
+          return response;
+        } catch (error) {
+          log("Packaged asset load failed:", error);
+          return new Response("Asset unavailable", { status: 500 });
+        }
       });
     }
 
