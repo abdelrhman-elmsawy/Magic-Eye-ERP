@@ -165,7 +165,7 @@ test("accountant can load report source data without gaining purchase cost or pr
   const purchases = await request("/purchases", "accountant");
   assert.equal(purchases.response.status, 200);
   const fixturePurchases = purchases.body.data.filter(
-    (row) => row.product_name === "Role Access Widget"
+    (row) => Number(row.product_id) === Number(productId)
   );
   assert.equal(fixturePurchases.length, 1);
   assert.equal(Object.hasOwn(fixturePurchases[0], "total"), false);
