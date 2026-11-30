@@ -110,6 +110,13 @@ const SettingsPage =
     )
   );
 
+const BranchManagement =
+  lazy(() =>
+    import(
+      "../components/BranchManagement"
+    )
+  );
+
 /* =====================================
    ROUTE CONFIG
 ===================================== */
@@ -440,6 +447,29 @@ const ROUTES = [
 
       installments:
         stats.installments
+    })
+  },
+
+  {
+    path:
+      "/branches",
+
+    page:
+      "branches",
+
+    component:
+      BranchManagement,
+
+    props: (
+      stats,
+      actions,
+      user,
+      setInvoice,
+      theme,
+      setTheme,
+      language
+    ) => ({
+      language
     })
   },
 

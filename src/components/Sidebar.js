@@ -8,6 +8,7 @@ import {
 import {
   LayoutDashboard,
   Package,
+  Building2,
   ShoppingCart,
   ShoppingBag,
   Users,
@@ -46,6 +47,11 @@ const ALL_MENUS = [
     key: "products",
     label: "Products",
     icon: <Package size={18} />
+  },
+  {
+    key: "branches",
+    label: "Branches",
+    icon: <Building2 size={18} />
   },
   {
     key: "sales",
@@ -136,7 +142,7 @@ const Item = memo(function Item({
       {!collapsed && (
         <>
           <span className="flex-1 text-left truncate font-medium">
-            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Settings:"الإعدادات"}[item.label] || item.label) : item.label}
+            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Branches:"الفروع",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Settings:"الإعدادات"}[item.label] || item.label) : item.label}
           </span>
 
           {active && (
