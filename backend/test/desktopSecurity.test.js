@@ -34,6 +34,7 @@ test("allows only the configured HTTPS portfolio host for external navigation", 
 test("keeps renderer navigation on the expected app origin", () => {
   assert.equal(isAllowedAppNavigation("http://127.0.0.1:3000/sales", true), true);
   assert.equal(isAllowedAppNavigation("http://localhost:3000/sales", true), false);
+  assert.equal(isAllowedAppNavigation("http://user@127.0.0.1:3000/sales", true), false);
   assert.equal(isAllowedAppNavigation("https://example.com/", true), false);
   assert.equal(isAllowedAppNavigation("magic-eye://erp/sales", false), true);
   assert.equal(isAllowedAppNavigation("magic-eye://erp.evil.test/sales", false), false);
