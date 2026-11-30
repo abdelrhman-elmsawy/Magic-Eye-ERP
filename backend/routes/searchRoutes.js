@@ -8,6 +8,7 @@ const auth =
   require("../middleware/auth");
 const { canAccessResource } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* ==========================================
    HELPERS
@@ -47,6 +48,8 @@ function validKeyword(v) {
 router.get(
   "/products/:q",
   auth,
+
+  branchContext,
   requireResource("products"),
   (req, res) => {
     try {
@@ -76,14 +79,17 @@ router.get(
             price,
             quantity
           FROM products
-          WHERE
+          WHERE branch_id=? AND (
             name LIKE ?
             OR barcode LIKE ?
             OR category LIKE ?
+          )
           ORDER BY id DESC
           LIMIT ?
           `,
           [
+            req.branchId,
+            req.branchId,
             like(keyword),
             like(keyword),
             like(keyword),
@@ -115,6 +121,8 @@ router.get(
 router.get(
   "/customers/:q",
   auth,
+
+  branchContext,
   requireResource("customers"),
   (req, res) => {
     try {
@@ -143,10 +151,11 @@ router.get(
             phone,
             address
           FROM customers
-          WHERE
+          WHERE branch_id=? AND (
             name LIKE ?
             OR phone LIKE ?
             OR address LIKE ?
+          )
           ORDER BY id DESC
           LIMIT ?
           `,
@@ -182,6 +191,8 @@ router.get(
 router.get(
   "/suppliers/:q",
   auth,
+
+  branchContext,
   requireResource("suppliers"),
   (req, res) => {
     try {
@@ -211,15 +222,17 @@ router.get(
             phone,
             address
           FROM suppliers
-          WHERE
+          WHERE branch_id=? AND (
             name LIKE ?
             OR company LIKE ?
             OR phone LIKE ?
             OR address LIKE ?
+          )
           ORDER BY id DESC
           LIMIT ?
           `,
           [
+            req.branchId,
             like(keyword),
             like(keyword),
             like(keyword),
@@ -252,6 +265,8 @@ router.get(
 router.get(
   "/all/:q",
   auth,
+
+  branchContext,
   (req, res) => {
     try {
       const keyword =
@@ -288,26 +303,26 @@ router.get(
       const allowed = (resource) => canAccessResource(req.user.role, resource);
       const data = {
         products: allowed("products") ? db.query(
-          `SELECT id,name,price,quantity FROM products WHERE name LIKE ? OR barcode LIKE ? LIMIT ?`,
-          [q, q, limit]
+          `SELECT id,name,price,quantity FROM products WHERE branch_id=? AND (name LIKE ? OR barcode LIKE ?) LIMIT ?`,
+          [req.branchId, q, q, limit]
         ) : [],
         customers: allowed("customers") ? db.query(
-          `SELECT id,name,phone FROM customers WHERE name LIKE ? OR phone LIKE ? LIMIT ?`,
-          [q, q, limit]
+          `SELECT id,name,phone FROM customers WHERE branch_id=? AND (name LIKE ? OR phone LIKE ?) LIMIT ?`,
+          [req.branchId, q, q, limit]
         ) : [],
         suppliers: allowed("suppliers") ? db.query(
-          `SELECT id,name,company FROM suppliers WHERE name LIKE ? OR company LIKE ? LIMIT ?`,
-          [q, q, limit]
+          `SELECT id,name,company FROM suppliers WHERE branch_id=? AND (name LIKE ? OR company LIKE ?) LIMIT ?`,
+          [req.branchId, q, q, limit]
         ) : [],
         sales: allowed("sales") ? db.query(
           `SELECT id,product_name,customer_name,total,created_at FROM sales
-           WHERE product_name LIKE ? OR customer_name LIKE ? ORDER BY id DESC LIMIT ?`,
-          [q, q, limit]
+           WHERE branch_id=? AND (product_name LIKE ? OR customer_name LIKE ?) ORDER BY id DESC LIMIT ?`,
+          [req.branchId, q, q, limit]
         ) : [],
         installments: allowed("installments") ? db.query(
           `SELECT id,customer_name,product_name,remaining,created_at FROM installments
-           WHERE customer_name LIKE ? OR product_name LIKE ? ORDER BY id DESC LIMIT ?`,
-          [q, q, limit]
+           WHERE branch_id=? AND (customer_name LIKE ? OR product_name LIKE ?) ORDER BY id DESC LIMIT ?`,
+          [req.branchId, q, q, limit]
         ) : []
       };
 
@@ -332,6 +347,8 @@ router.get(
 router.get(
   "/quick/:q",
   auth,
+
+  branchContext,
   (req, res) => {
     try {
       const keyword =
@@ -356,16 +373,16 @@ router.get(
       const selects = [];
       const params = [];
       if (canAccessResource(req.user.role, "products")) {
-        selects.push("SELECT id,name,'product' type FROM products WHERE name LIKE ?");
-        params.push(q);
+        selects.push("SELECT id,name,'product' type FROM products WHERE branch_id=? AND name LIKE ?");
+        params.push(req.branchId, q);
       }
       if (canAccessResource(req.user.role, "customers")) {
-        selects.push("SELECT id,name,'customer' type FROM customers WHERE name LIKE ?");
-        params.push(q);
+        selects.push("SELECT id,name,'customer' type FROM customers WHERE branch_id=? AND name LIKE ?");
+        params.push(req.branchId, q);
       }
       if (canAccessResource(req.user.role, "suppliers")) {
-        selects.push("SELECT id,name,'supplier' type FROM suppliers WHERE name LIKE ?");
-        params.push(q);
+        selects.push("SELECT id,name,'supplier' type FROM suppliers WHERE branch_id=? AND name LIKE ?");
+        params.push(req.branchId, q);
       }
       const rows = selects.length
         ? db.query(`SELECT * FROM (${selects.join(" UNION ALL ")}) LIMIT 15`, params)

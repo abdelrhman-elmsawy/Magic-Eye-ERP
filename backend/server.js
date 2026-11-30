@@ -19,6 +19,7 @@ const cookieParser = require("cookie-parser");
 const { Server } = require("socket.io");
 
 const db = require("./db");
+const { resolveSocketBranch, branchRoom } = require("./utils/branchSocket");
 
 /* ==================================
    CONFIG
@@ -477,12 +478,19 @@ io.use(
         return next(new Error("Unauthorized"));
       }
 
+      const branchId = resolveSocketBranch(
+        db,
+        user,
+        socket.handshake.auth?.branchId
+      );
+
       socket.user = {
         id: user.id,
         username: user.username,
         role: user.role,
         branch_id: user.branch_id
       };
+      socket.data.branchId = branchId;
 
       return next();
     } catch {
@@ -496,9 +504,13 @@ io.on(
   (
     socket
   ) => {
+    socket.join(branchRoom(socket.data.branchId));
+
     log(
       "Socket:",
-      socket.id
+      socket.id,
+      "Branch:",
+      socket.data.branchId
     );
 
     socket.on(
@@ -537,6 +549,11 @@ function load(
     throw e;
   }
 }
+
+load(
+  "/api/branches",
+  "./routes/branchRoutes"
+);
 
 load(
   "/api/auth",

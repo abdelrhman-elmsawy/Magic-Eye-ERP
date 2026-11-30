@@ -1,6 +1,8 @@
 const router = require("express").Router();
 
 const db = require("../db");
+
+const { emitToBranch } = require("../utils/branchSocket");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const logActivity = require("../utils/logger");
@@ -9,6 +11,7 @@ const { toCents } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* ==========================================
    CONFIG
@@ -74,25 +77,15 @@ num(v)
 
 }
 
-function emit(req){
-
-const io=
-req.app.get(
-"io"
-);
-
-io?.emit(
-"productsUpdated"
-);
-
-io?.emit(
-"dashboardUpdated"
-);
-
+function emit(req) {
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "productsUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function getProduct(
-id
+id,
+branchId
 ){
 
 return db.get(
@@ -108,11 +101,11 @@ cost_price,
 quantity,
 min_quantity
 FROM products
-WHERE id=?
+WHERE id=? AND branch_id=?
 LIMIT 1
 `,
 
-[id]
+[id, branchId]
 
 );
 
@@ -147,6 +140,8 @@ function hideCostPriceForStaff(
 router.get(
 "/",
 auth,
+
+branchContext,
 requireResource("products"),
 
 (req,res)=>{
@@ -160,18 +155,20 @@ req.query.q
 
 const { limit, page, offset } = getPagination(req.query, { maxLimit: MAX_LIMIT });
 
-let where="";
+let where="WHERE branch_id=?";
 
-const params=[];
+const params=[req.branchId];
 
 if(q){
 
 where=
 `
-WHERE
+WHERE branch_id=?
+AND (
 name LIKE ?
 OR barcode LIKE ?
 OR category LIKE ?
+)
 `;
 
 params.push(
@@ -274,6 +271,8 @@ message:
 router.get(
   "/lookup/barcode",
   auth,
+
+  branchContext,
   requireResource("products"),
   (req, res) => {
     const barcode = clean(req.query.code);
@@ -298,10 +297,10 @@ router.get(
           quantity,
           min_quantity
         FROM products
-        WHERE barcode=?
+        WHERE barcode=? AND branch_id=?
         LIMIT 1
         `,
-        [barcode]
+        [barcode, req.branchId]
       );
 
       return res.json({
@@ -321,6 +320,8 @@ router.get(
 router.get(
 "/:id",
 auth,
+
+branchContext,
 requireResource("products"),
 
 (req,res)=>{
@@ -332,7 +333,8 @@ getProduct(
 
 num(
 req.params.id
-)
+),
+req.branchId
 
 );
 
@@ -392,6 +394,8 @@ message:
 router.post(
   "/",
   auth,
+
+  branchContext,
   admin,
   required("name", "price", "cost_price", "quantity", "min_quantity"),
   maxLength("name", MAX_NAME_LENGTH),
@@ -432,10 +436,10 @@ router.post(
         `
         SELECT id
         FROM products
-        WHERE LOWER(name)=LOWER(?)
+        WHERE LOWER(name)=LOWER(?) AND branch_id=?
         LIMIT 1
         `,
-        [name]
+        [name, req.branchId]
       );
 
       if (exists) {
@@ -453,11 +457,12 @@ router.post(
           `
           SELECT id
           FROM products
-          WHERE barcode=?
+          WHERE barcode=? AND branch_id=?
           LIMIT 1
           `,
           [
-            barcode
+            barcode,
+            req.branchId
           ]
         );
 
@@ -482,10 +487,11 @@ router.post(
           price,
           cost_price,
           quantity,
-          min_quantity
+          min_quantity,
+          branch_id
         )
         VALUES
-        (?,?,?,?,?,?,?)
+        (?,?,?,?,?,?,?,?)
         `,
         [
           name,
@@ -494,7 +500,8 @@ router.post(
           price,
           cost_price,
           quantity,
-          min_quantity
+          min_quantity,
+          req.branchId
         ]
       );
 
@@ -528,6 +535,8 @@ router.post(
 router.put(
   "/:id/stock",
   auth,
+
+  branchContext,
   admin,
   required("quantity"),
   isNumber("quantity"),
@@ -544,7 +553,7 @@ router.put(
       });
     }
 
-    const product = getProduct(id);
+    const product = getProduct(id, req.branchId);
 
     if (!product) {
       return res.status(404).json({
@@ -558,13 +567,13 @@ router.put(
         `
         UPDATE products
         SET quantity=quantity+?
-        WHERE id=? AND quantity+?<=999999
+        WHERE id=? AND branch_id=? AND quantity+?<=999999
         `,
-        [amount, id, amount]
+        [amount, id, req.branchId, amount]
       );
 
       if (!update.changes) {
-        const current = getProduct(id);
+        const current = getProduct(id, req.branchId);
         return res.status(current ? 400 : 404).json({
           success: false,
           message: current
@@ -573,7 +582,7 @@ router.put(
         });
       }
 
-      const updatedProduct = getProduct(id);
+      const updatedProduct = getProduct(id, req.branchId);
 
       logActivity(req.user, "ADD_PRODUCT_STOCK", `${product.name} +${amount}`, req.ip);
       emit(req);
@@ -596,6 +605,8 @@ router.put(
 router.put(
 "/:id",
 auth,
+
+branchContext,
 admin,
 required("name", "price", "cost_price", "min_quantity"),
 maxLength("name", MAX_NAME_LENGTH),
@@ -616,7 +627,8 @@ req.params.id
 
 const old=
 getProduct(
-id
+id,
+req.branchId
 );
 
 if(
@@ -688,12 +700,14 @@ SELECT id
 FROM products
 WHERE LOWER(name)=LOWER(?)
 AND id<>?
+AND branch_id=?
 LIMIT 1
 `,
 
 [
 name,
-id
+id,
+req.branchId
 ]
 
 );
@@ -723,12 +737,14 @@ SELECT id
 FROM products
 WHERE barcode=?
 AND id<>?
+AND branch_id=?
 LIMIT 1
 `,
 
 [
 barcode,
-id
+id,
+req.branchId
 ]
 
 );
@@ -762,7 +778,7 @@ category=?,
 price=?,
 cost_price=?,
 min_quantity=?
-WHERE id=?
+WHERE id=? AND branch_id=?
 `,
 
 [
@@ -780,7 +796,8 @@ cost_price
 qty(
 min_quantity
 ),
-id
+id,
+req.branchId
 ]
 
 );
@@ -834,6 +851,8 @@ message:
 router.delete(
   "/:id",
   auth,
+
+  branchContext,
   admin,
   (req, res) => {
     const id = Number(req.params.id);
@@ -845,7 +864,7 @@ router.delete(
       });
     }
 
-    const product = getProduct(id);
+    const product = getProduct(id, req.branchId);
 
     if (!product) {
       return res.status(404).json({
@@ -859,17 +878,17 @@ router.delete(
         const history = db.get(
           `
           SELECT
-            EXISTS(SELECT 1 FROM sales WHERE product_id=? OR LOWER(product_name)=LOWER(?)) AS has_sales,
-            EXISTS(SELECT 1 FROM purchases WHERE product_id=? OR LOWER(product_name)=LOWER(?)) AS has_purchases
+            EXISTS(SELECT 1 FROM sales WHERE (product_id=? OR LOWER(product_name)=LOWER(?)) AND branch_id=?) AS has_sales,
+            EXISTS(SELECT 1 FROM purchases WHERE (product_id=? OR LOWER(product_name)=LOWER(?)) AND branch_id=?) AS has_purchases
           `,
-          [id, product.name, id, product.name]
+          [id, product.name, req.branchId, id, product.name, req.branchId]
         );
 
         if (history.has_sales || history.has_purchases) {
           return false;
         }
 
-        db.run("DELETE FROM products WHERE id=?", [id]);
+        db.run("DELETE FROM products WHERE id=? AND branch_id=?", [id, req.branchId]);
         return true;
       }).immediate;
 

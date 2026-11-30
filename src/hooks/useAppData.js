@@ -76,7 +76,9 @@ const CACHE_TIME =
 
 export default function useAppData(
   user,
-  showToast
+  showToast,
+  branchId = null,
+  branchReady = false
 ) {
 
   const mountedRef =
@@ -151,8 +153,13 @@ export default function useAppData(
         silent=false
       ) => {
 
+        if (!branchReady || !Number.isSafeInteger(Number(branchId)) || Number(branchId) <= 0) {
+          safeSet(setLoading, false);
+          return;
+        }
+
         const now = Date.now();
-        const roleKey = `${user?.id ?? "anonymous"}:${String(user?.role || "staff").trim().toLowerCase()}`;
+        const roleKey = `${user?.id ?? "anonymous"}:${String(user?.role || "staff").trim().toLowerCase()}:branch:${Number(branchId)}`;
 
         /* CACHE */
 
@@ -403,6 +410,8 @@ const results =
       [
         user?.id,
         user?.role,
+        branchId,
+        branchReady,
         showToast,
         safeSet
       ]
@@ -413,9 +422,13 @@ const results =
   ===================================== */
 
   useEffect(() => {
+    requestIdRef.current += 1;
+    abortRef.current?.abort();
     cacheRef.current = { data: null, time: 0, role: null };
     setStats(createEmptyStats());
-  }, [user?.id, user?.role]);
+    setRefreshing(false);
+    setLoading(Boolean(branchReady && branchId));
+  }, [user?.id, user?.role, branchId, branchReady]);
 
   /* =====================================
      INIT

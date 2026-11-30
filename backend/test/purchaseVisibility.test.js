@@ -54,19 +54,19 @@ const tokens = {
 };
 
 const productId = db.run(
-  "INSERT INTO products (name, price, cost_price, quantity, min_quantity) VALUES (?, ?, ?, ?, ?)",
+  "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, ?, ?, ?, ?, 1)",
   ["Purchase Visibility Product", 120, 70, 5, 0]
 ).lastInsertRowid;
 const supplierId = db.run(
-  "INSERT INTO suppliers (name, phone, company, address) VALUES (?, ?, ?, ?)",
+  "INSERT INTO suppliers (name, phone, company, address, branch_id) VALUES (?, ?, ?, ?, 1)",
   ["Purchase Visibility Supplier", "01000000000", "Visibility Trading", "Test Address"]
 ).lastInsertRowid;
 
 db.run(
   `INSERT INTO purchases
     (supplier_id, supplier_name, product_id, product_name, quantity, unit_price, total,
-     previous_price, previous_cost_price, applied_price, applied_cost_price, created_product)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     previous_price, previous_cost_price, applied_price, applied_cost_price, created_product, branch_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
   [supplierId, "Purchase Visibility Supplier", productId, "Purchase Visibility Product", 2, 70, 140, 60, 35, 80, 45, 0]
 );
 

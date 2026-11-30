@@ -4,6 +4,8 @@ const router =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -16,6 +18,7 @@ const { roundMoney } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* =======================================
    HELPERS
@@ -35,48 +38,35 @@ function num(v) {
 }
 
 function emit(req) {
-
-  const io =
-    req.app.get(
-      "io"
-    );
-
-  io?.emit(
-    "salesUpdated"
-  );
-
-  io?.emit(
-    "productsUpdated"
-  );
-
-  io?.emit(
-    "dashboardUpdated"
-  );
-
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "salesUpdated");
+  emitToBranch(io, req.branchId, "productsUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function getProduct(
-  id
+  id,
+  branchId
 ){
 
 return db.get(
 `
 SELECT *
 FROM products
-WHERE id=?
+WHERE id=? AND branch_id=?
 LIMIT 1
 `,
-[id]
+[id, branchId]
 );
 
 }
 
-function resolveCustomerIdentity(rawId, customerName) {
+function resolveCustomerIdentity(rawId, customerName, branchId) {
   const suppliedId = rawId !== undefined && rawId !== null && rawId !== "";
   if (suppliedId) {
     const id = Number(rawId);
     if (!Number.isSafeInteger(id) || id <= 0) { const error = new Error("Invalid customer id"); error.status = 400; throw error; }
-    const customer = db.get("SELECT id, name FROM customers WHERE id=? LIMIT 1", [id]);
+    const customer = db.get("SELECT id, name FROM customers WHERE id=? AND branch_id=? LIMIT 1", [id, branchId]);
     if (!customer) { const error = new Error("Customer not found"); error.status = 404; throw error; }
     if (customerName && customerName.toLowerCase() !== "cash" && clean(customer.name).toLowerCase() !== clean(customerName).toLowerCase()) {
       const error = new Error("Customer id does not match customer name"); error.status = 400; throw error;
@@ -85,8 +75,8 @@ function resolveCustomerIdentity(rawId, customerName) {
   }
   if (!customerName || customerName.toLowerCase() === "cash") return { id: null, name: customerName || "Cash" };
   const candidates = db.query(
-    "SELECT id, name FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE",
-    [customerName]
+    "SELECT id, name FROM customers WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE AND branch_id=?",
+    [customerName, branchId]
   );
   if (candidates.length > 1) {
     const error = new Error("Multiple customers have this name. Select the customer by ID before recording the sale.");
@@ -96,17 +86,18 @@ function resolveCustomerIdentity(rawId, customerName) {
 }
 
 function getSale(
-id
+id,
+branchId
 ){
 
 return db.get(
 `
 SELECT *
 FROM sales
-WHERE id=?
+WHERE id=? AND branch_id=?
 LIMIT 1
 `,
-[id]
+[id, branchId]
 );
 
 }
@@ -118,6 +109,8 @@ LIMIT 1
 router.get(
 "/",
 auth,
+
+branchContext,
 requireResource("sales"),
 
 (req,res)=>{
@@ -131,17 +124,19 @@ req.query.q
 
 const { limit, page, offset } = getPagination(req.query);
 
-let where="";
+let where="WHERE branch_id=?";
 
-const params=[];
+const params=[req.branchId];
 
 if(q){
 
 where=
 `
-WHERE
+WHERE branch_id=?
+AND (
 product_name LIKE ?
 OR customer_name LIKE ?
+)
 `;
 
 params.push(
@@ -239,6 +234,8 @@ message:
 router.post(
 "/sell",
 auth,
+
+branchContext,
 requirePage("products"),
 requireResource("sales"),
 (req,res)=>{
@@ -258,7 +255,7 @@ if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 10000) {
 
 const requestedCustomerName = clean(req.body.customer_name) || "Cash";
 const result = db.transaction(() => {
-  const fresh = getProduct(id);
+  const fresh = getProduct(id, req.branchId);
   if (!fresh) {
     const error = new Error("Product not found");
     error.status = 404;
@@ -279,7 +276,8 @@ const result = db.transaction(() => {
 
   const customerIdentity = resolveCustomerIdentity(
     req.body.customer_id,
-    requestedCustomerName
+    requestedCustomerName,
+    req.branchId
   );
   const unitPrice = Number(fresh.price);
   const cost = Number(fresh.cost_price);
@@ -292,8 +290,8 @@ const result = db.transaction(() => {
   const total = roundMoney(unitPrice * quantity);
   const profit = roundMoney((unitPrice - cost) * quantity);
   const stockUpdate = db.run(
-    "UPDATE products SET quantity=quantity-? WHERE id=? AND quantity>=? AND quantity<=999999",
-    [quantity, id, quantity]
+    "UPDATE products SET quantity=quantity-? WHERE id=? AND branch_id=? AND quantity>=? AND quantity<=999999",
+    [quantity, id, req.branchId, quantity]
   );
   if (stockUpdate.changes !== 1) {
     const error = new Error("Stock changed while recording the sale. Refresh and try again.");
@@ -306,9 +304,9 @@ const result = db.transaction(() => {
     INSERT INTO sales
     (
       product_id, customer_id, product_name, customer_name,
-      quantity, unit_price, total, profit, created_by
+      quantity, unit_price, total, profit, created_by, branch_id
     )
-    VALUES (?,?,?,?,?,?,?,?,?)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
     `,
     [
       fresh.id,
@@ -319,7 +317,8 @@ const result = db.transaction(() => {
       unitPrice,
       total,
       profit,
-      req.user.id
+      req.user.id,
+      req.branchId
     ]
   );
   return { info, total, profit, name: fresh.name };
@@ -344,6 +343,8 @@ return res.status(error.status || 500).json({
 router.delete(
 "/:id",
 auth,
+
+branchContext,
 admin,
 (req,res)=>{
 try{
@@ -353,7 +354,7 @@ if (!Number.isSafeInteger(id) || id <= 0) {
 }
 
 const result = db.transaction(() => {
-  const sale = getSale(id);
+  const sale = getSale(id, req.branchId);
   if (!sale) return { error: { status: 404, message: "Sale not found" } };
   if (!req.isAdmin && req.user.id !== sale.created_by) {
     return { error: { status: 403, message: "Forbidden" } };
@@ -364,11 +365,11 @@ const result = db.transaction(() => {
     return { error: { status: 409, message: "Sale quantity is invalid; stock was not changed" } };
   }
 
-  let product = sale.product_id ? getProduct(sale.product_id) : null;
+  let product = sale.product_id ? getProduct(sale.product_id, req.branchId) : null;
   if (!product) {
     product = db.get(
-      "SELECT * FROM products WHERE LOWER(name)=LOWER(?) LIMIT 1",
-      [sale.product_name]
+      "SELECT * FROM products WHERE LOWER(name)=LOWER(?) AND branch_id=? LIMIT 1",
+      [sale.product_name, req.branchId]
     );
   }
   if (!product) {
@@ -395,8 +396,8 @@ const result = db.transaction(() => {
   }
 
   const stockUpdate = db.run(
-    "UPDATE products SET quantity=quantity+? WHERE id=? AND quantity>=0 AND quantity+?<=999999",
-    [quantity, product.id, quantity]
+    "UPDATE products SET quantity=quantity+? WHERE id=? AND branch_id=? AND quantity>=0 AND quantity+?<=999999",
+    [quantity, product.id, req.branchId, quantity]
   );
   if (stockUpdate.changes !== 1) {
     return {
@@ -407,7 +408,7 @@ const result = db.transaction(() => {
     };
   }
 
-  const deletion = db.run("DELETE FROM sales WHERE id=?", [id]);
+  const deletion = db.run("DELETE FROM sales WHERE id=? AND branch_id=?", [id, req.branchId]);
   if (deletion.changes !== 1) {
     const error = new Error("Sale could not be deleted after stock restoration");
     error.status = 409;

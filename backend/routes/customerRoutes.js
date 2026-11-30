@@ -4,6 +4,8 @@ const router =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -15,6 +17,7 @@ const fullAdmin = require("../middleware/fullAdmin");
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails, canAccessResource } = require("../utils/rolePolicy");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* ==========================================
    HELPERS
@@ -36,40 +39,35 @@ function validPhone(v) {
 }
 
 function emit(req) {
-  const io =
-    req.app.get("io");
-
-  io?.emit(
-    "customersUpdated"
-  );
-
-  io?.emit(
-    "dashboardUpdated"
-  );
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "customersUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function addLog(
   userId,
   action,
-  details = ""
+  details = "",
+  branchId = null
 ) {
   try {
     db.run(
       `
       INSERT INTO logs
-      (user_id, action, details)
-      VALUES (?,?,?)
+      (user_id, action, details, branch_id)
+      VALUES (?,?,?,?)
       `,
       [
         userId,
         action,
-        details
+        details,
+        branchId
       ]
     );
   } catch {}
 }
 
-function getCustomer(id) {
+function getCustomer(id, branchId) {
   return db.get(
     `
     SELECT
@@ -78,10 +76,10 @@ function getCustomer(id) {
       phone,
       address
     FROM customers
-    WHERE id=?
+    WHERE id=? AND branch_id=?
     LIMIT 1
     `,
-    [id]
+    [id, branchId]
   );
 }
 
@@ -89,16 +87,17 @@ function normalizedName(value) {
   return clean(value).toLocaleLowerCase();
 }
 
-function findCustomerCandidates(name, phone = "") {
+function findCustomerCandidates(name, phone = "", branchId) {
   if (!clean(name)) return [];
   const candidates = db.query(
     `
     SELECT id, name, phone
     FROM customers
     WHERE trim(name) COLLATE NOCASE = trim(?) COLLATE NOCASE
+      AND branch_id=?
     ORDER BY id
     `,
-    [name]
+    [name, branchId]
   );
   if (clean(phone)) {
     const exactPhone = candidates.filter(
@@ -113,18 +112,19 @@ function findCustomerCandidates(name, phone = "") {
    LEGACY HISTORY RECONCILIATION
 ========================================== */
 
-router.get("/history/unlinked", auth, fullAdmin, (req, res) => {
+router.get("/history/unlinked", auth, branchContext, fullAdmin, (req, res) => {
   try {
     const sales = db.query(`
       SELECT id, customer_name, total, created_at
       FROM sales
-      WHERE customer_id IS NULL
+      WHERE branch_id=?
+        AND customer_id IS NULL
         AND trim(COALESCE(customer_name, '')) <> ''
         AND lower(trim(customer_name)) <> 'cash'
       ORDER BY id DESC
       LIMIT 500
-    `).map((record) => {
-      const candidates = findCustomerCandidates(record.customer_name);
+    `, [req.branchId]).map((record) => {
+      const candidates = findCustomerCandidates(record.customer_name, "", req.branchId);
       return {
         ...record,
         source: "sales",
@@ -136,12 +136,13 @@ router.get("/history/unlinked", auth, fullAdmin, (req, res) => {
     const installments = db.query(`
       SELECT id, customer_name, phone, total, remaining, created_at
       FROM installments
-      WHERE customer_id IS NULL
+      WHERE branch_id=?
+        AND customer_id IS NULL
         AND trim(COALESCE(customer_name, '')) <> ''
       ORDER BY id DESC
       LIMIT 500
-    `).map((record) => {
-      const candidates = findCustomerCandidates(record.customer_name, record.phone);
+    `, [req.branchId]).map((record) => {
+      const candidates = findCustomerCandidates(record.customer_name, record.phone, req.branchId);
       return {
         ...record,
         source: "installments",
@@ -167,7 +168,7 @@ router.get("/history/unlinked", auth, fullAdmin, (req, res) => {
   }
 });
 
-router.post("/history/link", auth, fullAdmin, (req, res) => {
+router.post("/history/link", auth, branchContext, fullAdmin, (req, res) => {
   try {
     const source = clean(req.body.source);
     const recordId = Number(req.body.record_id);
@@ -187,7 +188,7 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
     }
 
     const result = db.transaction(() => {
-      const customer = getCustomer(customerId);
+      const customer = getCustomer(customerId, req.branchId);
       if (!customer) {
         const error = new Error("Customer not found");
         error.status = 404;
@@ -195,8 +196,8 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
       }
 
       const record = db.get(
-        `SELECT id, customer_name, phone, customer_id FROM ${table} WHERE id=?`,
-        [recordId]
+        `SELECT id, customer_name, customer_id FROM ${table} WHERE id=? AND branch_id=?`,
+        [recordId, req.branchId]
       );
       if (!record) {
         const error = new Error("History record not found");
@@ -217,8 +218,8 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
       // may override a historical phone mismatch (for example, a changed phone number).
 
       const updated = db.run(
-        `UPDATE ${table} SET customer_id=? WHERE id=? AND customer_id IS NULL`,
-        [customerId, recordId]
+        `UPDATE ${table} SET customer_id=? WHERE id=? AND branch_id=? AND customer_id IS NULL`,
+        [customerId, recordId, req.branchId]
       );
       if (updated.changes !== 1) {
         const error = new Error("History record could not be linked");
@@ -228,10 +229,13 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
       return { source, recordId, customerId };
     }).immediate();
 
-    addLog(req.user.id, "LINK_CUSTOMER_HISTORY", `${source} #${recordId} -> customer #${customerId}`);
+    addLog(req.user.id, "LINK_CUSTOMER_HISTORY", `${source} #${recordId} -> customer #${customerId}`, req.branchId);
     emit(req);
     return res.json({ success: true, data: result });
   } catch (error) {
+    if (!error.status) {
+      console.error("Link customer history error:", error);
+    }
     return res.status(error.status || 500).json({
       success: false,
       message: error.status ? error.message : "Failed to link customer history"
@@ -246,6 +250,8 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
 router.get(
   "/",
   auth,
+
+  branchContext,
   requireResource("customers"),
   (req, res) => {
     try {
@@ -262,16 +268,18 @@ router.get(
           phone,
           address
         FROM customers
+        WHERE branch_id=?
       `;
 
-      const params = [];
+      const params = [req.branchId];
 
       if (q) {
         sql += `
-          WHERE
+          AND (
             name LIKE ?
             OR phone LIKE ?
             OR address LIKE ?
+          )
         `;
 
         params.push(
@@ -323,6 +331,8 @@ router.get(
 router.get(
   "/:id",
   auth,
+
+  branchContext,
   requireResource("customers"),
   (req, res) => {
     try {
@@ -341,7 +351,7 @@ router.get(
       }
 
       const customer =
-        getCustomer(id);
+        getCustomer(id, req.branchId);
 
       if (!customer) {
         return res
@@ -358,12 +368,13 @@ router.get(
           `
           SELECT *
           FROM sales
-          WHERE customer_id=?
+          WHERE customer_id=? AND branch_id=?
           ORDER BY id DESC
           LIMIT 50
           `,
           [
-            id
+            id,
+            req.branchId
           ]
         );
 
@@ -372,10 +383,10 @@ router.get(
             `
             SELECT *
             FROM installments
-            WHERE customer_id=?
+            WHERE customer_id=? AND branch_id=?
             ORDER BY id DESC
             `,
-            [id]
+            [id, req.branchId]
           )
         : [];
 
@@ -385,10 +396,11 @@ router.get(
           SELECT
             IFNULL(SUM(total),0) spent
           FROM sales
-          WHERE customer_id=?
+          WHERE customer_id=? AND branch_id=?
           `,
           [
-            id
+            id,
+            req.branchId
           ]
         );
 
@@ -424,6 +436,8 @@ router.get(
 router.post(
   "/",
   auth,
+
+  branchContext,
   requireResource("customers"),
   requirePage("customers"),
   (req, res) => {
@@ -473,10 +487,10 @@ router.post(
             `
             SELECT id
             FROM customers
-            WHERE phone=?
+            WHERE phone=? AND branch_id=?
             LIMIT 1
             `,
-            [phone]
+            [phone, req.branchId]
           );
 
         if (exists) {
@@ -494,20 +508,22 @@ router.post(
         db.run(
           `
           INSERT INTO customers
-          (name, phone, address)
-          VALUES (?,?,?)
+          (name, phone, address, branch_id)
+          VALUES (?,?,?,?)
           `,
           [
             name,
             phone,
-            address
+            address,
+            req.branchId
           ]
         );
 
       addLog(
         req.user.id,
         "ADD_CUSTOMER",
-        name
+        name,
+        req.branchId
       );
 
       emit(req);
@@ -538,6 +554,8 @@ router.post(
 router.put(
   "/:id",
   auth,
+
+  branchContext,
   requireResource("customers"),
   requirePage("customers"),
   admin,
@@ -548,7 +566,7 @@ router.put(
       );
 
       const row =
-        getCustomer(id);
+        getCustomer(id, req.branchId);
 
       if (!row) {
         return res
@@ -607,11 +625,13 @@ router.put(
             FROM customers
             WHERE phone=?
             AND id<>?
+            AND branch_id=?
             LIMIT 1
             `,
             [
               phone,
-              id
+              id,
+              req.branchId
             ]
           );
 
@@ -633,20 +653,22 @@ router.put(
           name=?,
           phone=?,
           address=?
-        WHERE id=?
+        WHERE id=? AND branch_id=?
         `,
         [
           name,
           phone,
           address,
-          id
+          id,
+          req.branchId
         ]
       );
 
       addLog(
         req.user.id,
         "UPDATE_CUSTOMER",
-        `ID ${id}`
+        `ID ${id}`,
+        req.branchId
       );
 
       emit(req);
@@ -675,6 +697,8 @@ router.put(
 router.delete(
   "/:id",
   auth,
+
+  branchContext,
   requireResource("customers"),
   requirePage("customers"),
   admin,
@@ -685,7 +709,7 @@ router.delete(
       );
 
       const row =
-        getCustomer(id);
+        getCustomer(id, req.branchId);
 
       if (!row) {
         return res
@@ -704,17 +728,19 @@ router.delete(
             EXISTS(
               SELECT 1
               FROM sales
-              WHERE customer_id=?
-                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE)
+              WHERE (customer_id=?
+                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE))
+                AND branch_id=?
             ) AS has_sales,
             EXISTS(
               SELECT 1
               FROM installments
-              WHERE customer_id=?
-                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE)
+              WHERE (customer_id=?
+                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE))
+                AND branch_id=?
             ) AS has_installments
           `,
-          [id, row.name, id, row.name]
+          [id, row.name, req.branchId, id, row.name, req.branchId]
         );
 
       if (history?.has_sales || history?.has_installments) {
@@ -730,15 +756,16 @@ router.delete(
       db.run(
         `
         DELETE FROM customers
-        WHERE id=?
+        WHERE id=? AND branch_id=?
         `,
-        [id]
+        [id, req.branchId]
       );
 
       addLog(
         req.user.id,
         "DELETE_CUSTOMER",
-        `ID ${id}`
+        `ID ${id}`,
+        req.branchId
       );
 
       emit(req);

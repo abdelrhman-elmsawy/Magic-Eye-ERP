@@ -112,14 +112,25 @@ function getSocketURL() {
    CONNECT
 ===================================== */
 
-export function connectSocket(token) {
+export function connectSocket(token, branchId) {
   const authToken =
     token || localStorage.getItem("token");
+  const parsedBranchId = Number(branchId);
+  const validBranchId = Number.isSafeInteger(parsedBranchId) && parsedBranchId > 0
+    ? parsedBranchId
+    : null;
+
+  if (socket && Number(socket.auth?.branchId || 0) !== Number(validBranchId || 0)) {
+    disconnectSocket();
+  }
+
+  const authPayload = {
+    ...(authToken ? { token: authToken } : {}),
+    ...(validBranchId ? { branchId: validBranchId } : {})
+  };
 
   if (socket) {
-    socket.auth = authToken
-      ? { token: authToken }
-      : {};
+    socket.auth = authPayload;
 
     if (!socket.connected && !socket.active) {
       socket.connect();
@@ -131,9 +142,7 @@ export function connectSocket(token) {
   socket = io(
     getSocketURL(),
     {
-      auth: authToken
-        ? { token: authToken }
-        : {},
+      auth: authPayload,
       autoConnect:
         true,
 

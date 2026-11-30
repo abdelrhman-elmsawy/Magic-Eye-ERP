@@ -8,16 +8,20 @@ function paymentError(message, status) {
   return error;
 }
 
-function applyInstallmentPayment(db, installmentId, requestedAmount) {
+function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = null) {
   const id = Number(installmentId);
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw paymentError("Invalid installment id", 400);
   }
 
+  const hasBranchScope = Number.isSafeInteger(Number(branchId)) && Number(branchId) > 0;
+  const branchPredicate = hasBranchScope ? " AND branch_id=?" : "";
+  const branchParams = hasBranchScope ? [Number(branchId)] : [];
+
   return db.transaction(() => {
     const item = db.prepare(
-      "SELECT id, total, paid, remaining, months FROM installments WHERE id=? LIMIT 1"
-    ).get(id);
+      "SELECT id, total, paid, remaining, months FROM installments WHERE id=?" + branchPredicate + " LIMIT 1"
+    ).get(id, ...branchParams);
     if (!item) {
       throw paymentError("Installment not found", 404);
     }
@@ -79,7 +83,7 @@ function applyInstallmentPayment(db, installmentId, requestedAmount) {
       `
       UPDATE installments
       SET paid=?, remaining=?
-      WHERE id=?
+      WHERE id=?${branchPredicate}
         AND CAST(ROUND(total * 100) AS INTEGER)=?
         AND CAST(ROUND(paid * 100) AS INTEGER)=?
         AND CAST(ROUND(remaining * 100) AS INTEGER)>=?
@@ -88,6 +92,7 @@ function applyInstallmentPayment(db, installmentId, requestedAmount) {
       fromCents(nextPaidCents),
       fromCents(nextRemainingCents),
       id,
+      ...branchParams,
       totalCents,
       paidCents,
       amountCents

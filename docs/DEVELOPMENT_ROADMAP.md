@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, and the transactional ERP workflow foundation through PR #11. The inventory, reporting, and pagination follow-up is isolated on `feature/phase-3-inventory-reporting-hardening` in PR #12.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 is now being developed on `feature/phase-5-multi-branch-isolation`.
 
 ## Delivery model
 
@@ -26,9 +26,9 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 **Priority: Critical / High**
 
 - [x] Repair the confirmed installment-contract INSERT defect and add an authenticated HTTP regression test for monetary persistence and overpayment rejection.
-- [ ] Build a route-by-role authorization matrix and add denial tests.
+- [x] Build the route-by-role authorization matrix and add denial tests (completed in Phase 4 / PR #13).
 - [x] Filter report aggregate and chart profit/cost fields from staff responses, including role-aware projection of the shared stats cache; add regression tests.
-- [ ] Design a real multi-branch data model: branch registry, operational-record ownership, query scoping, legacy-record assignment, and cross-branch denial tests. Do not treat the current user.branch_id or local selector as isolation.
+- [x] Move multi-branch ownership and isolation into dedicated Phase 5; the verified design and legacy-data safety policy are documented in docs/PHASE_5_BRANCH_ISOLATION_DESIGN.md.
 - [x] Prevent staff from receiving sales profit fields in list/create API responses; hide the same fields in the Sales UI and add regression coverage.
 - [x] Fix numeric validation so every declared product field is checked, non-finite values are rejected, and product price inputs fit safe cent arithmetic; add middleware regression tests.
 - [x] Prevent hard deletion of installment contracts with recorded payments or inconsistent balances; keep unpaid-contract deletion available and add HTTP regression tests.
@@ -67,7 +67,38 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [ ] Add query/index improvements only after measuring representative workloads.
 - [ ] Verify reporting totals against source transactions and money-rounding helpers.
 
-## Phase 4 — Desktop hardening
+## Phase 4 — Role registry and resource authorization
+
+**Status: Complete — merged through PR #13 on 2026-11-30**
+
+- [x] Add a canonical shared role registry for frontend and backend.
+- [x] Enforce server-side page and resource permissions.
+- [x] Reject unsupported stored roles during authentication instead of silently downgrading them.
+- [x] Protect financial projections and user-role administration.
+- [x] Add role-management and API-denial regression tests.
+- [x] Verify the final PR head: 147/147 backend tests passed, frontend production build passed, and root/backend npm audits reported zero known vulnerabilities.
+- [x] Verify the merged main workflow: test/build, Windows packaging, and CodeQL all completed successfully.
+
+## Phase 5 — Multi-branch data ownership and API isolation
+
+**Status: Implementation complete on `feature/phase-5-multi-branch-isolation`; automated CI and security checks passed. Disposable pre-upgrade backup/restore verification and final review remain release gates.**
+
+- [x] Confirmed the existing branch selector is localStorage-only and the operational API queries are not branch-scoped.
+- [x] Define branch-owned resources, cross-branch roles, relationship rules, and the no-guess legacy-data policy in docs/PHASE_5_BRANCH_ISOLATION_DESIGN.md.
+- [x] Add a backward-compatible branch registry and nullable branch ownership columns without auto-assigning historical records.
+- [x] Add an owner-controlled branch registry API with immutable IDs, validated codes, local-branch discovery, and safe deactivation checks.
+- [x] Resolve authenticated branch context from the database user assignment; only owner/superadmin may select another active branch through X-Branch-Id.
+- [x] Scope lists, details, search, dashboard, report/export data sources, and mutations by the server-resolved branch; protect ID-based access, reversals, and aggregate endpoints.
+- [x] Enforce same-branch product/customer/supplier relationships with SQLite insert/update guards and branch-scoped transactional workflows.
+- [x] Add owner-only branch administration, local user-management boundaries, active-branch assignment validation, and an owner branch/legacy review screen.
+- [x] Build an owner-only legacy-data preview and explicit transactional mapping flow with backup and audit trail.
+- [x] Partition operational Socket.IO events into authenticated branch rooms; keep only explicitly application-wide system settings notifications global.
+- [x] Integrate the branch selector with the server branch registry, owner-only branch selection, branch-scoped API headers, Socket.IO reconnects, and branch-keyed frontend caches.
+- [x] Add cross-branch IDOR tests, migration preservation tests, and Windows installer/portable packaging verification.
+- [ ] Verify upgrade, integrity check, and backup/restore against a disposable copy of a pre-existing database.
+- [ ] Do not merge until the disposable upgrade/backup-restore release gate and final review are complete.
+
+## Phase 6 — Desktop hardening
 
 **Priority: High / Medium**
 
@@ -77,7 +108,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [ ] Validate file dialogs, printing, export, backup location, and update-over-existing-install behavior.
 - [ ] Keep preload APIs narrow and validate any future IPC sender/payload.
 
-## Phase 5 — Product experience and new capabilities
+## Phase 7 — Product experience and new capabilities
 
 **Priority: Medium**
 
@@ -90,7 +121,7 @@ Potential candidates to evaluate after workflow evidence:
 
 Each candidate requires a documented user problem, overlap check, data/security impact, acceptance criteria, and tests before implementation.
 
-## Phase 6 — Release quality
+## Phase 8 — Release quality
 
 **Priority: High**
 
@@ -99,7 +130,8 @@ Each candidate requires a documented user problem, overlap check, data/security 
 - [x] Run Windows installer and portable CI builds: both completed successfully; GitHub blocked artifact upload because the Actions storage quota was full.
 - [x] Run CodeQL: analysis completed successfully and scanned 116 JavaScript files plus one HTML file; repository Code Scanning is not enabled, so SARIF was not stored in the alert UI.
 - [ ] Verify upgrade against a disposable copy of a pre-existing database.
-- [ ] Review complete branch diff and prepare a concise PR report.
+- [x] Review the Phase 5 implementation scope and update the PR summary; final human review remains required.
+- [ ] Verify upgrade against a disposable copy of a pre-existing database.
 - [ ] Merge/release only after explicit owner approval.
 
 ## Batch completion checklist

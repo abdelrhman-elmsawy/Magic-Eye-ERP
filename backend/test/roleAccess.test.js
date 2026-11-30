@@ -43,28 +43,28 @@ const tokens = {
 };
 
 const productId = db.run(
-  "INSERT INTO products (name,barcode,category,price,cost_price,quantity,min_quantity) VALUES (?,?,?,?,?,?,?)",
+  "INSERT INTO products (name,barcode,category,price,cost_price,quantity,min_quantity,branch_id) VALUES (?,?,?,?,?,?,?,1)",
   ["Role Access Widget","ROLE-ACCESS-001","Test",50,30,10,1]
 ).lastInsertRowid;
 const customerId = db.run(
-  "INSERT INTO customers (name,phone,address) VALUES (?,?,?)",
+  "INSERT INTO customers (name,phone,address,branch_id) VALUES (?,?,?,1)",
   ["Role Access Customer","01010000000","Role Access Address"]
 ).lastInsertRowid;
 const supplierId = db.run(
-  "INSERT INTO suppliers (name,phone,company,address) VALUES (?,?,?,?)",
+  "INSERT INTO suppliers (name,phone,company,address,branch_id) VALUES (?,?,?,?,1)",
   ["Role Access Supplier","01020000000","Role Access Trading","Role Access Address"]
 ).lastInsertRowid;
 
 db.run(
-  "INSERT INTO purchases (supplier_id,supplier_name,product_id,product_name,quantity,unit_price,total,previous_price,previous_cost_price,applied_price,applied_cost_price,created_product) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+  "INSERT INTO purchases (supplier_id,supplier_name,product_id,product_name,quantity,unit_price,total,previous_price,previous_cost_price,applied_price,applied_cost_price,created_product,branch_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)",
   [supplierId,"Role Access Supplier",productId,"Role Access Widget",2,30,60,45,25,50,30,0]
 );
 db.run(
-  "INSERT INTO sales (product_id,customer_id,product_name,customer_name,quantity,unit_price,total,profit,created_by) VALUES (?,?,?,?,?,?,?,?,?)",
+  "INSERT INTO sales (product_id,customer_id,product_name,customer_name,quantity,unit_price,total,profit,created_by,branch_id) VALUES (?,?,?,?,?,?,?,?,?,1)",
   [productId,customerId,"Role Access Widget","Role Access Customer",1,50,50,20,adminUser.id]
 );
 db.run(
-  "INSERT INTO installments (customer_id,customer_name,phone,product_name,total,paid,remaining,months) VALUES (?,?,?,?,?,?,?,?)",
+  "INSERT INTO installments (customer_id,customer_name,phone,product_name,total,paid,remaining,months,branch_id) VALUES (?,?,?,?,?,?,?,?,1)",
   [customerId,"Role Access Customer","01010000000","Role Access Widget",100,20,80,4]
 );
 

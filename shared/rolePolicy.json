@@ -3,6 +3,10 @@
     "owner",
     "superadmin"
   ],
+  "ownerOnlyPages": [
+    "branches",
+    "settings"
+  ],
   "roles": [
     {
       "id": "admin",

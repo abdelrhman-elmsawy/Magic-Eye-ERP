@@ -48,7 +48,8 @@ function logActivity(
   user,
   action,
   details = "",
-  ip = ""
+  ip = "",
+  branchId = null
 ) {
   try {
     const userId =
@@ -82,16 +83,18 @@ function logActivity(
         username,
         action,
         details,
-        ip_address
+        ip_address,
+        branch_id
       )
-      VALUES (?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?)
       `,
       [
         userId,
         username,
         act,
         det,
-        addr
+        addr,
+        branchId
       ]
     );
   } catch (err) {

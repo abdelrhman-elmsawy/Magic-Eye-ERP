@@ -4,6 +4,8 @@ const router =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -16,6 +18,7 @@ const { roundMoney, toCents } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* =======================================
    HELPERS
@@ -59,29 +62,21 @@ function hidePurchaseCosts(row) {
 }
 
 function emit(req) {
-  const io =
-    req.app.get("io");
-
-  io?.emit(
-    "purchasesUpdated"
-  );
-  io?.emit(
-    "productsUpdated"
-  );
-  io?.emit(
-    "dashboardUpdated"
-  );
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "purchasesUpdated");
+  emitToBranch(io, req.branchId, "productsUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
-function getPurchase(id) {
+function getPurchase(id, branchId) {
   return db.get(
     `
     SELECT *
     FROM purchases
-    WHERE id=?
+    WHERE id=? AND branch_id=?
     LIMIT 1
     `,
-    [id]
+    [id, branchId]
   );
 }
 
@@ -92,6 +87,8 @@ function getPurchase(id) {
 router.get(
   "/",
   auth,
+
+  branchContext,
   requireResource("purchases"),
   (req, res) => {
     try {
@@ -101,14 +98,16 @@ router.get(
 
       const { limit, page, offset } = getPagination(req.query);
 
-      let where = "";
-      const params = [];
+      let where = "WHERE branch_id=?";
+      const params = [req.branchId];
 
       if (q) {
         where = `
-          WHERE
-            product_name LIKE ?
-            OR supplier_name LIKE ?
+          WHERE branch_id=?
+            AND (
+              product_name LIKE ?
+              OR supplier_name LIKE ?
+            )
         `;
 
         params.push(
@@ -161,6 +160,8 @@ router.get(
 router.post(
   "/",
   auth,
+
+  branchContext,
   admin,
   requirePage("purchases"),
   (req, res) => {
@@ -218,11 +219,12 @@ router.post(
               `
               SELECT *
               FROM suppliers
-              WHERE id=?
+              WHERE id=? AND branch_id=?
               LIMIT 1
               `,
               [
-                supplierId
+                supplierId,
+                req.branchId
               ]
             )
           : null;
@@ -245,11 +247,12 @@ router.post(
               `
               SELECT *
               FROM products
-              WHERE LOWER(name)=LOWER(?)
+              WHERE LOWER(name)=LOWER(?) AND branch_id=?
               LIMIT 1
               `,
               [
-                productName
+                productName,
+                req.branchId
               ]
             );
 
@@ -278,13 +281,14 @@ router.post(
                 quantity = quantity + ?,
                 cost_price = ?,
                 price = ?
-              WHERE id=?
+              WHERE id=? AND branch_id=?
               `,
               [
                 quantity,
                 costPrice,
                 appliedPrice,
-                product.id
+                product.id,
+                req.branchId
               ]
             );
           } else {
@@ -296,15 +300,17 @@ router.post(
                 price,
                 cost_price,
                 quantity,
-                min_quantity
+                min_quantity,
+                branch_id
               )
-              VALUES (?,?,?,?,0)
+              VALUES (?,?,?,?,0,?)
               `,
               [
                 productName,
                 appliedPrice,
                 costPrice,
-                quantity
+                quantity,
+                req.branchId
               ]
             );
           }
@@ -313,10 +319,10 @@ router.post(
             `
             SELECT *
             FROM products
-            WHERE LOWER(name)=LOWER(?)
+            WHERE LOWER(name)=LOWER(?) AND branch_id=?
             LIMIT 1
             `,
-            [productName]
+            [productName, req.branchId]
           );
 
           const purchase = db.run(
@@ -334,9 +340,10 @@ router.post(
               previous_cost_price,
               applied_price,
               applied_cost_price,
-              created_product
+              created_product,
+              branch_id
             )
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
             `,
             [
               supplierId,
@@ -350,7 +357,8 @@ router.post(
               previousCostPrice,
               appliedPrice,
               appliedCostPrice,
-              createdProduct
+              createdProduct,
+              req.branchId
             ]
           );
 
@@ -404,6 +412,8 @@ router.post(
 router.delete(
   "/:id",
   auth,
+
+  branchContext,
   admin,
   requirePage("purchases"),
   (req, res) => {
@@ -414,7 +424,7 @@ router.delete(
       }
 
       const result = db.transaction(() => {
-        const item = getPurchase(id);
+        const item = getPurchase(id, req.branchId);
         if (!item) {
           return { error: { status: 404, message: "Purchase not found" } };
         }
@@ -466,10 +476,10 @@ router.delete(
         }
 
         const product = (item.product_id
-          ? db.get("SELECT * FROM products WHERE id=? LIMIT 1", [item.product_id])
+          ? db.get("SELECT * FROM products WHERE id=? AND branch_id=? LIMIT 1", [item.product_id, req.branchId])
           : null) || db.get(
-            "SELECT * FROM products WHERE LOWER(name)=LOWER(?) LIMIT 1",
-            [item.product_name]
+            "SELECT * FROM products WHERE LOWER(name)=LOWER(?) AND branch_id=? LIMIT 1",
+            [item.product_name, req.branchId]
           );
         if (!product) {
           return {
@@ -508,9 +518,10 @@ router.delete(
             FROM sales
             WHERE (product_id=? OR LOWER(product_name)=LOWER(?))
               AND created_at >= ?
+              AND branch_id=?
           ) AS exists_after_purchase
           `,
-          [product.id, item.product_name, item.created_at || ""]
+          [product.id, item.product_name, item.created_at || "", req.branchId]
         );
         if (relatedSale.exists_after_purchase) {
           return {
@@ -528,9 +539,10 @@ router.delete(
             FROM purchases
             WHERE id > ?
               AND (product_id=? OR LOWER(product_name)=LOWER(?))
+              AND branch_id=?
           ) AS exists_after_purchase
           `,
-          [id, product.id, item.product_name]
+          [id, product.id, item.product_name, req.branchId]
         );
         if (laterPurchase.exists_after_purchase) {
           return {
@@ -549,15 +561,16 @@ router.delete(
             SELECT
               EXISTS(
                 SELECT 1 FROM sales
-                WHERE product_id=? OR LOWER(product_name)=LOWER(?)
+                WHERE (product_id=? OR LOWER(product_name)=LOWER(?)) AND branch_id=?
               ) AS has_sales,
               EXISTS(
                 SELECT 1 FROM purchases
                 WHERE id<>?
                   AND (product_id=? OR LOWER(product_name)=LOWER(?))
+                  AND branch_id=?
               ) AS has_other_purchases
             `,
-            [product.id, item.product_name, id, product.id, item.product_name]
+            [product.id, item.product_name, req.branchId, id, product.id, item.product_name, req.branchId]
           );
 
           if (otherHistory.has_sales || otherHistory.has_other_purchases) {
@@ -582,7 +595,7 @@ router.delete(
             };
           }
 
-          const deletion = db.run("DELETE FROM purchases WHERE id=?", [id]);
+          const deletion = db.run("DELETE FROM purchases WHERE id=? AND branch_id=?", [id, req.branchId]);
           if (deletion.changes !== 1) {
             const error = new Error("Purchase could not be removed before its new product");
             error.status = 409;
@@ -592,9 +605,9 @@ router.delete(
           const productDeletion = db.run(
             `
             DELETE FROM products
-            WHERE id=? AND quantity=? AND price=? AND cost_price=?
+            WHERE id=? AND branch_id=? AND quantity=? AND price=? AND cost_price=?
             `,
-            [product.id, product.quantity, product.price, product.cost_price]
+            [product.id, req.branchId, product.quantity, product.price, product.cost_price]
           );
           if (productDeletion.changes !== 1) {
             const error = new Error("Product state changed while reversing the purchase");
@@ -621,9 +634,9 @@ router.delete(
           `
           UPDATE products
           SET quantity=quantity-?, price=?, cost_price=?
-          WHERE id=? AND quantity>=? AND quantity<=999999
+          WHERE id=? AND branch_id=? AND quantity>=? AND quantity<=999999
           `,
-          [quantity, previousPrice, previousCostPrice, product.id, quantity]
+          [quantity, previousPrice, previousCostPrice, product.id, req.branchId, quantity]
         );
         if (stockUpdate.changes !== 1) {
           return {
@@ -634,7 +647,7 @@ router.delete(
           };
         }
 
-        const deletion = db.run("DELETE FROM purchases WHERE id=?", [id]);
+        const deletion = db.run("DELETE FROM purchases WHERE id=? AND branch_id=?", [id, req.branchId]);
         if (deletion.changes !== 1) {
           const error = new Error("Purchase could not be removed after stock restoration");
           error.status = 409;

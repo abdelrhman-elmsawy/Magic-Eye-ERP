@@ -3,7 +3,8 @@ import {
   Suspense,
   useMemo,
   useState,
-  useCallback
+  useCallback,
+  useEffect
 } from "react";
 
 import {
@@ -28,6 +29,7 @@ import {
 
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
+import BranchSelector from "../components/BranchSelector";
 import ThermalInvoice from "../components/ThermalInvoice";
 import ErrorBoundary from "../components/ErrorBoundary";
 
@@ -78,6 +80,101 @@ export default function MainLayout({
   const [invoice, setInvoice] =
     useState(null);
 
+  const role = String(user?.role || "").trim().toLowerCase();
+  const canSwitchBranches = role === "owner" || role === "superadmin";
+  const userContextKey = `${user?.id ?? "anonymous"}:${role}`;
+
+  const [branches, setBranches] = useState([]);
+  const [selectedBranchId, setSelectedBranchId] = useState(null);
+  const [branchResolvedForUser, setBranchResolvedForUser] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setBranches([]);
+    setSelectedBranchId(null);
+    setBranchResolvedForUser("");
+
+    api.get("/branches")
+      .then((response) => {
+        if (cancelled) return;
+
+        const rows = Array.isArray(response?.data?.data)
+          ? response.data.data
+          : [];
+        const activeBranches = rows
+          .filter((item) =>
+            Number(item?.is_active) === 1 &&
+            Number.isSafeInteger(Number(item?.id)) &&
+            Number(item.id) > 0
+          )
+          .map((item) => ({
+            ...item,
+            id: Number(item.id)
+          }));
+
+        const assignedBranchId = Number(user?.branch_id ?? user?.branchId);
+        let savedBranchId = null;
+        try {
+          savedBranchId = Number(localStorage.getItem("selected_branch_id"));
+        } catch {}
+
+        const isActive = (id) =>
+          activeBranches.some((item) => item.id === id);
+
+        const selectedId = canSwitchBranches
+          ? (
+              isActive(savedBranchId)
+                ? savedBranchId
+                : (isActive(assignedBranchId)
+                    ? assignedBranchId
+                    : (activeBranches[0]?.id ?? null))
+            )
+          : (
+              activeBranches.length === 1
+                ? activeBranches[0].id
+                : null
+            );
+
+        setBranches(activeBranches);
+        setSelectedBranchId(selectedId);
+
+        try {
+          if (canSwitchBranches && selectedId) {
+            localStorage.setItem("selected_branch_id", String(selectedId));
+          } else {
+            localStorage.removeItem("selected_branch_id");
+          }
+        } catch {}
+
+        setBranchResolvedForUser(userContextKey);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Branch access load failed:", error);
+        setBranches([]);
+        setSelectedBranchId(null);
+        setBranchResolvedForUser(userContextKey);
+        showToast?.("Unable to load your branch access", "error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userContextKey, showToast]);
+
+  const branchReady = branchResolvedForUser === userContextKey;
+
+  const handleBranchChange = useCallback((nextBranchId) => {
+    const id = Number(nextBranchId);
+    if (!canSwitchBranches || !branches.some((item) => item.id === id)) return;
+
+    try {
+      localStorage.setItem("selected_branch_id", String(id));
+    } catch {}
+    setSelectedBranchId(id);
+  }, [branches, canSwitchBranches]);
+
   /* =====================================
      DATA
   ===================================== */
@@ -91,12 +188,15 @@ export default function MainLayout({
     loadAll
   } = useAppData(
     user,
-    showToast
+    showToast,
+    selectedBranchId,
+    branchReady && selectedBranchId !== null
   );
 
   useSocketSync(
     loadAll,
-    setConnected
+    setConnected,
+    branchReady ? selectedBranchId : null
   );
 
   const actions =
@@ -131,6 +231,9 @@ export default function MainLayout({
           );
           localStorage.removeItem(
             "token"
+          );
+          localStorage.removeItem(
+            "selected_branch_id"
           );
 
           sessionStorage.clear();
@@ -311,7 +414,21 @@ export default function MainLayout({
 
         {/* STATUS */}
 
-        <div className="mb-4 flex gap-3 flex-wrap">
+        <div className="mb-4 flex gap-3 flex-wrap items-center">
+          {branchResolvedForUser && branches.length > 0 && (
+            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+              <span className="text-sm text-slate-400">
+                {language === "ar" ? "الفرع" : "Branch"}
+              </span>
+              <BranchSelector
+                branches={branches}
+                value={selectedBranchId}
+                onChange={handleBranchChange}
+                disabled={!canSwitchBranches || branches.length < 2}
+                language={language}
+              />
+            </div>
+          )}
 
           <div className={`text-sm px-4 py-2 rounded-2xl border flex items-center gap-2 ${
             connected
@@ -369,7 +486,7 @@ export default function MainLayout({
 
         <div className="app-route-content mt-6">
 
-          {loading ? (
+          {!branchResolvedForUser || (loading && selectedBranchId !== null) ? (
             <div className="grid gap-4">
 
               <div className="h-32 rounded-3xl bg-white/5 animate-pulse" />
@@ -378,6 +495,17 @@ export default function MainLayout({
 
               <div className="h-52 rounded-3xl bg-white/5 animate-pulse" />
 
+            </div>
+          ) : !selectedBranchId ? (
+            <div className="app-surface rounded-2xl p-6 border border-amber-500/20">
+              <h2 className="font-semibold text-lg mb-2">
+                {language === "ar" ? "لا يوجد فرع نشط متاح" : "No active branch is available"}
+              </h2>
+              <p className="text-sm text-slate-400">
+                {language === "ar"
+                  ? "يجب إسناد حسابك إلى فرع نشط بواسطة المالك قبل تحميل بيانات التشغيل."
+                  : "An owner must assign your account to an active branch before operational data can load."}
+              </p>
             </div>
           ) : (
             <ErrorBoundary>

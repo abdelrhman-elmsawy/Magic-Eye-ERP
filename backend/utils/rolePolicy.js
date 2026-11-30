@@ -18,7 +18,9 @@ function getRoleDefinition(value) {
 function canAccessPage(role, page) {
   const definition = getRoleDefinition(role);
   if (!definition) return false;
-  return definition.pages.includes("*") || definition.pages.includes(String(page || "").trim().toLowerCase());
+  const key = String(page || "").trim().toLowerCase();
+  if ((policy.ownerOnlyPages || []).includes(key) && !isOwnerRole(role)) return false;
+  return definition.pages.includes("*") || definition.pages.includes(key);
 }
 
 function canAccessResource(role, resource) {

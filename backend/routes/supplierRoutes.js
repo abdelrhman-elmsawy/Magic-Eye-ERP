@@ -4,6 +4,8 @@ const router =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -13,6 +15,7 @@ const admin =
 const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* ==========================================
    HELPERS
@@ -56,40 +59,35 @@ function validPhone(v) {
 }
 
 function emit(req) {
-  const io =
-    req.app.get("io");
-
-  io?.emit(
-    "suppliersUpdated"
-  );
-
-  io?.emit(
-    "dashboardUpdated"
-  );
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "suppliersUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function addLog(
   userId,
   action,
-  details = ""
+  details = "",
+  branchId = null
 ) {
   try {
     db.run(
       `
       INSERT INTO logs
-      (user_id, action, details)
-      VALUES (?,?,?)
+      (user_id, action, details, branch_id)
+      VALUES (?,?,?,?)
       `,
       [
         userId,
         action,
-        details
+        details,
+        branchId
       ]
     );
   } catch {}
 }
 
-function getSupplier(id) {
+function getSupplier(id, branchId) {
   return db.get(
     `
     SELECT
@@ -99,10 +97,10 @@ function getSupplier(id) {
       company,
       address
     FROM suppliers
-    WHERE id=?
+    WHERE id=? AND branch_id=?
     LIMIT 1
     `,
-    [id]
+    [id, branchId]
   );
 }
 
@@ -113,6 +111,8 @@ function getSupplier(id) {
 router.get(
   "/",
   auth,
+
+  branchContext,
   requireResource("suppliers"),
   (req, res) => {
     try {
@@ -122,16 +122,17 @@ router.get(
 
       const { limit, page, offset } = getPagination(req.query);
 
-      let where = "";
-      const params = [];
+      let where = "WHERE branch_id=?";
+      const params = [req.branchId];
 
       if (q) {
         where = `
-          WHERE
+          WHERE branch_id=? AND (
             name LIKE ?
             OR company LIKE ?
             OR phone LIKE ?
             OR address LIKE ?
+          )
         `;
 
         params.push(
@@ -187,6 +188,8 @@ router.get(
 router.get(
   "/:id",
   auth,
+
+  branchContext,
   requireResource("suppliers"),
   (req, res) => {
     try {
@@ -195,7 +198,7 @@ router.get(
       );
 
       const supplier =
-        getSupplier(id);
+        getSupplier(id, req.branchId);
 
       if (!supplier) {
         return res.status(404).json({
@@ -210,14 +213,14 @@ router.get(
           `
           SELECT *
           FROM purchases
-          WHERE supplier_id=?
-             OR supplier_name=?
+          WHERE (supplier_id=? OR supplier_name=?) AND branch_id=?
           ORDER BY id DESC
           LIMIT 100
           `,
           [
             id,
-            supplier.name
+            supplier.name,
+            req.branchId
           ]
         );
 
@@ -228,12 +231,12 @@ router.get(
             IFNULL(SUM(total),0) total,
             IFNULL(SUM(quantity),0) qty
           FROM purchases
-          WHERE supplier_id=?
-             OR supplier_name=?
+          WHERE (supplier_id=? OR supplier_name=?) AND branch_id=?
           `,
           [
             id,
-            supplier.name
+            supplier.name,
+            req.branchId
           ]
         );
 
@@ -270,6 +273,8 @@ router.get(
 router.post(
   "/",
   auth,
+
+  branchContext,
   admin,
   requirePage("suppliers"),
   (req, res) => {
@@ -320,10 +325,10 @@ router.post(
             `
             SELECT id
             FROM suppliers
-            WHERE phone=?
+            WHERE phone=? AND branch_id=?
             LIMIT 1
             `,
-            [phone]
+            [phone, req.branchId]
           );
 
         if (exists) {
@@ -339,21 +344,23 @@ router.post(
         db.run(
           `
           INSERT INTO suppliers
-          (name, phone, company, address)
-          VALUES (?,?,?,?)
+          (name, phone, company, address, branch_id)
+          VALUES (?,?,?,?,?)
           `,
           [
             name,
             phone,
             company,
-            address
+            address,
+            req.branchId
           ]
         );
 
       addLog(
         req.user.id,
         "ADD_SUPPLIER",
-        name
+        name,
+        req.branchId
       );
 
       emit(req);
@@ -382,6 +389,8 @@ router.post(
 router.put(
   "/:id",
   auth,
+
+  branchContext,
   admin,
   requirePage("suppliers"),
   (req, res) => {
@@ -391,7 +400,7 @@ router.put(
       );
 
       const row =
-        getSupplier(id);
+        getSupplier(id, req.branchId);
 
       if (!row) {
         return res.status(404).json({
@@ -449,11 +458,13 @@ router.put(
               FROM suppliers
               WHERE phone=?
               AND id<>?
+              AND branch_id=?
               LIMIT 1
               `,
               [
                 phone,
-                id
+                id,
+                req.branchId
               ]
             )
           : null;
@@ -474,21 +485,23 @@ router.put(
           phone=?,
           company=?,
           address=?
-        WHERE id=?
+        WHERE id=? AND branch_id=?
         `,
         [
           name,
           phone,
           company,
           address,
-          id
+          id,
+          req.branchId
         ]
       );
 
       addLog(
         req.user.id,
         "UPDATE_SUPPLIER",
-        `ID ${id}`
+        `ID ${id}`,
+        req.branchId
       );
 
       emit(req);
@@ -515,6 +528,8 @@ router.put(
 router.delete(
   "/:id",
   auth,
+
+  branchContext,
   admin,
   requirePage("suppliers"),
   (req, res) => {
@@ -524,7 +539,7 @@ router.delete(
       );
 
       const row =
-        getSupplier(id);
+        getSupplier(id, req.branchId);
 
       if (!row) {
         return res.status(404).json({
@@ -539,13 +554,13 @@ router.delete(
           `
           SELECT id
           FROM purchases
-          WHERE supplier_id=?
-             OR supplier_name=?
+          WHERE (supplier_id=? OR supplier_name=?) AND branch_id=?
           LIMIT 1
           `,
           [
             id,
-            row.name
+            row.name,
+            req.branchId
           ]
         );
 
@@ -560,15 +575,16 @@ router.delete(
       db.run(
         `
         DELETE FROM suppliers
-        WHERE id=?
+        WHERE id=? AND branch_id=?
         `,
-        [id]
+        [id, req.branchId]
       );
 
       addLog(
         req.user.id,
         "DELETE_SUPPLIER",
-        `ID ${id}`
+        `ID ${id}`,
+        req.branchId
       );
 
       emit(req);

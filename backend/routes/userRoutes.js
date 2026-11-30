@@ -7,8 +7,12 @@ const bcrypt =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
+
+const branchContext = require("../middleware/branchContext");
 
 const fullAdmin =
   require("../middleware/fullAdmin");
@@ -53,6 +57,36 @@ function validPassword(p) {
   );
 }
 
+function resolveTargetBranch(req, rawBranchId, fallbackBranchId) {
+  const branchId = rawBranchId === undefined || rawBranchId === null || rawBranchId === ""
+    ? Number(fallbackBranchId)
+    : Number(rawBranchId);
+
+  if (!Number.isSafeInteger(branchId) || branchId <= 0) {
+    return { error: "Invalid branch selection", status: 400 };
+  }
+
+  if (!isOwnerRole(req.user.role) && branchId !== Number(req.branchId)) {
+    return {
+      error: "Only an owner or superadmin can assign users to another branch",
+      status: 403
+    };
+  }
+
+  const branch = db.get(
+    "SELECT id FROM branches WHERE id=? AND is_active=1 LIMIT 1",
+    [branchId]
+  );
+  if (!branch) {
+    return {
+      error: "The selected branch does not exist or is inactive",
+      status: 409
+    };
+  }
+
+  return { branchId };
+}
+
 function countOtherActiveUsersWithRoles(id, roles) {
   const placeholders = roles.map(() => "?").join(",");
   return db.get(
@@ -67,17 +101,16 @@ function countOtherActiveUsersWithRoles(id, roles) {
   )?.total || 0;
 }
 
-function emit(req) {
-  req.app
-    .get("io")
-    ?.emit(
-      "usersUpdated"
-    );
+function emit(req, branchIds = [req.branchId]) {
+  const io = req.app.get("io");
+  for (const branchId of new Set(branchIds.map(Number))) {
+    emitToBranch(io, branchId, "usersUpdated");
+  }
 }
 
-function getUser(id) {
-  return db.get(
-    `
+function getUser(id, branchId = null) {
+  const scoped = Number.isSafeInteger(Number(branchId)) && Number(branchId) > 0;
+  let sql = `
     SELECT
       id,
       username,
@@ -88,10 +121,16 @@ function getUser(id) {
       created_at
     FROM users
     WHERE id=?
-    LIMIT 1
-    `,
-    [id]
-  );
+  `;
+  const params = [id];
+
+  if (scoped) {
+    sql += " AND branch_id=?";
+    params.push(Number(branchId));
+  }
+
+  sql += " LIMIT 1";
+  return db.get(sql, params);
 }
 
 /* =======================================
@@ -101,6 +140,7 @@ function getUser(id) {
 router.get(
   "/",
   auth,
+  branchContext,
   fullAdmin,
   (req, res) => {
     try {
@@ -110,20 +150,18 @@ router.get(
 
       const { limit, page, offset } = getPagination(req.query);
 
-      let where = "";
-      const params = [];
+      let where = "WHERE branch_id=?";
+      const params = [req.branchId];
 
       if (q) {
         where = `
-          WHERE
+          WHERE branch_id=? AND (
             username LIKE ?
             OR role LIKE ?
+          )
         `;
 
-        params.push(
-          `%${q}%`,
-          `%${q}%`
-        );
+        params.push(`%${q}%`, `%${q}%`);
       }
 
       const rows =
@@ -186,6 +224,7 @@ router.get(
 router.post(
   "/",
   auth,
+  branchContext,
   fullAdmin,
   async (req, res) => {
     try {
@@ -217,10 +256,18 @@ router.post(
         });
       }
 
-      const branchId =
-        num(
-          req.body.branch_id
-        ) || 1;
+      const branchResolution = resolveTargetBranch(
+        req,
+        req.body.branch_id,
+        req.branchId
+      );
+      if (branchResolution.error) {
+        return res.status(branchResolution.status).json({
+          success: false,
+          message: branchResolution.error
+        });
+      }
+      const branchId = branchResolution.branchId;
 
       if (
         !validUsername(
@@ -296,10 +343,11 @@ router.post(
         req.user,
         "ADD_USER",
         username,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
-      emit(req);
+      emit(req, [branchId]);
 
       return res.json({
         success: true,
@@ -323,6 +371,7 @@ router.post(
 router.put(
   "/:id",
   auth,
+  branchContext,
   fullAdmin,
   (req, res) => {
     try {
@@ -331,7 +380,7 @@ router.put(
       );
 
       const row =
-        getUser(id);
+        getUser(id, isOwnerRole(req.user.role) ? null : req.branchId);
 
       if (!row) {
         return res.status(404).json({
@@ -377,10 +426,25 @@ router.put(
           ? (Number(row.is_active) === 0 ? 0 : 1)
           : (num(req.body.is_active) === 0 ? 0 : 1);
 
-      const branchId =
-        req.body.branch_id === undefined
-          ? (num(row.branch_id) || 1)
-          : (num(req.body.branch_id) || 1);
+      const branchResolution = resolveTargetBranch(
+        req,
+        req.body.branch_id,
+        row.branch_id
+      );
+      if (branchResolution.error) {
+        return res.status(branchResolution.status).json({
+          success: false,
+          message: branchResolution.error
+        });
+      }
+      const branchId = branchResolution.branchId;
+
+      if (id === 1 && branchId !== Number(row.branch_id)) {
+        return res.status(400).json({
+          success: false,
+          message: "The primary administrator cannot be moved to another branch"
+        });
+      }
 
       if (id === 1) {
         role = "admin";
@@ -437,13 +501,14 @@ router.put(
           branch_id=?,
           is_active=?,
           token_version=COALESCE(token_version, 0) + 1
-        WHERE id=?
+        WHERE id=?${isOwnerRole(req.user.role) ? "" : " AND branch_id=?"}
         `,
         [
           role,
           branchId,
           isActive,
-          id
+          id,
+          ...(!isOwnerRole(req.user.role) ? [req.branchId] : [])
         ]
       );
 
@@ -451,10 +516,11 @@ router.put(
         req.user,
         "UPDATE_USER",
         row.username,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
-      emit(req);
+      emit(req, [row.branch_id, branchId]);
 
       return res.json({
         success: true,
@@ -478,6 +544,7 @@ router.put(
 router.put(
   "/:id/password",
   auth,
+  branchContext,
   fullAdmin,
   async (req, res) => {
     try {
@@ -503,7 +570,7 @@ router.put(
       }
 
       const row =
-        getUser(id);
+        getUser(id, isOwnerRole(req.user.role) ? null : req.branchId);
 
       if (!row) {
         return res.status(404).json({
@@ -534,11 +601,12 @@ router.put(
         UPDATE users
         SET password=?,
             token_version=COALESCE(token_version, 0) + 1
-        WHERE id=?
+        WHERE id=?${isOwnerRole(req.user.role) ? "" : " AND branch_id=?"}
         `,
         [
           hash,
-          id
+          id,
+          ...(!isOwnerRole(req.user.role) ? [req.branchId] : [])
         ]
       );
 
@@ -546,7 +614,8 @@ router.put(
         req.user,
         "RESET_PASSWORD",
         row.username,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
       return res.json({
@@ -571,6 +640,7 @@ router.put(
 router.delete(
   "/:id",
   auth,
+  branchContext,
   fullAdmin,
   (req, res) => {
     try {
@@ -597,7 +667,7 @@ router.delete(
       }
 
       const row =
-        getUser(id);
+        getUser(id, isOwnerRole(req.user.role) ? null : req.branchId);
 
       if (!row) {
         return res.status(404).json({
@@ -642,19 +712,20 @@ router.delete(
         UPDATE users
         SET is_active=0,
             token_version=COALESCE(token_version, 0) + 1
-        WHERE id=?
+        WHERE id=?${isOwnerRole(req.user.role) ? "" : " AND branch_id=?"}
         `,
-        [id]
+        [id, ...(!isOwnerRole(req.user.role) ? [req.branchId] : [])]
       );
 
       logActivity(
         req.user,
         "DELETE_USER",
         row.username,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
-      emit(req);
+      emit(req, [row.branch_id]);
 
       return res.json({
         success: true,
