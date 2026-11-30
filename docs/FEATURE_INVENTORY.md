@@ -21,7 +21,7 @@ Inventory derived from the route configuration, component/service names, backend
 | Search | Search integration in app/services to be mapped | `searchRoutes` |
 | Alerts & notifications | `AlertsPanel`, `NotificationBell`, `VoiceAlert` | `systemRoutes` and live events |
 | Settings | `SettingsPage`, theme/language controls | `systemRoutes` |
-| Branch context | `BranchSelector` | branch-aware user and route data |
+| Branch metadata (incomplete) | Standalone `BranchSelector` persists a local display label | `users.branch_id` only; no branch registry or branch-scoped operational queries were found in the inspected route modules |
 | Live updates | `useSocketSync`, online-user UI | Socket.IO server and authenticated socket |
 | Export / printing | Excel/report export, invoice components | report and domain endpoints |
 | Desktop runtime | Electron splash, first-run flow, external-link policy | child-process backend and health endpoint |
