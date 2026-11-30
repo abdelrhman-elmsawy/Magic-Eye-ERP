@@ -196,7 +196,7 @@ router.post("/history/link", auth, branchContext, fullAdmin, (req, res) => {
       }
 
       const record = db.get(
-        `SELECT id, customer_name, phone, customer_id FROM ${table} WHERE id=? AND branch_id=?`,
+        `SELECT id, customer_name, customer_id FROM ${table} WHERE id=? AND branch_id=?`,
         [recordId, req.branchId]
       );
       if (!record) {
