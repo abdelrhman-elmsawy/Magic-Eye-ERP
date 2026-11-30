@@ -13,6 +13,7 @@ test("resolves the packaged entry point and in-root assets", () => {
 test("rejects encoded traversal, backslash traversal, malformed encoding, and foreign origins", () => {
   for (const url of [
     "magic-eye://erp/%2e%2e/secrets.txt",
+    "magic-eye://erp/assets%2f..%2f..%2fsecrets.txt",
     "magic-eye://erp/%5c%5cserver/share",
     "magic-eye://erp/assets/%2e%2e/%2e%2e/secrets.txt",
     "magic-eye://erp/%E0%A4%A",
