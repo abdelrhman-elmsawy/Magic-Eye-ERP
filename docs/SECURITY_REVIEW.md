@@ -39,7 +39,7 @@ Initial evidence-based review of Electron configuration, preload exposure, Expre
 
 | Priority | Review item | Why it matters | Safe next action |
 |---|---|---|---|
-| High | Verify authorization and branch scoping on every mutation/read route | UI route guards do not protect direct API requests | Build a route/role matrix and add negative tests for each resource |
+| High | Verify authorization and branch scoping on every mutation/read route | UI route guards do not protect direct API requests; user branch metadata currently does not scope operational tables or queries | Build a route/role matrix; design branch ownership and add cross-branch denial tests before claiming multi-branch isolation |
 | High | Audit file upload and static upload serving | Uploaded files can become an execution/content-hosting risk | Inspect upload creation, type/size checks, generated names, and download authorization |
 | High | Verify all financial mutations are transactional | Partial writes can corrupt balances or inventory | Trace sale/purchase/installment mutations and test rollback on injected failures |
 | Medium | Review CORS/CSRF assumptions for cookie-authenticated requests | Cookie transport can introduce cross-site request risks | Inspect cookie attributes and mutation origin checks; add tests before changing policy |
