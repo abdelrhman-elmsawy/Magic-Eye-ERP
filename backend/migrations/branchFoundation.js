@@ -82,7 +82,7 @@ function createBranchReferenceGuards(db, table) {
   db.exec(
     "CREATE TRIGGER IF NOT EXISTS trg_" + table + "_branch_id_insert " +
     "BEFORE INSERT ON " + table + " " +
-    "WHEN NEW.branch_id IS NOT NULL AND NEW.branch_id <> OLD.branch_id AND NOT EXISTS (" +
+    "WHEN NEW.branch_id IS NOT NULL AND NOT EXISTS (" +
       "SELECT 1 FROM branches WHERE id=NEW.branch_id AND is_active=1" +
     ") " +
     "BEGIN SELECT RAISE(ABORT, 'Unknown or inactive branch_id'); END"
@@ -91,7 +91,7 @@ function createBranchReferenceGuards(db, table) {
   db.exec(
     "CREATE TRIGGER IF NOT EXISTS trg_" + table + "_branch_id_update " +
     "BEFORE UPDATE OF branch_id ON " + table + " " +
-    "WHEN NEW.branch_id IS NOT NULL AND NOT EXISTS (" +
+    "WHEN NEW.branch_id IS NOT NULL AND NEW.branch_id <> OLD.branch_id AND NOT EXISTS (" +
       "SELECT 1 FROM branches WHERE id=NEW.branch_id AND is_active=1" +
     ") " +
     "BEGIN SELECT RAISE(ABORT, 'Unknown or inactive branch_id'); END"
