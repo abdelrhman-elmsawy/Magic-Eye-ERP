@@ -165,7 +165,7 @@ localStorage.getItem(
 
 ||
 
-"en"
+"ar"
 
 );
 
