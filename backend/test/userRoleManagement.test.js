@@ -59,7 +59,7 @@ async function request(method, path, token, body) {
 
 test("administrator can create every non-owner supported role without role fallback", async () => {
   for (const role of ["manager", "cashier", "storekeeper", "accountant", "staff"]) {
-    const username = "created-" + role;
+    const username = "created_" + role;
     const result = await request("POST", "/", adminToken, {
       username,
       password: "TestPassword123",
@@ -74,36 +74,36 @@ test("administrator can create every non-owner supported role without role fallb
 test("unsupported role creation is explicitly rejected and never stored as staff", async () => {
   const before = db.get("SELECT COUNT(*) AS count FROM users").count;
   const result = await request("POST", "/", adminToken, {
-    username: "created-invalid-role",
+    username: "created_invalid-role",
     password: "TestPassword123",
     role: "cashier-plus"
   });
   assert.equal(result.response.status, 400);
   assert.match(result.body.message, /unsupported role/i);
   assert.equal(db.get("SELECT COUNT(*) AS count FROM users").count, before);
-  assert.equal(db.get("SELECT id FROM users WHERE username=?", ["created-invalid-role"]), undefined);
+  assert.equal(db.get("SELECT id FROM users WHERE username=?", ["created_invalid-role"]), undefined);
 });
 
 test("admin cannot assign owner-controlled roles", async () => {
   for (const role of ["owner", "superadmin"]) {
     const result = await request("POST", "/", adminToken, {
-      username: "created-" + role,
+      username: "created_" + role,
       password: "TestPassword123",
       role
     });
     assert.equal(result.response.status, 403, role);
-    assert.equal(db.get("SELECT id FROM users WHERE username=?", ["created-" + role]), undefined);
+    assert.equal(db.get("SELECT id FROM users WHERE username=?", ["created_" + role]), undefined);
   }
 });
 
 test("unsupported role update is rejected without changing the existing role", async () => {
   const result = await request("POST", "/", adminToken, {
-    username: "role-update-target",
+    username: "role_update_target",
     password: "TestPassword123",
     role: "cashier"
   });
   assert.equal(result.response.status, 200);
-  const target = db.get("SELECT id FROM users WHERE username=?", ["role-update-target"]);
+  const target = db.get("SELECT id FROM users WHERE username=?", ["role_update_target"]);
 
   const update = await request("PUT", "/" + target.id, adminToken, { role: "unknown-role" });
   assert.equal(update.response.status, 400);

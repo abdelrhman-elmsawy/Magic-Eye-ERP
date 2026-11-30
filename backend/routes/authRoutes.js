@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const db = require("../db");
 const auth = require("../middleware/auth");
 const logActivity = require("../utils/logger");
+const { normalizeRole } = require("../utils/rolePolicy");
 const { required } = require("../utils/validate"); // Import validation middleware
 
 /* =======================================
@@ -193,6 +194,23 @@ router.post(
         });
       }
 
+      const role = normalizeRole(user.role);
+      if (!role) {
+        logActivity(
+          user,
+          "LOGIN_FAIL",
+          "Unsupported account role",
+          req.ip
+        );
+
+        return res.status(403).json({
+          success: false,
+          message: "Unsupported account role. Contact an administrator"
+        });
+      }
+
+      const authenticatedUser = { ...user, role };
+
       db.run(
         `
         UPDATE users
@@ -203,7 +221,7 @@ router.post(
       );
 
       const token =
-  signToken(user);
+  signToken(authenticatedUser);
 
 /* Save token as HttpOnly Cookie */
 
@@ -222,7 +240,7 @@ res.cookie(
 );
 
 logActivity(
-  user,
+  authenticatedUser,
   "LOGIN",
   "Success",
   req.ip
@@ -231,7 +249,7 @@ logActivity(
 return res.json({
   success: true,
   token,
-  user: safeUser(user),
+  user: safeUser(authenticatedUser),
   message: "Login successful"
 });
 

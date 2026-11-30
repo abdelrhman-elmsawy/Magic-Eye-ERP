@@ -202,7 +202,7 @@ module.exports = function (
 
     }
 
-    const role = normalizeRole(user.role || "staff");
+    const role = normalizeRole(user.role);
     if (!role) {
       return res.status(403).json({
         success: false,

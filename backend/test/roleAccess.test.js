@@ -164,14 +164,20 @@ test("non-financial product roles never receive cost price through the product A
 test("accountant can load report source data without gaining purchase cost or profit fields", async () => {
   const purchases = await request("/purchases", "accountant");
   assert.equal(purchases.response.status, 200);
-  assert.equal(purchases.body.data.length, 1);
-  assert.equal(Object.hasOwn(purchases.body.data[0], "total"), false);
-  assert.equal(Object.hasOwn(purchases.body.data[0], "unit_price"), false);
+  const fixturePurchases = purchases.body.data.filter(
+    (row) => row.product_name === "Role Access Widget"
+  );
+  assert.equal(fixturePurchases.length, 1);
+  assert.equal(Object.hasOwn(fixturePurchases[0], "total"), false);
+  assert.equal(Object.hasOwn(fixturePurchases[0], "unit_price"), false);
 
   const sales = await request("/sales", "accountant");
   assert.equal(sales.response.status, 200);
-  assert.equal(sales.body.data.length, 1);
-  assert.equal(Object.hasOwn(sales.body.data[0], "profit"), false);
+  const fixtureSales = sales.body.data.filter(
+    (row) => row.product_name === "Role Access Widget"
+  );
+  assert.equal(fixtureSales.length, 1);
+  assert.equal(Object.hasOwn(fixtureSales[0], "profit"), false);
 });
 
 test("staff and cashier are blocked from purchase and supplier APIs they do not have", async () => {

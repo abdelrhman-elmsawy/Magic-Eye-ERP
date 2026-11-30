@@ -8,7 +8,7 @@ const jwt = require("jsonwebtoken");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "magic-eye-role-auth-"));
 process.env.DB_FILE = path.join(directory, "roles.db");
 process.env.JWT_SECRET = "test-only-secret-with-at-least-32-characters-long";
-process.env.ADMIN_USER = "role-auth-admin";
+process.env.ADMIN_USER = "role-auth-bootstrap-admin";
 process.env.ADMIN_PASS = "RoleAuthPassword123";
 process.env.NODE_ENV = "test";
 
@@ -19,7 +19,7 @@ const roles = ["admin", "owner", "superadmin", "manager", "cashier", "storekeepe
 const userIds = Object.fromEntries(roles.map((role) => {
   const id = db.run(
     "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, ?, 1, 1)",
-    ["role-auth-" + role, "not-used-by-this-test", role]
+    ["role-auth-user-" + role, "not-used-by-this-test", role]
   ).lastInsertRowid;
   return [role, id];
 }));
