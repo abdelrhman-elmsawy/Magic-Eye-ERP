@@ -418,6 +418,27 @@ router.delete(
           });
       }
 
+      let totalCents;
+      let paidCents;
+      let remainingCents;
+      try {
+        totalCents = toCents(item.total);
+        paidCents = toCents(item.paid ?? 0);
+        remainingCents = toCents(item.remaining);
+      } catch {
+        return res.status(409).json({
+          success: false,
+          message: "Cannot delete an installment with an invalid financial balance"
+        });
+      }
+
+      if (paidCents !== 0 || remainingCents !== totalCents) {
+        return res.status(409).json({
+          success: false,
+          message: "Cannot delete an installment with recorded payments. Preserve the financial record and use an adjustment workflow."
+        });
+      }
+
       db.run(
         `
         DELETE FROM installments
