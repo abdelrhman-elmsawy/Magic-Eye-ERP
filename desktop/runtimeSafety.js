@@ -14,7 +14,10 @@ function resolvePackagedAssetPath(buildDirectory, requestUrl) {
     throw new Error("Malformed asset path encoding");
   }
 
-  if (rawDecodedPath.includes("\\\\") || rawDecodedPath.includes("\\0")) throw new Error("Invalid asset path");
+  if (rawDecodedPath.includes("\\") || rawDecodedPath.includes("\0")) {
+    throw new Error("Invalid asset path");
+  }
+
   const segments = rawDecodedPath.split("/").filter(Boolean);
   if (segments.some((segment) =>
     segment === "." ||
@@ -37,7 +40,7 @@ function resolvePackagedAssetPath(buildDirectory, requestUrl) {
 
   const resolvedPath = path.resolve(root, segments.length ? path.join(...segments) : "index.html");
   const relative = path.relative(root, resolvedPath);
-  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
     throw new Error("Asset path escapes build directory");
   }
   return resolvedPath;
