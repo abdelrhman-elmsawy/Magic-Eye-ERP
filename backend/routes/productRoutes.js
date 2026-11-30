@@ -1,6 +1,8 @@
 const router = require("express").Router();
 
 const db = require("../db");
+
+const { emitToBranch } = require("../utils/branchSocket");
 const auth = require("../middleware/auth");
 const admin = require("../middleware/admin");
 const logActivity = require("../utils/logger");
@@ -75,21 +77,10 @@ num(v)
 
 }
 
-function emit(req){
-
-const io=
-req.app.get(
-"io"
-);
-
-io?.emit(
-"productsUpdated"
-);
-
-io?.emit(
-"dashboardUpdated"
-);
-
+function emit(req) {
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "productsUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function getProduct(

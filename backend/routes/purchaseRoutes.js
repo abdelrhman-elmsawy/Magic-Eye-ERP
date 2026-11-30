@@ -4,6 +4,8 @@ const router =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -60,18 +62,10 @@ function hidePurchaseCosts(row) {
 }
 
 function emit(req) {
-  const io =
-    req.app.get("io");
-
-  io?.emit(
-    "purchasesUpdated"
-  );
-  io?.emit(
-    "productsUpdated"
-  );
-  io?.emit(
-    "dashboardUpdated"
-  );
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "purchasesUpdated");
+  emitToBranch(io, req.branchId, "productsUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function getPurchase(id, branchId) {

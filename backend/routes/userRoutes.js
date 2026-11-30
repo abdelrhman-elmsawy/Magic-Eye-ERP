@@ -7,6 +7,8 @@ const bcrypt =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -99,12 +101,11 @@ function countOtherActiveUsersWithRoles(id, roles) {
   )?.total || 0;
 }
 
-function emit(req) {
-  req.app
-    .get("io")
-    ?.emit(
-      "usersUpdated"
-    );
+function emit(req, branchIds = [req.branchId]) {
+  const io = req.app.get("io");
+  for (const branchId of new Set(branchIds.map(Number))) {
+    emitToBranch(io, branchId, "usersUpdated");
+  }
 }
 
 function getUser(id, branchId = null) {
@@ -160,11 +161,7 @@ router.get(
           )
         `;
 
-        params.push(
-          req.branchId,
-          `%${q}%`,
-          `%${q}%`
-        );
+        params.push(`%${q}%`, `%${q}%`);
       }
 
       const rows =
@@ -350,7 +347,7 @@ router.post(
         req.branchId
       );
 
-      emit(req);
+      emit(req, [branchId]);
 
       return res.json({
         success: true,
@@ -523,7 +520,7 @@ router.put(
         req.branchId
       );
 
-      emit(req);
+      emit(req, [row.branch_id, branchId]);
 
       return res.json({
         success: true,
@@ -728,7 +725,7 @@ router.delete(
         req.branchId
       );
 
-      emit(req);
+      emit(req, [row.branch_id]);
 
       return res.json({
         success: true,

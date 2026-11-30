@@ -4,6 +4,8 @@ const router =
 const db =
   require("../db");
 
+const { emitToBranch } = require("../utils/branchSocket");
+
 const auth =
   require("../middleware/auth");
 
@@ -37,16 +39,9 @@ function validPhone(v) {
 }
 
 function emit(req) {
-  const io =
-    req.app.get("io");
-
-  io?.emit(
-    "customersUpdated"
-  );
-
-  io?.emit(
-    "dashboardUpdated"
-  );
+  const io = req.app.get("io");
+  emitToBranch(io, req.branchId, "customersUpdated");
+  emitToBranch(io, req.branchId, "dashboardUpdated");
 }
 
 function addLog(
