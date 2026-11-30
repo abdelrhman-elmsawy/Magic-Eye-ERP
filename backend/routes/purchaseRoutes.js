@@ -12,7 +12,7 @@ const admin =
 
 const logActivity =
   require("../utils/logger");
-const { roundMoney } = require("../utils/money");
+const { roundMoney, toCents } = require("../utils/money");
 
 /* =======================================
    HELPERS
@@ -52,6 +52,9 @@ function hidePurchaseCosts(row) {
     profit,
     previous_price,
     previous_cost_price,
+    applied_price,
+    applied_cost_price,
+    created_product,
     ...safePurchase
   } = row;
 
@@ -271,6 +274,11 @@ router.post(
 
           const previousPrice = product ? num(product.price) : 0;
           const previousCostPrice = product ? num(product.cost_price) : 0;
+          const appliedPrice = sellPrice > 0
+            ? sellPrice
+            : (product ? num(product.price) : costPrice);
+          const appliedCostPrice = costPrice;
+          const createdProduct = product ? 0 : 1;
           const nextQuantity =
             num(product?.quantity) +
             quantity;
@@ -294,10 +302,7 @@ router.post(
               [
                 quantity,
                 costPrice,
-                sellPrice >
-                0
-                  ? sellPrice
-                  : product.price,
+                appliedPrice,
                 product.id
               ]
             );
@@ -316,10 +321,7 @@ router.post(
               `,
               [
                 productName,
-                sellPrice >
-                0
-                  ? sellPrice
-                  : costPrice,
+                appliedPrice,
                 costPrice,
                 quantity
               ]
@@ -348,9 +350,12 @@ router.post(
               unit_price,
               total,
               previous_price,
-              previous_cost_price
+              previous_cost_price,
+              applied_price,
+              applied_cost_price,
+              created_product
             )
-            VALUES (?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
             `,
             [
               supplierId,
@@ -361,7 +366,10 @@ router.post(
               costPrice,
               total,
               previousPrice,
-              previousCostPrice
+              previousCostPrice,
+              appliedPrice,
+              appliedCostPrice,
+              createdProduct
             ]
           );
 
@@ -432,7 +440,13 @@ router.delete(
           item.previous_price === null ||
           item.previous_price === undefined ||
           item.previous_cost_price === null ||
-          item.previous_cost_price === undefined
+          item.previous_cost_price === undefined ||
+          item.applied_price === null ||
+          item.applied_price === undefined ||
+          item.applied_cost_price === null ||
+          item.applied_cost_price === undefined ||
+          item.created_product === null ||
+          item.created_product === undefined
         ) {
           return {
             error: {
@@ -444,12 +458,20 @@ router.delete(
 
         const previousPrice = Number(item.previous_price);
         const previousCostPrice = Number(item.previous_cost_price);
+        const appliedPrice = Number(item.applied_price);
+        const appliedCostPrice = Number(item.applied_cost_price);
+        const createdProduct = Number(item.created_product);
         const quantity = Number(item.quantity);
         if (
           !Number.isFinite(previousPrice) ||
           !Number.isFinite(previousCostPrice) ||
           previousPrice < 0 ||
           previousCostPrice < 0 ||
+          !Number.isFinite(appliedPrice) ||
+          !Number.isFinite(appliedCostPrice) ||
+          appliedPrice < 0 ||
+          appliedCostPrice < 0 ||
+          ![0, 1].includes(createdProduct) ||
           !Number.isFinite(quantity) ||
           quantity <= 0
         ) {
@@ -472,6 +494,27 @@ router.delete(
             error: {
               status: 409,
               message: "The purchased product no longer exists; the purchase was preserved"
+            }
+          };
+        }
+
+        try {
+          if (
+            toCents(product.price) !== toCents(appliedPrice) ||
+            toCents(product.cost_price) !== toCents(appliedCostPrice)
+          ) {
+            return {
+              error: {
+                status: 409,
+                message: "Product pricing changed after this purchase. Reconcile the price change before reversing the purchase."
+              }
+            };
+          }
+        } catch {
+          return {
+            error: {
+              status: 409,
+              message: "Current product pricing is invalid; the purchase was preserved"
             }
           };
         }
@@ -517,6 +560,68 @@ router.delete(
         }
 
         const currentQuantity = Number(product.quantity);
+
+        if (createdProduct === 1) {
+          const otherHistory = db.get(
+            `
+            SELECT
+              EXISTS(
+                SELECT 1 FROM sales
+                WHERE product_id=? OR LOWER(product_name)=LOWER(?)
+              ) AS has_sales,
+              EXISTS(
+                SELECT 1 FROM purchases
+                WHERE id<>?
+                  AND (product_id=? OR LOWER(product_name)=LOWER(?))
+              ) AS has_other_purchases
+            `,
+            [product.id, item.product_name, id, product.id, item.product_name]
+          );
+
+          if (otherHistory.has_sales || otherHistory.has_other_purchases) {
+            return {
+              error: {
+                status: 409,
+                message: "This purchase created the product, but other sales or purchases now depend on it. The product and purchase were preserved."
+              }
+            };
+          }
+
+          if (
+            !Number.isFinite(currentQuantity) ||
+            currentQuantity < 0 ||
+            Math.abs(currentQuantity - quantity) > 1e-9
+          ) {
+            return {
+              error: {
+                status: 409,
+                message: "Stock changed after this purchase created the product. Reconcile the stock before reversing it."
+              }
+            };
+          }
+
+          const deletion = db.run("DELETE FROM purchases WHERE id=?", [id]);
+          if (deletion.changes !== 1) {
+            const error = new Error("Purchase could not be removed before its new product");
+            error.status = 409;
+            throw error;
+          }
+
+          const productDeletion = db.run(
+            `
+            DELETE FROM products
+            WHERE id=? AND quantity=? AND price=? AND cost_price=?
+            `,
+            [product.id, product.quantity, product.price, product.cost_price]
+          );
+          if (productDeletion.changes !== 1) {
+            const error = new Error("Product state changed while reversing the purchase");
+            error.status = 409;
+            throw error;
+          }
+          return { productName: item.product_name, removedProduct: true };
+        }
+
         if (
           !Number.isFinite(currentQuantity) ||
           currentQuantity < quantity ||

@@ -376,6 +376,24 @@ function migrations() {
     "previous_cost_price"
   );
 
+  addColumn(
+    "purchases",
+    "applied_price REAL",
+    "applied_price"
+  );
+
+  addColumn(
+    "purchases",
+    "applied_cost_price REAL",
+    "applied_cost_price"
+  );
+
+  addColumn(
+    "purchases",
+    "created_product INTEGER",
+    "created_product"
+  );
+
   /* =========================
      INSTALLMENTS
   ========================= */

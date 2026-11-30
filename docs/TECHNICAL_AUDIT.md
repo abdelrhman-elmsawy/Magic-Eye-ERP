@@ -135,3 +135,9 @@
 - New purchase rows snapshot the product's previous selling and cost prices. Reversal is allowed only in reverse purchase order, before dependent sales, with sufficient stock, and with a valid snapshot. Legacy purchase rows without snapshots are preserved rather than reversed by guessing.
 - Installment payments now require total = paid + remaining in cent arithmetic. Contract deletion validates and removes an unpaid contract inside one immediate transaction.
 - Endpoint-level tests inject database failures to verify that sale and purchase workflows roll back inventory and financial writes together.
+
+
+## Phase 3 — inventory reversal follow-up
+
+- Purchase records now include both prior and applied product prices. Reversal refuses to overwrite a later manual price/cost edit.
+- A purchase that created a brand-new product can remove that product only when no other sales/purchases exist and its stock is unchanged; otherwise the operation is preserved for manual reconciliation.

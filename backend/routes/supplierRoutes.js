@@ -41,6 +41,9 @@ function hidePurchaseCosts(row) {
     profit,
     previous_price,
     previous_cost_price,
+    applied_price,
+    applied_cost_price,
+    created_product,
     ...safePurchase
   } = row;
 
