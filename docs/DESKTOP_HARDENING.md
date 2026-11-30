@@ -26,6 +26,6 @@ The resolver and external-host policy are covered by Node's built-in test runner
 ## Remaining Phase 6 work
 
 - Measure cold start and renderer responsiveness on representative Windows hardware.
-- Exercise backend startup failure, unexpected exit, restart policy, and bounded graceful/forced shutdown.
+- Exercise backend startup failure, unexpected exit, bounded restart attempts (1s/2s/5s), health-confirmed retry-budget reset, and graceful/forced shutdown (5s grace plus bounded final wait).
 - Verify native file dialogs, printing, exports, backup destinations, and update-over-existing-install behavior on Windows.
 - Confirm packaged protocol behavior from actual NSIS and portable builds.
