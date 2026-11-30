@@ -147,44 +147,26 @@ exports.maxLength =
 ================================== */
 
 exports.isNumber =
-  (field) =>
+  (...fields) =>
   (
     req,
     res,
     next
   ) => {
     try {
-      const raw =
-        getValue(
-          req,
-          field
-        );
+      for (const field of fields.flat()) {
+        const raw = getValue(req, field);
+        const hasNumericType =
+          typeof raw === "number" ||
+          (typeof raw === "string" && raw.trim() !== "");
+        const value = Number(raw);
 
-      if (
-        raw ===
-          undefined ||
-        raw === null ||
-        String(raw)
-          .trim() === ""
-      ) {
-        return fail(
-          res,
-          `${field} must be a number`
-        );
-      }
-
-      const value =
-        Number(raw);
-
-      if (
-        Number.isNaN(
-          value
-        )
-      ) {
-        return fail(
-          res,
-          `${field} must be a number`
-        );
+        if (!hasNumericType || !Number.isFinite(value)) {
+          return fail(
+            res,
+            `${field} must be a finite number`
+          );
+        }
       }
 
       return next();
@@ -219,9 +201,7 @@ exports.min =
       );
 
     if (
-      Number.isNaN(
-        value
-      ) ||
+      !Number.isFinite(value) ||
       value <
         minValue
     ) {
@@ -257,9 +237,7 @@ exports.max =
       );
 
     if (
-      Number.isNaN(
-        value
-      ) ||
+      !Number.isFinite(value) ||
       value >
         maxValue
     ) {
