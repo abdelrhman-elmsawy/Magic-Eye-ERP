@@ -61,6 +61,9 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Add endpoint-level tests for sale stock deduction/rollback, purchase stock and price snapshots/reversal order, and guarded sale reversal.
 - [x] Validate installment ledger consistency before payments and perform contract deletion inside an immediate transaction.
 - [x] Guard purchase reversals against later product price edits and distinguish a purchase-created product from a pre-existing product.
+- [x] Guard purchase reversals against later product price edits and distinguish a purchase-created product from a pre-existing product.
+- [x] Align dashboard aggregation with a consistent read snapshot and local calendar boundaries; exclude future sales from the seven-day chart.
+- [x] Normalize pagination inputs across product, sales, purchase, supplier, customer, installment, and user lists.
 - [ ] Add transactional workflow tests for user administration and remaining POS edge cases.
 - [ ] Add query/index improvements only after measuring representative workloads.
 - [ ] Verify reporting totals against source transactions and money-rounding helpers.
