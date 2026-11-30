@@ -88,12 +88,12 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Add a backward-compatible branch registry and nullable branch ownership columns without auto-assigning historical records.
 - [x] Add an owner-controlled branch registry API with immutable IDs, validated codes, local-branch discovery, and safe deactivation checks.
 - [x] Resolve authenticated branch context from the database user assignment; only owner/superadmin may select another active branch through X-Branch-Id.
-- [ ] Scope every list/detail/search/dashboard/report/export and mutation route.
-- [ ] Validate same-branch product, customer, and supplier relationships inside transactions.
-- [ ] Add branch administration and user-assignment validation.
+- [x] Scope lists, details, search, dashboard, report/export data sources, and mutations by the server-resolved branch; protect ID-based access, reversals, and aggregate endpoints.
+- [x] Enforce same-branch product/customer/supplier relationships with SQLite insert/update guards and branch-scoped transactional workflows.
+- [x] Add owner-only branch administration, local user-management boundaries, active-branch assignment validation, and an owner branch/legacy review screen.
 - [x] Build an owner-only legacy-data preview and explicit transactional mapping flow with backup and audit trail.
-- [ ] Partition Socket.IO events by branch.
-- [ ] Integrate the branch selector with server-approved branches and invalidate branch-specific frontend caches.
+- [x] Partition operational Socket.IO events into authenticated branch rooms; keep only explicitly application-wide system settings notifications global.
+- [x] Integrate the branch selector with the server branch registry, owner-only branch selection, branch-scoped API headers, Socket.IO reconnects, and branch-keyed frontend caches.
 - [ ] Add cross-branch IDOR tests, migration preservation tests, backup/restore tests, and Windows packaging verification.
 - [ ] Do not merge until the complete branch isolation acceptance suite passes.
 

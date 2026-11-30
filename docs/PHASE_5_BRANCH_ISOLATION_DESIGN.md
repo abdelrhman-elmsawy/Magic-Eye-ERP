@@ -1,16 +1,14 @@
 # Phase 5 — Multi-Branch Data Isolation
 
-**Status:** In progress  
+**Status:** Implementation in progress; final verification pending  
 **Working branch:** feature/phase-5-multi-branch-isolation  
 **Baseline:** main at 24de2cb7a2fd94e8be526ef3a881c2503a3d13be
 
 ## 1. Verified current-state findings
 
-The repository currently has a users.branch_id field, but the operational tables do not carry branch ownership. The authenticated request user includes branch_id, while the product, sales, purchase, customer, supplier, installment, dashboard, and search routes issue direct SQL queries without a branch predicate.
+At the Phase 5 baseline, users.branch_id existed but operational tables did not carry branch ownership, API queries were not consistently scoped, the branch selector stored a local display value, and operational Socket.IO events were broadcast globally.
 
-The existing src/components/BranchSelector.js stores a display value in localStorage. It is not integrated into MainLayout's data-loading flow and cannot be treated as an authorization boundary.
-
-Socket update helpers currently broadcast through application-wide Socket.IO events. Those events must be partitioned by branch as part of the rollout.
+The implementation has since added nullable ownership columns, a server-resolved request branch, branch-scoped operational APIs, a server-approved selector, and authenticated branch Socket.IO rooms. The original findings above describe the baseline, not the current branch state.
 
 ## 2. Ownership model
 
@@ -51,21 +49,21 @@ The additive schema foundation:
 - Leaves every existing product, sale, purchase, customer, supplier, installment, and log row unassigned (branch_id=NULL).
 - Adds database guards against references to unknown/inactive branches and cross-branch links when a new record has an explicit branch.
 
-The next setup workflow must give an authorized owner a dry-run inventory of unassigned records and explicit assignment controls. The assignment must be transactional, backed up, auditable, and repeatable only for still-unassigned rows. No assignment is inferred from the current user's branch, the old localStorage selector, names, or record IDs.
+An owner-only branch administration workspace now provides counts and paginated previews (up to 100 rows per page), explicit multi-table ID selection, a target branch selector, and a bounded assignment action (maximum 500 records per operation). The service creates a database backup before the assignment transaction, only updates rows still marked unassigned, records the mapping in the activity log, and rolls back the full operation on missing rows or cross-branch relationship conflicts.
 
-Until the legacy mapping is completed, unassigned records must not leak into branch-scoped results. A controlled owner-only migration workspace is required so the data can be reviewed and assigned without making the normal branch APIs global.
+No assignment is inferred from the current user's branch, the old localStorage selector, names, or record IDs. Unassigned records remain excluded from normal branch-scoped operational results until explicitly assigned.
 
 ## 5. Required implementation sequence
 
-1. **Schema foundation:** branch registry, nullable ownership columns, indexes, integrity guards, and non-destructive migration tests.
-2. **Branch context:** resolve an active branch from the authenticated database user; add an explicit, validated branch-selection mechanism for owner/superadmin.
-3. **API isolation:** scope every list, detail, search, dashboard, report, export, and mutation query; use affected-row checks to avoid IDOR.
-4. **Transactional relationships:** enforce same-branch product/customer/supplier relationships and protect stock reversal paths.
-5. **Administration:** create/update/deactivate branches, validate user assignments, and prevent disabling a branch that still has active users or unassigned dependencies.
-6. **Legacy assignment:** owner-only preview, mapping, backup, transactional assignment, audit record, and post-migration verification.
-7. **Realtime isolation:** branch Socket.IO rooms and global owner subscription rules.
-8. **Frontend integration:** API-driven branch list, branch selector, branch-aware data refresh, and clear setup/review states.
-9. **Verification:** integration coverage for every resource, cross-branch direct-ID attempts, admin boundaries, owner cross-branch access, migrations, backup/restore, and Windows packaging.
+1. **Schema foundation — implemented:** branch registry, nullable ownership columns, indexes, integrity guards, and non-destructive migration tests.
+2. **Branch context — implemented:** resolve an active branch from the authenticated database user; only owner/superadmin may select another active branch.
+3. **API isolation — implemented:** branch scope applied to core lists, details, searches, dashboards, customer history, reports' data sources, mutations, direct-ID access, and reversals. Backup and system metadata endpoints are owner-only; database stats are scoped.
+4. **Transactional relationships — implemented:** same-branch product/customer/supplier constraints enforced by SQLite triggers and exercised through branch-scoped transactional workflows.
+5. **Administration — implemented:** owner-only branch creation/editing/activation, user branch assignment controls, local administrator boundaries, and a branch management screen.
+6. **Legacy assignment — implemented; final verification pending:** owner-only paginated preview, explicit mapping, backup, transaction, audit record, and relationship validation.
+7. **Realtime isolation — implemented:** authenticated Socket.IO branch rooms for operational events; global system setting updates are deliberately classified as application-wide.
+8. **Frontend integration — implemented:** server-backed branch selector, owner-only selection, API branch header for owner/superadmin only, branch-aware Socket.IO reconnect, stale request cancellation, and branch-keyed caches.
+9. **Verification — pending:** final-head integration suite, CodeQL, Windows installer/portable packaging, backup/restore verification, and review of any CI findings.
 
 ## 6. Acceptance criteria
 
