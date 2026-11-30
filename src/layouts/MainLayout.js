@@ -133,7 +133,7 @@ export default function MainLayout({
           : (
               isActive(assignedBranchId)
                 ? assignedBranchId
-                : (activeBranches[0]?.id ?? null)
+                : null
             );
 
         setBranches(activeBranches);

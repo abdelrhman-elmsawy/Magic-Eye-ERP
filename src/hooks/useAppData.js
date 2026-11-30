@@ -422,9 +422,12 @@ const results =
   ===================================== */
 
   useEffect(() => {
+    requestIdRef.current += 1;
+    abortRef.current?.abort();
     cacheRef.current = { data: null, time: 0, role: null };
     setStats(createEmptyStats());
-    if (branchReady && branchId) setLoading(true);
+    setRefreshing(false);
+    setLoading(Boolean(branchReady && branchId));
   }, [user?.id, user?.role, branchId, branchReady]);
 
   /* =====================================

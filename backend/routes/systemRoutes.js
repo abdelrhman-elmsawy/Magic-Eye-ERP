@@ -18,6 +18,8 @@ const auth =
 
 const fullAdmin =
   require("../middleware/fullAdmin");
+const branchContext = require("../middleware/branchContext");
+const { isOwnerRole } = require("../utils/rolePolicy");
 
 /* ==========================================
    HELPERS
@@ -25,6 +27,16 @@ const fullAdmin =
 
 function clean(v) {
   return String(v || "").trim();
+}
+
+function ownerOnly(req, res, next) {
+  if (!isOwnerRole(req.user?.role)) {
+    return res.status(403).json({
+      success: false,
+      message: "Only an owner or superadmin can access application-wide system data"
+    });
+  }
+  return next();
 }
 
 function emit(req) {
@@ -115,7 +127,7 @@ const DEFAULTS = {
 router.get(
   "/settings",
   auth,
-  fullAdmin,
+  ownerOnly,
   (req, res) => {
     try {
       const data = {};
@@ -151,7 +163,7 @@ router.get(
 router.put(
   "/settings",
   auth,
-  fullAdmin,
+  ownerOnly,
   (req, res) => {
     try {
       const data = {
@@ -247,7 +259,7 @@ router.put(
 router.post(
   "/reset-settings",
   auth,
-  fullAdmin,
+  ownerOnly,
   (req, res) => {
     try {
       Object.entries(
@@ -290,7 +302,7 @@ router.post(
 router.get(
   "/backup",
   auth,
-  fullAdmin,
+  ownerOnly,
   async (req, res) => {
     try {
       await db.backup();
@@ -325,7 +337,7 @@ router.get(
 router.get(
   "/backups",
   auth,
-  fullAdmin,
+  ownerOnly,
   (req, res) => {
     try {
       const dir =
@@ -434,7 +446,7 @@ router.get(
 router.get(
   "/system-info",
   auth,
-  fullAdmin,
+  ownerOnly,
   (req, res) => {
     return res.json({
       success: true,
@@ -468,6 +480,7 @@ router.get(
 router.get(
   "/db-stats",
   auth,
+  branchContext,
   fullAdmin,
   (req, res) => {
     try {
@@ -486,7 +499,8 @@ router.get(
       for (const table of tables) {
         const row =
           db.get(
-            `SELECT COUNT(*) total FROM ${table}`
+            `SELECT COUNT(*) total FROM ${table} WHERE branch_id=?`,
+            [req.branchId]
           );
 
         data[table] =
