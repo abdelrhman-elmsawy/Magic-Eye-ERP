@@ -47,6 +47,8 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Add semantic theme tokens and shared page-header/stat-card/surface/table primitives for dark and light modes.
 - [x] Refresh the application shell, sidebar navigation, topbar metric surfaces, Products, Customers, and Dashboard layouts.
 - [x] Complete the Dashboard content area with server-backed summary metrics, recent sales, low-stock attention, top products, and a seven-day revenue view.
+- [x] Apply shared page/header/surface/table primitives to Sales, Purchases, Suppliers, Installments, Reports, and Settings.
+- [x] Enforce role-sensitive financial visibility in Reports cards/table/CSV and Purchase/Supplier detail API projections.
 - [ ] Inventory the remaining shared UI primitives and standardize forms, dialogs, loading/error states, and toast behavior.
 - [ ] Audit keyboard access, focus management, contrast, RTL/LTR, and narrow desktop window behavior.
 

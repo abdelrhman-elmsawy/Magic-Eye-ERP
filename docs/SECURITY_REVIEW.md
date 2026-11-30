@@ -41,6 +41,8 @@ Initial evidence-based review of Electron configuration, preload exposure, Expre
 - Numeric validation now checks all requested fields, rejects non-finite values, and product create/update paths reject prices outside the safe cent-based money range.
 - Installment deletion now preserves contracts with recorded payments or inconsistent balances; unpaid contract deletion remains supported.
 - The authenticated reports aggregate and chart APIs now omit profit, purchase totals, and inventory cost valuation for staff. Cached aggregate data is projected by the current request role, and regression coverage checks both cache order and chart responses.
+- Purchase-list and supplier-profile APIs now omit per-unit and aggregate purchase costs for non-financial roles; regression tests cover staff/cashier/accountant-shaped accounts while preserving manager/admin access.
+- The Reports page applies the same financial-role policy to profit, purchases, net-flow cards, the profit column, and CSV export.
 
 ## Follow-up security work
 

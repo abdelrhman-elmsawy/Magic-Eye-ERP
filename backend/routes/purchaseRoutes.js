@@ -34,6 +34,28 @@ function money(v) {
   );
 }
 
+function canViewPurchaseCosts(role) {
+  return ["admin", "owner", "superadmin", "manager"].includes(
+    String(role || "").trim().toLowerCase()
+  );
+}
+
+function hidePurchaseCosts(row) {
+  const {
+    unit_price,
+    total,
+    cost_price,
+    price,
+    purchase_price,
+    subtotal,
+    amount,
+    profit,
+    ...safePurchase
+  } = row;
+
+  return safePurchase;
+}
+
 function emit(req) {
   const io =
     req.app.get("io");
@@ -127,9 +149,13 @@ router.get(
           ]
         );
 
+      const visibleRows = canViewPurchaseCosts(req.user.role)
+        ? rows
+        : rows.map(hidePurchaseCosts);
+
       return res.json({
         success: true,
-        data: rows,
+        data: visibleRows,
         page,
         limit
       });

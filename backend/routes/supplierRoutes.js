@@ -23,6 +23,28 @@ function num(v) {
   return isNaN(n) ? 0 : n;
 }
 
+function canViewPurchaseCosts(role) {
+  return ["admin", "owner", "superadmin", "manager"].includes(
+    String(role || "").trim().toLowerCase()
+  );
+}
+
+function hidePurchaseCosts(row) {
+  const {
+    unit_price,
+    total,
+    cost_price,
+    price,
+    purchase_price,
+    subtotal,
+    amount,
+    profit,
+    ...safePurchase
+  } = row;
+
+  return safePurchase;
+}
+
 function validPhone(v) {
   return (
     !v ||
@@ -228,12 +250,20 @@ router.get(
           ]
         );
 
+      const canViewCosts = canViewPurchaseCosts(req.user.role);
+      const visiblePurchases = canViewCosts
+        ? purchases
+        : purchases.map(hidePurchaseCosts);
+      const visibleStats = canViewCosts
+        ? stats
+        : { qty: Number(stats?.qty || 0) };
+
       return res.json({
         success: true,
         data: {
           supplier,
-          purchases,
-          stats
+          purchases: visiblePurchases,
+          stats: visibleStats
         }
       });
     } catch {

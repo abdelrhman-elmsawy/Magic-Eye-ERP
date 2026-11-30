@@ -47,5 +47,6 @@ Tokens are defined in `src/styles.css` and referenced by Tailwind's semantic pal
 
 1. Migrate the application shell and shared primitives first.
 2. Apply the primitives to high-traffic pages (Dashboard, Products, Customers).
-3. Migrate Sales, Purchases, Suppliers, Installments, Reports, and Settings in subsequent batches.
-4. Remove legacy light-theme utility overrides only after every affected screen has been migrated and visually verified.
+3. Apply the shared page shell, header, card, toolbar, and table surfaces to Sales, Purchases, Suppliers, Installments, Reports, and Settings.
+4. Keep role-sensitive financial values hidden in both the Reports UI/export and purchase/supplier API projections.
+5. Remove legacy light-theme utility overrides only after every affected screen has been migrated and visually verified.
