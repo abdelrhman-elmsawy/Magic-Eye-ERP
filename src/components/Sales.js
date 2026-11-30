@@ -23,6 +23,7 @@ import {
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { formatDate } from "../utils/dates";
+import PageHeader from "./ui/PageHeader";
 
   function Card({
     title,
@@ -248,26 +249,18 @@ export default function Sales({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="app-page">
 
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
-
-        <div>
-          <h1 className="text-3xl font-bold">
-            Sales
-          </h1>
-
-          <p className="text-slate-400 mt-1">
-            Smart invoices & revenue tracking
-          </p>
-        </div>
-
-        <div className="px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-sm flex items-center gap-2">
-          <Sparkles size={14} />
-          Live Orders
-        </div>
-
-      </div>
+      <PageHeader
+        title="Sales"
+        description="Smart invoices & revenue tracking"
+        actions={
+          <span className="px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-sm flex items-center gap-2">
+            <Sparkles size={14} />
+            Live Orders
+          </span>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
@@ -311,7 +304,7 @@ export default function Sales({
 
       </div>
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
+      <div className="app-toolbar p-4">
 
         <div className="grid md:grid-cols-3 gap-3">
 
@@ -369,11 +362,11 @@ export default function Sales({
 
       </div>
 
-      <div className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
+      <div className="app-table-surface">
 
         <div className="overflow-auto">
 
-          <table className="w-full min-w-[1050px]">
+          <table className="app-data-table min-w-[1050px]">
 
             <thead className="bg-white/5 text-left">
               <tr>
@@ -464,7 +457,7 @@ export default function Sales({
               {!rows.length && (
                 <tr>
                   <td
-                    colSpan="7"
+                    colSpan={canViewProfit ? 7 : 6}
                     className="p-8 text-center text-slate-400"
                   >
                     No sales found

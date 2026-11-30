@@ -154,8 +154,12 @@ const ROUTES = [
       Reports,
 
     props: (
-      stats
+      stats,
+      actions,
+      user
     ) => ({
+      user,
+
       sales:
         stats.sales,
 
