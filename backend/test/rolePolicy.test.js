@@ -29,6 +29,7 @@ test("one canonical role registry defines every supported role exactly once", ()
   assert.deepEqual(policy.roles.map((role) => role.id), expectedRoles);
   assert.equal(new Set(policy.roles.map((role) => role.id)).size, expectedRoles.length);
   assert.deepEqual(policy.ownerControlledRoles, ["owner", "superadmin"]);
+  assert.deepEqual(policy.ownerOnlyPages, ["branches", "settings"]);
   for (const role of policy.roles) {
     assert.ok(role.pages.length > 0, role.id);
     assert.ok(role.resources.length > 0, role.id);
@@ -55,6 +56,10 @@ test("privileged roles preserve full-admin and owner controls", () => {
   assert.equal(isOwnerRole("admin"), false);
   assert.equal(isOwnerRole("owner"), true);
   assert.equal(isOwnerRole("superadmin"), true);
+  assert.equal(canAccessPage("admin", "branches"), false);
+  assert.equal(canAccessPage("admin", "settings"), false);
+  assert.equal(canAccessPage("owner", "branches"), true);
+  assert.equal(canAccessPage("superadmin", "settings"), true);
   assert.equal(isFullAdminRole("manager"), false);
   assert.equal(isOperationsAdminRole("manager"), true);
   assert.equal(canViewFinancialDetails("manager"), true);

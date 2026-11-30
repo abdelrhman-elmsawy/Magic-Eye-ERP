@@ -11,6 +11,7 @@ function normalize(value) {
 
 export const roleIds = Object.freeze(definitions.map((role) => role.id));
 export const ownerRoleIds = Object.freeze([...rolePolicy.ownerControlledRoles]);
+const ownerOnlyPages = new Set(rolePolicy.ownerOnlyPages || []);
 export const roleLabels = Object.freeze(
   Object.fromEntries(definitions.map((role) => [role.id, role.label]))
 );
@@ -28,8 +29,10 @@ export const resourcePermissions = Object.freeze(
 );
 
 export function canAccess(role, page) {
-  const allowed = permissions[normalize(role)] || [];
+  const normalizedRole = normalize(role);
+  const allowed = permissions[normalizedRole] || [];
   const key = normalize(page);
+  if (ownerOnlyPages.has(key) && !ownerRoleIds.includes(normalizedRole)) return false;
   return allowed.includes("*") || allowed.includes(key);
 }
 

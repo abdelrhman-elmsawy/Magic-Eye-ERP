@@ -226,6 +226,26 @@ test("legacy assignment rejects cross-branch references and rolls back every row
   assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
 });
 
+
+test("legacy preview supports bounded pagination beyond the first 100 rows", async () => {
+  for (let index = 0; index < 5; index += 1) {
+    db.run(
+      "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 10, 5, 1, 0, NULL)",
+      ["Paged Legacy Product " + index]
+    );
+  }
+
+  const page = await request("/legacy/preview/products?limit=2&offset=2", "owner");
+  assert.equal(page.response.status, 200);
+  assert.equal(page.body.pagination.limit, 2);
+  assert.equal(page.body.pagination.offset, 2);
+  assert.equal(page.body.data.length, 2);
+  assert.equal(page.body.pagination.nextOffset, 4);
+
+  const invalid = await request("/legacy/preview/products?offset=-1", "owner");
+  assert.equal(invalid.response.status, 400);
+});
+
 test.after(async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   if (db.raw?.open) db.raw.close();

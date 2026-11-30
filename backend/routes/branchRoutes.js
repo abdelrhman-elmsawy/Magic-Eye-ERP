@@ -286,24 +286,41 @@ router.get("/legacy/preview/:table", auth, ownerOnly, (req, res) => {
     return res.status(400).json({ success: false, message: "Unsupported legacy data type" });
   }
 
+  const requestedLimit = Number(req.query.limit ?? 100);
+  const requestedOffset = Number(req.query.offset ?? 0);
+  const limit = Number.isSafeInteger(requestedLimit) && requestedLimit >= 1 && requestedLimit <= 100
+    ? requestedLimit
+    : 100;
+
+  if (!Number.isSafeInteger(requestedOffset) || requestedOffset < 0 || requestedOffset > 1000000) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid legacy preview offset"
+    });
+  }
+
   try {
     const config = LEGACY_TABLES[table];
     const rows = db.query(
       "SELECT " + config.preview + " FROM " + table +
-      " WHERE branch_id IS NULL ORDER BY id ASC LIMIT 100"
+      " WHERE branch_id IS NULL ORDER BY id ASC LIMIT ? OFFSET ?",
+      [limit, requestedOffset]
     );
     const total = Number(db.get(
       "SELECT COUNT(*) AS total FROM " + table + " WHERE branch_id IS NULL"
     )?.total || 0);
 
+    const nextOffset = requestedOffset + rows.length;
     return res.json({
       success: true,
       table,
       data: rows,
       pagination: {
-        limit: 100,
+        limit,
+        offset: requestedOffset,
         returned: rows.length,
-        remaining: Math.max(0, total - rows.length),
+        remaining: Math.max(0, total - nextOffset),
+        nextOffset: nextOffset < total ? nextOffset : null,
         total
       }
     });
