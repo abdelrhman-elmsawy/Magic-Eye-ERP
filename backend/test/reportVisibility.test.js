@@ -102,6 +102,19 @@ test("staff report chart omits profit while administrators retain it", async () 
   assert.equal(staffResult.body.data[0].revenue, 80);
 });
 
+test("sales chart excludes future-dated sales from the seven-day window", async () => {
+  db.run(
+    `INSERT INTO sales (product_name, customer_name, quantity, unit_price, total, profit, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','+1 day'))`,
+    ["Future Report Product", "Cash", 1, 999, 999, 888, admin.id]
+  );
+  const futureDay = db.get("SELECT date(datetime('now','+1 day'),'localtime') AS day").day;
+
+  const adminResult = await get("/chart", adminToken);
+  assert.equal(adminResult.response.status, 200);
+  assert.equal(adminResult.body.data.some((row) => row.day === futureDay), false);
+});
+
 test.after(async () => {
   if (server?.listening) {
     await new Promise((resolve) => server.close(resolve));
