@@ -1,0 +1,326 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const express = require("express");
+const jwt = require("jsonwebtoken");
+
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "magic-eye-transactional-workflows-"));
+process.env.DB_FILE = path.join(directory, "transactional-workflows.db");
+process.env.JWT_SECRET = "test-only-secret-with-at-least-32-characters-long";
+process.env.ADMIN_USER = "transactional-workflows-admin";
+process.env.ADMIN_PASS = "TransactionalWorkflowsPassword123";
+process.env.NODE_ENV = "test";
+
+const db = require("../db");
+const adminUser = db.get(
+  "SELECT id, token_version FROM users WHERE username=?",
+  [process.env.ADMIN_USER]
+);
+const token = jwt.sign(
+  {
+    id: adminUser.id,
+    token_version: Number(adminUser.token_version || 0)
+  },
+  process.env.JWT_SECRET,
+  { algorithm: "HS256", expiresIn: "1h" }
+);
+
+const app = express();
+app.use(express.json());
+app.use("/api/sales", require("../routes/salesRoutes"));
+app.use("/api/purchases", require("../routes/purchaseRoutes"));
+
+let server;
+let baseUrl;
+
+test.before(async () => {
+  await new Promise((resolve, reject) => {
+    server = app.listen(0, "127.0.0.1", resolve);
+    server.once("error", reject);
+  });
+  baseUrl = "http://127.0.0.1:" + server.address().port + "/api";
+});
+
+function createProduct(name, options = {}) {
+  const price = options.price === undefined ? 20 : options.price;
+  const costPrice = options.costPrice === undefined ? 10 : options.costPrice;
+  const quantity = options.quantity === undefined ? 5 : options.quantity;
+  return db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity) VALUES (?, ?, ?, ?, 0)",
+    [name, price, costPrice, quantity]
+  ).lastInsertRowid;
+}
+
+function createPurchase(productId, productName, options = {}) {
+  const quantity = options.quantity === undefined ? 2 : options.quantity;
+  const unitPrice = options.unitPrice === undefined ? 10 : options.unitPrice;
+  const total = options.total === undefined ? quantity * unitPrice : options.total;
+  const previousPrice = options.previousPrice === undefined ? 20 : options.previousPrice;
+  const previousCostPrice = options.previousCostPrice === undefined ? 10 : options.previousCostPrice;
+  return db.run(
+    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total, previous_price, previous_cost_price) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [productId, productName, quantity, unitPrice, total, previousPrice, previousCostPrice]
+  ).lastInsertRowid;
+}
+
+function createSale(productId, productName, quantity = 1) {
+  return db.run(
+    "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, created_by) VALUES (?, ?, 'Cash', ?, 20, ?, 10, ?)",
+    [productId, productName, quantity, 20 * quantity, adminUser.id]
+  ).lastInsertRowid;
+}
+
+async function request(pathname, method, body) {
+  const response = await fetch(baseUrl + pathname, {
+    method,
+    headers: {
+      authorization: "Bearer " + token,
+      ...(body === undefined ? {} : { "content-type": "application/json" })
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
+  return { response, body: await response.json() };
+}
+
+test("sale creation decrements stock and records financial values together", async () => {
+  const productId = createProduct("Atomic Sale Widget", {
+    price: 50,
+    costPrice: 20,
+    quantity: 5
+  });
+  const result = await request("/sales/sell", "POST", {
+    id: productId,
+    quantity: 2,
+    customer_name: "Cash"
+  });
+
+  assert.equal(result.response.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.success, true);
+  assert.equal(result.body.total, 100);
+  assert.equal(result.body.profit, 60);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 3);
+
+  const saved = db.get(
+    "SELECT product_id, quantity, total, profit FROM sales WHERE id=?",
+    [result.body.saleId]
+  );
+  assert.deepEqual(saved, {
+    product_id: productId,
+    quantity: 2,
+    total: 100,
+    profit: 60
+  });
+});
+
+test("sale insert failure rolls back the stock decrement", async () => {
+  const productId = createProduct("Rollback Sale Widget", {
+    price: 25,
+    costPrice: 10,
+    quantity: 4
+  });
+  db.exec([
+    "CREATE TRIGGER fail_test_sale_insert",
+    "BEFORE INSERT ON sales",
+    "WHEN NEW.product_name='Rollback Sale Widget'",
+    "BEGIN SELECT RAISE(ABORT, 'forced sale insert failure'); END;"
+  ].join("\n"));
+
+  const beforeSales = db.get("SELECT COUNT(*) AS count FROM sales").count;
+  const result = await request("/sales/sell", "POST", {
+    id: productId,
+    quantity: 1,
+    customer_name: "Cash"
+  });
+
+  assert.equal(result.response.status, 500, JSON.stringify(result.body));
+  assert.equal(result.body.success, false);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 4);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM sales").count, beforeSales);
+  db.exec("DROP TRIGGER fail_test_sale_insert");
+});
+
+test("sale deletion refuses a stock overflow and succeeds after stock is within bounds", async () => {
+  const productId = createProduct("Sale Reversal Widget", {
+    price: 20,
+    costPrice: 10,
+    quantity: 999998
+  });
+  const saleId = createSale(productId, "Sale Reversal Widget", 2);
+
+  const blocked = await request("/sales/" + saleId, "DELETE");
+  assert.equal(blocked.response.status, 409);
+  assert.ok(db.get("SELECT id FROM sales WHERE id=?", [saleId]));
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 999998);
+
+  db.run("UPDATE products SET quantity=999997 WHERE id=?", [productId]);
+  const reversed = await request("/sales/" + saleId, "DELETE");
+  assert.equal(reversed.response.status, 200, JSON.stringify(reversed.body));
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 999999);
+  assert.equal(db.get("SELECT id FROM sales WHERE id=?", [saleId]), undefined);
+});
+
+test("purchase creation snapshots previous prices and reversal restores quantity and prices", async () => {
+  const productId = createProduct("Purchase Snapshot Widget", {
+    price: 20,
+    costPrice: 10,
+    quantity: 4
+  });
+  const created = await request("/purchases", "POST", {
+    product_name: "Purchase Snapshot Widget",
+    quantity: 3,
+    cost_price: 25,
+    price: 50
+  });
+
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  assert.equal(created.body.total, 75);
+  assert.deepEqual(
+    db.get("SELECT previous_price, previous_cost_price FROM purchases WHERE id=?", [created.body.purchaseId]),
+    { previous_price: 20, previous_cost_price: 10 }
+  );
+  assert.deepEqual(
+    db.get("SELECT quantity, price, cost_price FROM products WHERE id=?", [productId]),
+    { quantity: 7, price: 50, cost_price: 25 }
+  );
+
+  const reversed = await request("/purchases/" + created.body.purchaseId, "DELETE");
+  assert.equal(reversed.response.status, 200, JSON.stringify(reversed.body));
+  assert.deepEqual(
+    db.get("SELECT quantity, price, cost_price FROM products WHERE id=?", [productId]),
+    { quantity: 4, price: 20, cost_price: 10 }
+  );
+  assert.equal(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]), undefined);
+});
+
+test("purchase insert failure rolls back product creation and stock changes", async () => {
+  db.exec([
+    "CREATE TRIGGER fail_test_purchase_insert",
+    "BEFORE INSERT ON purchases",
+    "WHEN NEW.product_name='Rollback Purchase Widget'",
+    "BEGIN SELECT RAISE(ABORT, 'forced purchase insert failure'); END;"
+  ].join("\n"));
+
+  const beforePurchases = db.get("SELECT COUNT(*) AS count FROM purchases").count;
+  const result = await request("/purchases", "POST", {
+    product_name: "Rollback Purchase Widget",
+    quantity: 3,
+    cost_price: 8,
+    price: 15
+  });
+
+  assert.equal(result.response.status, 500, JSON.stringify(result.body));
+  assert.equal(result.body.success, false);
+  assert.equal(db.get("SELECT id FROM products WHERE name=?", ["Rollback Purchase Widget"]), undefined);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM purchases").count, beforePurchases);
+  db.exec("DROP TRIGGER fail_test_purchase_insert");
+});
+
+test("purchase reversal is blocked when dependent sales exist", async () => {
+  const productId = createProduct("Purchase With Sales Widget", {
+    price: 20,
+    costPrice: 10,
+    quantity: 6
+  });
+  const purchaseId = createPurchase(productId, "Purchase With Sales Widget", {
+    quantity: 2,
+    previousPrice: 18,
+    previousCostPrice: 9
+  });
+  createSale(productId, "Purchase With Sales Widget", 1);
+
+  const beforeQuantity = db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity;
+  const result = await request("/purchases/" + purchaseId, "DELETE");
+
+  assert.equal(result.response.status, 409);
+  assert.equal(result.body.success, false);
+  assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [purchaseId]));
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, beforeQuantity);
+});
+
+test("purchase reversal must follow reverse purchase order and restores each price snapshot", async () => {
+  const productId = createProduct("Purchase Order Widget", {
+    price: 20,
+    costPrice: 10,
+    quantity: 10
+  });
+  const first = await request("/purchases", "POST", {
+    product_name: "Purchase Order Widget",
+    quantity: 2,
+    cost_price: 15,
+    price: 25
+  });
+  assert.equal(first.response.status, 200, JSON.stringify(first.body));
+
+  const second = await request("/purchases", "POST", {
+    product_name: "Purchase Order Widget",
+    quantity: 3,
+    cost_price: 18,
+    price: 30
+  });
+  assert.equal(second.response.status, 200, JSON.stringify(second.body));
+
+  const blocked = await request("/purchases/" + first.body.purchaseId, "DELETE");
+  assert.equal(blocked.response.status, 409);
+  assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [first.body.purchaseId]));
+
+  const reverseSecond = await request("/purchases/" + second.body.purchaseId, "DELETE");
+  assert.equal(reverseSecond.response.status, 200, JSON.stringify(reverseSecond.body));
+  assert.deepEqual(
+    db.get("SELECT quantity, price, cost_price FROM products WHERE id=?", [productId]),
+    { quantity: 12, price: 25, cost_price: 15 }
+  );
+
+  const reverseFirst = await request("/purchases/" + first.body.purchaseId, "DELETE");
+  assert.equal(reverseFirst.response.status, 200, JSON.stringify(reverseFirst.body));
+  assert.deepEqual(
+    db.get("SELECT quantity, price, cost_price FROM products WHERE id=?", [productId]),
+    { quantity: 10, price: 20, cost_price: 10 }
+  );
+});
+
+test("legacy purchases without snapshots cannot be reversed by guessing", async () => {
+  const productId = createProduct("Legacy Purchase Widget", {
+    price: 35,
+    costPrice: 22,
+    quantity: 5
+  });
+  const legacyId = db.run(
+    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total) VALUES (?, ?, ?, ?, ?)",
+    [productId, "Legacy Purchase Widget", 2, 22, 44]
+  ).lastInsertRowid;
+
+  const result = await request("/purchases/" + legacyId, "DELETE");
+  assert.equal(result.response.status, 409);
+  assert.equal(result.body.success, false);
+  assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [legacyId]));
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 5);
+});
+
+test("purchase reversal refuses to clamp stock below zero", async () => {
+  const productId = createProduct("Low Stock Purchase Widget", {
+    price: 20,
+    costPrice: 10,
+    quantity: 1
+  });
+  const purchaseId = createPurchase(productId, "Low Stock Purchase Widget", {
+    quantity: 3,
+    previousPrice: 18,
+    previousCostPrice: 9
+  });
+
+  const result = await request("/purchases/" + purchaseId, "DELETE");
+  assert.equal(result.response.status, 409);
+  assert.equal(result.body.success, false);
+  assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [purchaseId]));
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 1);
+});
+
+test.after(async () => {
+  if (server?.listening) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (db.raw?.open) db.raw.close();
+  fs.rmSync(directory, { recursive: true, force: true });
+});
