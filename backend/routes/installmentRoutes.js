@@ -309,9 +309,9 @@ router.post(
             customer_name,
             phone,
             product_name,
-            fromCents(totalCents),
-            fromCents(paidCents),
-            fromCents(remainingCents),
+            total,
+            paid,
+            remaining,
             months
           )
           VALUES (?,?,?,?,?,?,?,?)
@@ -321,9 +321,9 @@ router.post(
             customerName,
             phone,
             productName,
-            total,
-            paid,
-            remaining,
+            fromCents(totalCents),
+            fromCents(paidCents),
+            fromCents(remainingCents),
             months
           ]
         )).immediate();
