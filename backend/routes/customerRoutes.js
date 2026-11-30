@@ -112,7 +112,7 @@ function findCustomerCandidates(name, phone = "", branchId) {
    LEGACY HISTORY RECONCILIATION
 ========================================== */
 
-router.get("/history/unlinked", auth, fullAdmin, (req, res) => {
+router.get("/history/unlinked", auth, branchContext, fullAdmin, (req, res) => {
   try {
     const sales = db.query(`
       SELECT id, customer_name, total, created_at
@@ -168,7 +168,7 @@ router.get("/history/unlinked", auth, fullAdmin, (req, res) => {
   }
 });
 
-router.post("/history/link", auth, fullAdmin, (req, res) => {
+router.post("/history/link", auth, branchContext, fullAdmin, (req, res) => {
   try {
     const source = clean(req.body.source);
     const recordId = Number(req.body.record_id);
