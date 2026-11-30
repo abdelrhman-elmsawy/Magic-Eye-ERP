@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 import { formatDate } from "../utils/dates"; // Import centralized formatDate
-import { isAdmin } from "../utils/permissions"; // Import centralized isAdmin check
+import { isAdmin, roleIds, ownerRoleIds, roleLabels } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
 
 /* =====================================
@@ -31,10 +31,7 @@ HELPERS
 ===================================== */
 
 // formatter is now part of utils/dates
-const VALID_ROLES = [
-  "staff",
-  "admin"
-];
+
 
 /* =====================================
 COMPONENT
@@ -60,8 +57,8 @@ export default function Users({
     );
 
   const roleOptions = canManageOwners
-    ? [...VALID_ROLES, "owner", "superadmin"]
-    : VALID_ROLES;
+    ? roleIds
+    : roleIds.filter((role) => !ownerRoleIds.includes(role));
 
 const limit=10;
 
@@ -354,18 +351,7 @@ item.username
 
 password:"",
 role:
-
-roleOptions.includes(
-item.role
-)
-
-?
-
-item.role
-
-:
-
-"staff"
+roleOptions.includes(item.role) ? item.role : ""
 
 });
 
@@ -376,6 +362,11 @@ true
 }
 
 async function save(){
+
+if (!roleOptions.includes(form.role)) {
+  alert("Select a supported role");
+  return;
+}
 
 const username=
 form.username
@@ -672,7 +663,7 @@ UI
                       </td>
 
                       <td className="p-4 text-slate-400">
-                        {item.role}
+                        {roleLabels[item.role] || item.role}
                       </td>
 
                       <td className="p-4">
@@ -871,13 +862,14 @@ UI
                 )
               }
             >
+              <option value="">Select role</option>
               {roleOptions.map(
                 (r) => (
                   <option
                     key={r}
                     value={r}
                   >
-                    {r}
+                    {roleLabels[r] || r}
                   </option>
                 )
               )}

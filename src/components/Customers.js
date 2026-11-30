@@ -30,9 +30,7 @@ import {
   normalizePhone
 } from "../utils/phone";
 
-import {
-  isAdmin
-} from "../utils/permissions";
+import { isAdmin, isOperationsAdmin, canAccessResource } from "../utils/permissions";
 
 import {
   getUnlinkedCustomerHistory
@@ -53,15 +51,9 @@ export default function Customers({
   linkCustomerHistory,
   user
 }) {
-  const adminAccess =
-    isAdmin(
-      user?.role
-    );
-  const canAddCustomer =
-    adminAccess ||
-    String(user?.role || "")
-      .trim()
-      .toLowerCase() === "staff";
+  const isFullAdmin = isAdmin(user?.role);
+  const adminAccess = isOperationsAdmin(user?.role);
+  const canAddCustomer = canAccessResource(user?.role, "customers");
 
 const limit=10;
 
@@ -119,7 +111,7 @@ const [historyLoading, setHistoryLoading] = useState(false);
 const [historyBusyKey, setHistoryBusyKey] = useState("");
 
 const refreshUnlinkedHistory = useCallback(async () => {
-  if (!adminAccess) return;
+  if (!isFullAdmin) return;
   setHistoryLoading(true);
   try {
     const rows = await getUnlinkedCustomerHistory();
@@ -129,7 +121,7 @@ const refreshUnlinkedHistory = useCallback(async () => {
   } finally {
     setHistoryLoading(false);
   }
-}, [adminAccess]);
+}, [isFullAdmin]);
 
 useEffect(() => {
   refreshUnlinkedHistory();
@@ -533,7 +525,7 @@ id
         )}
       />
 
-      {adminAccess && (
+      {isFullAdmin && (
         <div className="rounded-3xl border border-amber-400/20 bg-amber-400/5 p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>

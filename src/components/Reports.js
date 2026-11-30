@@ -19,6 +19,7 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
 import PageHeader from "./ui/PageHeader";
+import { canViewFinancialDetails as roleCanViewFinancialDetails } from "../utils/permissions";
 
 export default function Reports({
   sales = [],
@@ -29,7 +30,7 @@ export default function Reports({
   user
 }) {
   const role = String(user?.role || "").trim().toLowerCase();
-  const canViewFinancialDetails = ["admin", "owner", "superadmin", "manager"].includes(role);
+  const canViewFinancialDetails = roleCanViewFinancialDetails(role);
   const [range, setRange] =
     useState("today");
 

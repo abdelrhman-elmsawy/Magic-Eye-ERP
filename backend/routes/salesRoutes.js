@@ -14,6 +14,8 @@ const logActivity =
   require("../utils/logger");
 const { roundMoney } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
+const { canViewFinancialDetails } = require("../utils/rolePolicy");
+const { requireResource, requirePage } = require("../middleware/authorizeResource");
 
 /* =======================================
    HELPERS
@@ -21,12 +23,6 @@ const { getPagination } = require("../utils/pagination");
 
 function clean(v) {
   return String(v || "").trim();
-}
-
-function canViewProfit(role) {
-  return ["admin", "owner", "superadmin", "manager"].includes(
-    String(role || "").trim().toLowerCase()
-  );
 }
 
 function num(v) {
@@ -122,6 +118,7 @@ LIMIT 1
 router.get(
 "/",
 auth,
+requireResource("sales"),
 
 (req,res)=>{
 
@@ -195,7 +192,7 @@ return res.json({
 
 success:true,
 
-data: canViewProfit(req.user.role)
+data: canViewFinancialDetails(req.user.role)
   ? rows
   : rows.map(({ profit, ...sale }) => sale),
 
@@ -242,6 +239,8 @@ message:
 router.post(
 "/sell",
 auth,
+requirePage("products"),
+requireResource("sales"),
 (req,res)=>{
 try{
 const id = Number(req.body.id);
@@ -332,7 +331,7 @@ return res.json({
   success: true,
   saleId: result.info.lastInsertRowid,
   total: result.total,
-  ...(canViewProfit(req.user.role) ? { profit: result.profit } : {})
+  ...(canViewFinancialDetails(req.user.role) ? { profit: result.profit } : {})
 });
 } catch(error) {
 return res.status(error.status || 500).json({

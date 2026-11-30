@@ -17,6 +17,7 @@ const logActivity =
   require("../utils/logger");
 
 const { getPagination } = require("../utils/pagination");
+const { normalizeRole, isFullAdminRole, isOwnerRole } = require("../utils/rolePolicy");
 
 const ROUNDS =
   Number(
@@ -38,23 +39,6 @@ function num(v) {
   return isNaN(n) ? 0 : n;
 }
 
-function validRole(role) {
-  const roles = [
-    "admin",
-    "manager",
-    "staff",
-    "owner",
-    "superadmin"
-  ];
-
-  role = clean(role)
-    .toLowerCase();
-
-  return roles.includes(role)
-    ? role
-    : "staff";
-}
-
 function validUsername(v) {
   return /^[a-zA-Z0-9_]{3,30}$/.test(
     v
@@ -66,18 +50,6 @@ function validPassword(p) {
     p.length >= 8 &&
     /[A-Za-z]/.test(p) &&
     /\d/.test(p)
-  );
-}
-
-function isFullAdminRole(role) {
-  return ["admin", "owner", "superadmin"].includes(
-    clean(role).toLowerCase()
-  );
-}
-
-function isOwnerRole(role) {
-  return ["owner", "superadmin"].includes(
-    clean(role).toLowerCase()
   );
 }
 
@@ -227,10 +199,13 @@ router.post(
           req.body.password
         );
 
-      const role =
-        validRole(
-          req.body.role
-        );
+      const role = req.body.role === undefined
+        ? "staff"
+        : normalizeRole(req.body.role);
+
+      if (!role) {
+        return res.status(400).json({ success: false, message: "Unsupported role" });
+      }
 
       if (
         ["owner", "superadmin"].includes(role) &&
@@ -379,10 +354,13 @@ router.put(
         });
       }
 
-      let role =
-        req.body.role === undefined
-          ? clean(row.role).toLowerCase()
-          : validRole(req.body.role);
+      let role = req.body.role === undefined
+        ? normalizeRole(row.role || "staff")
+        : normalizeRole(req.body.role);
+
+      if (!role) {
+        return res.status(400).json({ success: false, message: "Unsupported role. Select a supported role." });
+      }
 
       if (
         ["owner", "superadmin"].includes(role) &&

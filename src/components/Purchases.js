@@ -35,6 +35,7 @@ import {
 from "../utils/dates";
 import PageHeader from "./ui/PageHeader";
 import StatCard from "./ui/StatCard";
+import { canViewFinancialDetails } from "../utils/permissions";
 
 /* ===========================
 HELPERS
@@ -77,6 +78,7 @@ const [loading, setLoading] = useState(false);
 const [form, setForm] = useState({ supplier_id: "", product_name: "", quantity: "", cost_price: "", price: "" });
 const limit = 10;
 const isAdmin = ["admin", "owner", "superadmin"].includes(user?.role);
+const canViewFinancial = canViewFinancialDetails(user?.role);
 
 const dates=
 useMemo(()=>{
@@ -584,7 +586,7 @@ false
               <th className="p-4">Supplier</th>
               <th className="p-4">Product</th>
               <th className="p-4">Qty</th>
-              <th className="p-4">Total</th>
+              {canViewFinancial && <th className="p-4">Total</th>}
               <th className="p-4">Date</th>
               <th className="p-4">Actions</th>
             </tr>
@@ -618,11 +620,9 @@ false
                     }
                   </td>
 
-                  <td className="p-4 font-semibold">
-                    {money(
-                      item.total
-                    )}
-                  </td>
+                  {canViewFinancial && <td className="p-4 font-semibold">
+                    {money(item.total)}
+                  </td>}
 
                   <td className="p-4 text-slate-400">
                     {formatDate(

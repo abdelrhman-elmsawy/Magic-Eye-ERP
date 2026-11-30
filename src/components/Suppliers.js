@@ -24,7 +24,7 @@ import {
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { normalizePhone } from "../utils/phone"; // Centralized phone utility
-import { isAdmin } from "../utils/permissions"; // Centralized isAdmin check
+import { isOperationsAdmin, canViewFinancialDetails } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Centralized StatCard
 import PageHeader from "./ui/PageHeader";
 
@@ -36,11 +36,9 @@ export default function Suppliers({
   deleteSupplier,
   user
 }) {
-  // isAdmin check is now centralized
-  const adminAccess =
-    isAdmin(
-      user?.role
-    );
+  // Keep the frontend action gate aligned with backend operations-admin access.
+  const adminAccess = isOperationsAdmin(user?.role);
+  const canViewFinancial = canViewFinancialDetails(user?.role);
 
   const [search, setSearch] =
     useState("");
@@ -301,11 +299,13 @@ export default function Suppliers({
           icon={<ShoppingBag size={20} />}
         />
 
-        <StatCard // Using centralized StatCard
-          title="Purchased"
-          value={money(totalPurchases)}
-          icon={<Wallet size={20} />}
-        />
+        {canViewFinancial && (
+          <StatCard
+            title="Purchased"
+            value={money(totalPurchases)}
+            icon={<Wallet size={20} />}
+          />
+        )}
 
         <StatCard // Using centralized StatCard
           title="Active"
@@ -335,7 +335,7 @@ export default function Suppliers({
           />
         </div>
 
-        {isAdmin && (
+        {adminAccess && (
           <button
             onClick={openAdd}
             className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
@@ -357,7 +357,7 @@ export default function Suppliers({
               <th className="p-4">Phone</th>
               <th className="p-4">Company</th>
               <th className="p-4">Orders</th>
-              <th className="p-4">Total</th>
+              {canViewFinancial && <th className="p-4">Total</th>}
               <th className="p-4">Actions</th>
             </tr>
           </thead>
@@ -397,9 +397,9 @@ export default function Suppliers({
                       {s.count}
                     </td>
 
-                    <td className="p-4 font-semibold">
+                    {canViewFinancial && <td className="p-4 font-semibold">
                       {money(s.total)}
-                    </td>
+                    </td>}
 
                     <td className="p-4">
 
@@ -425,7 +425,7 @@ export default function Suppliers({
                           </>
                         )}
 
-                        {isAdmin && (
+                        {adminAccess && (
                           <>
                             <button
                               onClick={() =>

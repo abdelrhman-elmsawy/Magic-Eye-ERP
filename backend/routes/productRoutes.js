@@ -7,6 +7,8 @@ const logActivity = require("../utils/logger");
 const { required, maxLength, isNumber, min, max } = require("../utils/validate");
 const { toCents } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
+const { canViewFinancialDetails } = require("../utils/rolePolicy");
+const { requireResource } = require("../middleware/authorizeResource");
 
 /* ==========================================
    CONFIG
@@ -120,11 +122,7 @@ function hideCostPriceForStaff(
   product,
   role
 ) {
-  if (
-    String(role || "")
-      .trim()
-      .toLowerCase() !== "staff"
-  ) {
+  if (canViewFinancialDetails(role)) {
     return product;
   }
 
@@ -149,6 +147,7 @@ function hideCostPriceForStaff(
 router.get(
 "/",
 auth,
+requireResource("products"),
 
 (req,res)=>{
 
@@ -275,6 +274,7 @@ message:
 router.get(
   "/lookup/barcode",
   auth,
+  requireResource("products"),
   (req, res) => {
     const barcode = clean(req.query.code);
 
@@ -321,6 +321,7 @@ router.get(
 router.get(
 "/:id",
 auth,
+requireResource("products"),
 
 (req,res)=>{
 

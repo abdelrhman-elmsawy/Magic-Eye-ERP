@@ -92,32 +92,33 @@ async function get(pathname, token) {
   return { response, body: await response.json() };
 }
 
-for (const role of ["staff", "cashier", "accountant"]) {
-  test(`${role} purchase list omits unit and aggregate costs`, async () => {
+for (const role of ["staff", "cashier"]) {
+  test(`${role} cannot read purchase lists without the purchases resource`, async () => {
     const { response, body } = await get("/purchases", tokens[role]);
-    assert.equal(response.status, 200);
-    assert.equal(body.success, true);
-    assert.equal(body.data.length, 1);
-    assert.equal(body.data[0].product_name, "Purchase Visibility Product");
-    assert.equal(body.data[0].quantity, 2);
-    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price", "applied_price", "applied_cost_price", "created_product"]) {
-      assert.equal(Object.hasOwn(body.data[0], field), false, field);
-    }
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
   });
 
-  test(`${role} supplier profile omits purchase costs and total spend`, async () => {
+  test(`${role} cannot read supplier profiles without the suppliers resource`, async () => {
     const { response, body } = await get(`/suppliers/${supplierId}`, tokens[role]);
-    assert.equal(response.status, 200);
-    assert.equal(body.success, true);
-    assert.equal(body.data.purchases.length, 1);
-    assert.equal(body.data.purchases[0].quantity, 2);
-    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price", "applied_price", "applied_cost_price", "created_product"]) {
-      assert.equal(Object.hasOwn(body.data.purchases[0], field), false, field);
-    }
-    assert.equal(Object.hasOwn(body.data.stats, "total"), false);
-    assert.equal(body.data.stats.qty, 2);
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
   });
 }
+
+test("accountant can load report purchase data without confidential amounts", async () => {
+  const { response, body } = await get("/purchases", tokens.accountant);
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.data.length, 1);
+  assert.equal(body.data[0].product_name, "Purchase Visibility Product");
+  assert.equal(body.data[0].quantity, 2);
+  for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price", "applied_price", "applied_cost_price", "created_product"]) {
+    assert.equal(Object.hasOwn(body.data[0], field), false, field);
+  }
+  const supplierProfile = await get(`/suppliers/${supplierId}`, tokens.accountant);
+  assert.equal(supplierProfile.response.status, 403);
+});
 
 for (const role of ["admin", "manager"]) {
   test(`${role} retains authorized purchase cost visibility`, async () => {

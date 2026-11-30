@@ -25,6 +25,7 @@ import { money } from "../utils/money"; // Import centralized money helper
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
 import { getProductByBarcode } from "../services/productService";
+import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
 
 /* =====================================
    HELPERS
@@ -58,18 +59,11 @@ export default function Products({
   addStock,
   setInvoice
 }) {
-  const isAdmin =
-    [
-      "admin",
-      "owner",
-      "superadmin"
-    ].includes(
-      user?.role
-    );
-  const isStaff =
-    String(user?.role || "")
-      .trim()
-      .toLowerCase() === "staff";
+  const role = String(user?.role || "staff").trim().toLowerCase();
+  const isAdmin = isOperationsAdmin(role);
+  const canViewCosts = canViewFinancialDetails(role);
+  const canSell = canAccessResource(role, "sales");
+  const isStaff = ["staff", "cashier"].includes(role);
 
   const [page, setPage] =
     useState(1);
@@ -368,15 +362,13 @@ export default function Products({
           }
         />
 
-        <StatCard // Using centralized StatCard
-          title="Stock Value"
-          value={money(
-            stats.stockValue
-          )}
-          icon={
-            <DollarSign size={20} />
-          }
-        />
+        {canViewCosts && (
+          <StatCard
+            title="Stock Value"
+            value={money(stats.stockValue)}
+            icon={<DollarSign size={20} />}
+          />
+        )}
 
       </div>
       )}
@@ -402,6 +394,7 @@ export default function Products({
           </button>
         )}
 
+        {canSell && (
         <div className="md:col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
           <div className="flex flex-col sm:flex-row gap-3">
             <select
@@ -434,6 +427,7 @@ export default function Products({
           </div>
           {barcodeMessage && <p role="status" className="mt-2 text-sm text-slate-300">{barcodeMessage}</p>}
         </div>
+        )}
 
       </div>
 
@@ -443,16 +437,16 @@ export default function Products({
 
         <div className="overflow-auto">
 
-          <table className={`app-data-table ${isStaff ? "min-w-[850px]" : "min-w-[1200px]"}`}>
+          <table className={`app-data-table ${isStaff ? "min-w-[850px]" : canViewCosts ? "min-w-[1200px]" : "min-w-[1000px]"}`}>
 
             <thead className="bg-white/5 text-left">
               <tr>
                 <th className="p-4">Name</th>
                 <th className="p-4">Barcode</th>
-                {!isStaff && <th className="p-4">Cost</th>}
+                {canViewCosts && <th className="p-4">Cost</th>}
                 <th className="p-4">Price</th>
                 <th className="p-4">Qty</th>
-                <th className="p-4">Sell</th>
+                {canSell && <th className="p-4">Sell</th>}
                 {isAdmin && <th className="p-4">Actions</th>}
               </tr>
             </thead>
@@ -475,7 +469,7 @@ export default function Products({
                       {item.barcode || "-"}
                     </td>
 
-                    {!isStaff && <td className="p-4">
+                    {canViewCosts && <td className="p-4">
                       {money(
                         item.cost_price
                       )}
@@ -497,6 +491,7 @@ export default function Products({
                       </span>
                     </td>
 
+                    {canSell && (
                     <td className="p-4">
                       <div className="flex gap-2">
 
@@ -531,6 +526,7 @@ export default function Products({
 
                       </div>
                     </td>
+                    )}
 
                     {isAdmin && <td className="p-4">
 

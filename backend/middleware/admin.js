@@ -1,3 +1,5 @@
+const { isOperationsAdminRole, isFullAdminRole } = require("../utils/rolePolicy");
+
 module.exports = function adminMiddleware(
   req,
   res,
@@ -32,22 +34,7 @@ module.exports = function adminMiddleware(
       .trim()
       .toLowerCase();
 
-    const ADMIN_ROLES = [
-      "admin",
-      "owner",
-      "superadmin",
-      "manager"
-    ];
-
-    const FULL_ADMIN_ROLES = [
-      "admin",
-      "owner",
-      "superadmin"
-    ];
-
-    if (
-      !ADMIN_ROLES.includes(role)
-    ) {
+    if (!isOperationsAdminRole(role)) {
       return res.status(403).json({
         success: false,
         message: "Access denied"
@@ -61,10 +48,7 @@ module.exports = function adminMiddleware(
     req.userId = userId;
     req.userRole = role;
 
-    req.isAdmin =
-      FULL_ADMIN_ROLES.includes(
-        role
-      );
+    req.isAdmin = isFullAdminRole(role);
 
     req.isManager =
       role === "manager";

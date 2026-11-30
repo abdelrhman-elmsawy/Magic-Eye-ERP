@@ -13,6 +13,8 @@ const admin =
 const fullAdmin = require("../middleware/fullAdmin");
 
 const { getPagination } = require("../utils/pagination");
+const { canViewFinancialDetails, canAccessResource } = require("../utils/rolePolicy");
+const { requireResource, requirePage } = require("../middleware/authorizeResource");
 
 /* ==========================================
    HELPERS
@@ -244,6 +246,7 @@ router.post("/history/link", auth, fullAdmin, (req, res) => {
 router.get(
   "/",
   auth,
+  requireResource("customers"),
   (req, res) => {
     try {
       const q = clean(
@@ -320,6 +323,7 @@ router.get(
 router.get(
   "/:id",
   auth,
+  requireResource("customers"),
   (req, res) => {
     try {
       const id = num(
@@ -363,18 +367,17 @@ router.get(
           ]
         );
 
-      const installments =
-        db.query(
-          `
-          SELECT *
-          FROM installments
-          WHERE customer_id=?
-          ORDER BY id DESC
-          `,
-          [
-            id
-          ]
-        );
+      const installments = canAccessResource(req.user.role, "installments")
+        ? db.query(
+            `
+            SELECT *
+            FROM installments
+            WHERE customer_id=?
+            ORDER BY id DESC
+            `,
+            [id]
+          )
+        : [];
 
       const totals =
         db.get(
@@ -389,11 +392,15 @@ router.get(
           ]
         );
 
+      const visibleSales = canViewFinancialDetails(req.user.role)
+        ? sales
+        : sales.map(({ profit, ...sale }) => sale);
+
       return res.json({
         success: true,
         data: {
           customer,
-          sales,
+          sales: visibleSales,
           installments,
           totals
         }
@@ -417,6 +424,8 @@ router.get(
 router.post(
   "/",
   auth,
+  requireResource("customers"),
+  requirePage("customers"),
   (req, res) => {
     try {
       const name =
@@ -529,6 +538,8 @@ router.post(
 router.put(
   "/:id",
   auth,
+  requireResource("customers"),
+  requirePage("customers"),
   admin,
   (req, res) => {
     try {
@@ -664,6 +675,8 @@ router.put(
 router.delete(
   "/:id",
   auth,
+  requireResource("customers"),
+  requirePage("customers"),
   admin,
   (req, res) => {
     try {

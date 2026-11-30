@@ -14,6 +14,8 @@ const logActivity =
   require("../utils/logger");
 const { roundMoney, toCents } = require("../utils/money");
 const { getPagination } = require("../utils/pagination");
+const { canViewFinancialDetails } = require("../utils/rolePolicy");
+const { requireResource, requirePage } = require("../middleware/authorizeResource");
 
 /* =======================================
    HELPERS
@@ -32,12 +34,6 @@ function money(v) {
   return Math.max(
     0,
     num(v)
-  );
-}
-
-function canViewPurchaseCosts(role) {
-  return ["admin", "owner", "superadmin", "manager"].includes(
-    String(role || "").trim().toLowerCase()
   );
 }
 
@@ -96,6 +92,7 @@ function getPurchase(id) {
 router.get(
   "/",
   auth,
+  requireResource("purchases"),
   (req, res) => {
     try {
       const q = clean(
@@ -137,7 +134,7 @@ router.get(
           ]
         );
 
-      const visibleRows = canViewPurchaseCosts(req.user.role)
+      const visibleRows = canViewFinancialDetails(req.user.role)
         ? rows
         : rows.map(hidePurchaseCosts);
 
@@ -165,6 +162,7 @@ router.post(
   "/",
   auth,
   admin,
+  requirePage("purchases"),
   (req, res) => {
     try {
       const supplierId =
@@ -407,6 +405,7 @@ router.delete(
   "/:id",
   auth,
   admin,
+  requirePage("purchases"),
   (req, res) => {
     try {
       const id = Number(req.params.id);

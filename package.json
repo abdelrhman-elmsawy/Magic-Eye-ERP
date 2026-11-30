@@ -81,6 +81,7 @@
       "backend/server.js",
       "backend/db.js",
       "backend/routes/**/*.js",
+    "shared/rolePolicy.json",
       "backend/middleware/**/*.js",
       "backend/utils/**/*.js",
       "backend/migrations/**/*.js",

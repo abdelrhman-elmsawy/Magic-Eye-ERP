@@ -260,7 +260,7 @@ export default function Sidebar({
             x.key
           )
       ).map((item) =>
-        String(role).trim().toLowerCase() === "staff" &&
+        ["staff", "cashier"].includes(String(role).trim().toLowerCase()) &&
         item.key === "products"
           ? { ...item, label: "Sell" }
           : item

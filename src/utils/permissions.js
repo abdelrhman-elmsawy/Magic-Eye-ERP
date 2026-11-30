@@ -1,211 +1,85 @@
-/* =====================================
-   ROLE PERMISSIONS
-===================================== */
+import rolePolicy from "../../shared/rolePolicy.json";
 
-export const permissions =
-  Object.freeze({
-    admin: [
-      "*"
-    ],
+const definitions = rolePolicy.roles;
+const byId = Object.freeze(
+  Object.fromEntries(definitions.map((role) => [role.id, role]))
+);
 
-    owner: [
-      "*"
-    ],
+function normalize(value) {
+  return String(value || "").trim().toLowerCase();
+}
 
-    superadmin: [
-      "*"
-    ],
+export const roleIds = Object.freeze(definitions.map((role) => role.id));
+export const ownerRoleIds = Object.freeze([...rolePolicy.ownerControlledRoles]);
+export const roleLabels = Object.freeze(
+  Object.fromEntries(definitions.map((role) => [role.id, role.label]))
+);
 
-    manager: [
-      "dashboard",
-      "reports",
-      "products",
-      "sales",
-      "customers",
-      "suppliers"
-    ],
-
-    cashier: [
-      "dashboard",
-      "sales",
-      "customers"
-    ],
-
-    storekeeper: [
-      "dashboard",
-      "products",
-      "purchases",
-      "suppliers"
-    ],
-
-    accountant: [
-      "dashboard",
-      "reports",
-      "customers",
-      "installments"
-    ],
-
-    staff: [
-      "dashboard",
-      "products",
-      "sales",
-      "customers",
-      "installments"
-    ]
-  });
-
-/* =====================================
-   NORMALIZE
-===================================== */
-
-function normalize(
-  value
-) {
-  return String(
-    value || ""
+export const permissions = Object.freeze(
+  Object.fromEntries(
+    definitions.map((role) => [role.id, Object.freeze([...role.pages])])
   )
-    .trim()
-    .toLowerCase();
+);
+
+export const resourcePermissions = Object.freeze(
+  Object.fromEntries(
+    definitions.map((role) => [role.id, Object.freeze([...role.resources])])
+  )
+);
+
+export function canAccess(role, page) {
+  const allowed = permissions[normalize(role)] || [];
+  const key = normalize(page);
+  return allowed.includes("*") || allowed.includes(key);
 }
 
-/* =====================================
-   ACCESS CHECK
-===================================== */
-
-export function canAccess(
-  role,
-  page
-) {
-  const safeRole =
-    normalize(role);
-
-  const safePage =
-    normalize(page);
-
-  const allowed =
-    permissions[
-      safeRole
-    ] || [];
-
-  return (
-    allowed.includes(
-      "*"
-    ) ||
-    allowed.includes(
-      safePage
-    )
-  );
+export function canAccessResource(role, resource) {
+  const allowed = resourcePermissions[normalize(role)] || [];
+  const key = normalize(resource);
+  return allowed.includes("*") || allowed.includes(key);
 }
 
-/* =====================================
-   HELPERS
-===================================== */
-
-export function isAdmin(
-  role
-) {
-  return [
-    "admin",
-    "owner",
-    "superadmin"
-  ].includes(normalize(role));
+export function isAdmin(role) {
+  return byId[normalize(role)]?.fullAdmin === true;
 }
 
-export function getAllowedPages(
-  role
-) {
-  const safeRole =
-    normalize(role);
-
-  return [
-    ...(
-      permissions[
-        safeRole
-      ] || []
-    )
-  ];
+export function isOperationsAdmin(role) {
+  return byId[normalize(role)]?.operationsAdmin === true;
 }
 
-export function hasAnyAccess(
-  role,
-  pages = []
-) {
-  return pages.some(
-    (page) =>
-      canAccess(
-        role,
-        page
-      )
-  );
+export function canViewFinancialDetails(role) {
+  return byId[normalize(role)]?.canViewFinancialDetails === true;
 }
 
-export function hasAllAccess(
-  role,
-  pages = []
-) {
-  return pages.every(
-    (page) =>
-      canAccess(
-        role,
-        page
-      )
-  );
+export function getAllowedPages(role) {
+  return [...(permissions[normalize(role)] || [])];
 }
 
-export function roleExists(
-  role
-) {
-  return Boolean(
-    permissions[
-      normalize(
-        role
-      )
-    ]
-  );
+export function hasAnyAccess(role, pages = []) {
+  return pages.some((page) => canAccess(role, page));
 }
 
-/* =====================================
-   ROLE LABELS
-===================================== */
+export function hasAllAccess(role, pages = []) {
+  return pages.every((page) => canAccess(role, page));
+}
 
-export const roleLabels =
-  Object.freeze({
-    admin:
-      "Administrator",
-
-    owner:
-      "Owner",
-
-    superadmin:
-      "Super Administrator",
-
-    manager:
-      "Manager",
-
-    cashier:
-      "Cashier",
-
-    storekeeper:
-      "Store Keeper",
-
-    accountant:
-      "Accountant",
-
-    staff:
-      "Staff"
-  });
-
-/* =====================================
-   DEFAULT EXPORT
-===================================== */
+export function roleExists(role) {
+  return Boolean(byId[normalize(role)]);
+}
 
 export default {
   permissions,
+  resourcePermissions,
+  roleIds,
+  ownerRoleIds,
+  roleLabels,
   canAccess,
+  canAccessResource,
   isAdmin,
+  isOperationsAdmin,
+  canViewFinancialDetails,
   getAllowedPages,
   hasAnyAccess,
   hasAllAccess,
-  roleExists,
-  roleLabels
+  roleExists
 };
