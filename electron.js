@@ -25,7 +25,7 @@ const crypto =
 const { pathToFileURL } =
   require("url");
 
-const { resolvePackagedAssetPath, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
+const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
 
 const {
   fork
@@ -345,6 +345,14 @@ function createMainWindow() {
         devTools: isDev
       }
     });
+
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (isAllowedAppNavigation(url, isDev)) return;
+    event.preventDefault();
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url).catch((error) => log("External navigation failed:", error));
+    }
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
