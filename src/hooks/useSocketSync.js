@@ -27,13 +27,13 @@ const EVENTS = [
    SHARED SOCKET SERVICE
 ===================================== */
 
-export function getSocket() {
-  return socketService.connectSocket();
+export function getSocket(branchId) {
+  return socketService.connectSocket(null, branchId);
 }
 
-export function reconnectSocket(token) {
+export function reconnectSocket(token, branchId) {
   socketService.disconnectSocket();
-  return socketService.connectSocket(token);
+  return socketService.connectSocket(token, branchId);
 }
 
 export function destroySocket() {
@@ -46,7 +46,8 @@ export function destroySocket() {
 
 export default function useSocketSync(
   loadAll,
-  setConnected
+  setConnected,
+  branchId
 ) {
 
   const timerRef =
@@ -56,9 +57,13 @@ export default function useSocketSync(
     useRef(document.hidden);
 
   useEffect(() => {
+    if (!Number.isSafeInteger(Number(branchId)) || Number(branchId) <= 0) {
+      setConnected(false);
+      return undefined;
+    }
 
     const socket =
-      getSocket();
+      getSocket(branchId);
 
     /* =========================
        SMART RELOAD
@@ -324,7 +329,8 @@ export default function useSocketSync(
 
   }, [
     loadAll,
-    setConnected
+    setConnected,
+    branchId
   ]);
 
 }

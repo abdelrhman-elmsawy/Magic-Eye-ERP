@@ -131,6 +131,9 @@ function clearSession(){
   localStorage.removeItem(
     "token"
   );
+  localStorage.removeItem(
+    "selected_branch_id"
+  );
 
 }
 
@@ -188,9 +191,24 @@ api.interceptors.request.use(
 (config)=>{
 
    const token = localStorage.getItem("token");
+   config.headers = config.headers || {};
    if (token) {
-     config.headers = config.headers || {};
      config.headers.Authorization = `Bearer ${token}`;
+   }
+
+   try {
+     const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+     const role = String(storedUser?.role || "").trim().toLowerCase();
+     const canSelectBranch = role === "owner" || role === "superadmin";
+     const selectedBranchId = Number(localStorage.getItem("selected_branch_id"));
+
+     if (canSelectBranch && Number.isSafeInteger(selectedBranchId) && selectedBranchId > 0) {
+       config.headers["X-Branch-Id"] = String(selectedBranchId);
+     } else {
+       delete config.headers["X-Branch-Id"];
+     }
+   } catch {
+     delete config.headers["X-Branch-Id"];
    }
 
    config.metadata={
