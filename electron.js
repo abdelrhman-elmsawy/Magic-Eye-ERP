@@ -337,6 +337,14 @@ function createMainWindow() {
       }
     });
 
+  mainWindow.webContents.on("will-redirect", (event, url) => {
+    if (isAllowedAppNavigation(url, isDev)) return;
+    event.preventDefault();
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url).catch((error) => log("External redirect failed:", error));
+    }
+  });
+
   mainWindow.webContents.on("will-navigate", (event, url) => {
     if (isAllowedAppNavigation(url, isDev)) return;
     event.preventDefault();
