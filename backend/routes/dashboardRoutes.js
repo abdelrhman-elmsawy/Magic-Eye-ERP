@@ -8,6 +8,7 @@ const auth =
   require("../middleware/auth");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
+const branchContext = require("../middleware/branchContext");
 
 /* ==========================================
    HELPERS
@@ -48,10 +49,7 @@ function one(
   );
 }
 
-let statsCache = {
-  time: 0,
-  data: null
-};
+const statsCache = new Map();
 
 const CACHE_MS = 5000;
 
@@ -62,20 +60,18 @@ const CACHE_MS = 5000;
 router.get(
   "/stats",
   auth,
+
+  branchContext,
   requireResource("dashboard"),
   (req, res) => {
     try {
       const now =
         Date.now();
 
-      if (
-        statsCache.data &&
-        now -
-          statsCache.time <
-          CACHE_MS
-      ) {
+      const cached = statsCache.get(req.branchId);
+      if (cached && now - cached.time < CACHE_MS) {
         return res.json(
-          dashboardStatsForRole(statsCache.data, req.user.role)
+          dashboardStatsForRole(cached.data, req.user.role)
         );
       }
 
@@ -83,83 +79,92 @@ router.get(
         const products = one(`
           SELECT COUNT(*) total
           FROM products
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const sales = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM sales
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const profit = one(`
           SELECT IFNULL(SUM(profit),0) total
           FROM sales
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const purchases = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM purchases
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const stock = one(`
           SELECT IFNULL(SUM(quantity),0) total
           FROM products
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const inventoryValue = one(`
           SELECT IFNULL(SUM(quantity * cost_price),0) total
           FROM products
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const low = one(`
           SELECT COUNT(*) total
           FROM products
-          WHERE quantity <= min_quantity
-        `);
+          WHERE branch_id=? AND quantity <= min_quantity
+        `, [req.branchId]);
 
         const customers = one(`
           SELECT COUNT(*) total
           FROM customers
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const suppliers = one(`
           SELECT COUNT(*) total
           FROM suppliers
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const users = one(`
           SELECT COUNT(*) total
           FROM users
-        `);
+          WHERE branch_id=?
+        `, [req.branchId]);
 
         const installments = one(`
           SELECT COUNT(*) total
           FROM installments
-          WHERE remaining > 0
-        `);
+          WHERE branch_id=? AND remaining > 0
+        `, [req.branchId]);
 
         const todaySales = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM sales
-          WHERE date(created_at,'localtime')=date('now','localtime')
-        `);
+          WHERE branch_id=? AND date(created_at,'localtime')=date('now','localtime')
+        `, [req.branchId]);
 
         const todayProfit = one(`
           SELECT IFNULL(SUM(profit),0) total
           FROM sales
-          WHERE date(created_at,'localtime')=date('now','localtime')
-        `);
+          WHERE branch_id=? AND date(created_at,'localtime')=date('now','localtime')
+        `, [req.branchId]);
 
         const monthSales = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM sales
-          WHERE strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')
-        `);
+          WHERE branch_id=? AND strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')
+        `, [req.branchId]);
 
         const monthProfit = one(`
           SELECT IFNULL(SUM(profit),0) total
           FROM sales
-          WHERE strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')
-        `);
+          WHERE branch_id=? AND strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')
+        `, [req.branchId]);
 
         return {
           success: true,
@@ -182,10 +187,7 @@ router.get(
         };
       }).deferred();
 
-      statsCache = {
-        time: now,
-        data
-      };
+      statsCache.set(req.branchId, { time: now, data });
 
       return res.json(
         dashboardStatsForRole(data, req.user.role)
@@ -209,6 +211,8 @@ router.get(
 router.get(
   "/chart",
   auth,
+
+  branchContext,
   requireResource("dashboard"),
   (req, res) => {
     try {
@@ -219,11 +223,12 @@ router.get(
             IFNULL(SUM(total),0) revenue,
             IFNULL(SUM(profit),0) profit
           FROM sales
-          WHERE date(created_at,'localtime')
+          WHERE branch_id=?
+            AND date(created_at,'localtime')
             BETWEEN date('now','localtime','-6 day') AND date('now','localtime')
           GROUP BY date(created_at,'localtime')
           ORDER BY day ASC
-        `);
+        `, [req.branchId]);
 
       const safeRows = canViewFinancialDetails(req.user.role)
         ? rows
@@ -252,6 +257,8 @@ router.get(
 router.get(
   "/top-products",
   auth,
+
+  branchContext,
   requireResource("dashboard"),
   (req, res) => {
     try {
@@ -262,10 +269,11 @@ router.get(
             SUM(quantity) qty,
             SUM(total) revenue
           FROM sales
+          WHERE branch_id=?
           GROUP BY product_name
           ORDER BY qty DESC
           LIMIT 10
-        `);
+        `, [req.branchId]);
 
       return res.json({
         success: true,
@@ -290,6 +298,8 @@ router.get(
 router.get(
   "/low-stock",
   auth,
+
+  branchContext,
   requireResource("dashboard"),
   (req, res) => {
     try {
@@ -301,10 +311,10 @@ router.get(
             quantity,
             min_quantity
           FROM products
-          WHERE quantity <= min_quantity
+          WHERE branch_id=? AND quantity <= min_quantity
           ORDER BY quantity ASC
           LIMIT 20
-        `);
+        `, [req.branchId]);
 
       return res.json({
         success: true,
