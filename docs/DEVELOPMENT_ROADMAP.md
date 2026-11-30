@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged to `main` via PR #7. Phase 2 work is isolated on `feature/phase-2-ui-ux-system`, created from the merged main commit.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, and the transactional ERP workflow foundation through PR #11. The inventory, reporting, and pagination follow-up is isolated on `feature/phase-3-inventory-reporting-hardening` in PR #12.
 
 ## Delivery model
 
@@ -19,20 +19,20 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Record initial technical and security findings.
 - [ ] Complete component/UI/CSS inventory.
 - [ ] Trace every critical business workflow end-to-end.
-- [x] Obtain CI test/build evidence for the Phase 1 merge: 40/40 backend tests passed, frontend build passed, and npm audits reported zero known vulnerabilities. Windows packaging and CodeQL report artifact status are tracked separately.
+- [x] Obtain CI test/build evidence for the Phase 1 merge: 40/40 backend tests passed, frontend build passed, and npm audits reported zero known vulnerabilities.
 
 ## Phase 1 — Stabilization and safety
 
 **Priority: Critical / High**
 
-- [x] Repair the confirmed installment-contract INSERT defect and add an authenticated HTTP regression test for monetary persistence and overpayment rejection. CI execution is pending.
+- [x] Repair the confirmed installment-contract INSERT defect and add an authenticated HTTP regression test for monetary persistence and overpayment rejection.
 - [ ] Build a route-by-role authorization matrix and add denial tests.
 - [x] Filter report aggregate and chart profit/cost fields from staff responses, including role-aware projection of the shared stats cache; add regression tests.
 - [ ] Design a real multi-branch data model: branch registry, operational-record ownership, query scoping, legacy-record assignment, and cross-branch denial tests. Do not treat the current user.branch_id or local selector as isolation.
-- [x] Prevent staff from receiving sales profit fields in list/create API responses; hide the same fields in the Sales UI and add regression coverage. CI execution is pending.
-- [x] Fix numeric validation so every declared product field is checked, non-finite values are rejected, and product price inputs fit safe cent arithmetic; add middleware regression tests. CI execution is pending.
-- [x] Prevent hard deletion of installment contracts with recorded payments or inconsistent balances; keep unpaid-contract deletion available and add HTTP regression tests. CI execution is pending.
-- [ ] Trace sale, purchase, stock, installment, and customer-history mutations for transaction boundaries and rollback.
+- [x] Prevent staff from receiving sales profit fields in list/create API responses; hide the same fields in the Sales UI and add regression coverage.
+- [x] Fix numeric validation so every declared product field is checked, non-finite values are rejected, and product price inputs fit safe cent arithmetic; add middleware regression tests.
+- [x] Prevent hard deletion of installment contracts with recorded payments or inconsistent balances; keep unpaid-contract deletion available and add HTTP regression tests.
+- [x] Trace the core sale, purchase, stock, and installment transaction boundaries and rollback behavior; remaining customer-history and edge-case review continues.
 - [ ] Verify backup/restore, migration interruption, and upgrade compatibility using disposable database fixtures.
 - [ ] Audit upload validation and access control.
 - [ ] Verify Electron first-run, restart, shutdown, and packaged database preservation.
@@ -60,6 +60,9 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [ ] Standardize API error and pagination contracts without breaking current consumers.
 - [x] Add endpoint-level tests for sale stock deduction/rollback, purchase stock and price snapshots/reversal order, and guarded sale reversal.
 - [x] Validate installment ledger consistency before payments and perform contract deletion inside an immediate transaction.
+- [x] Guard purchase reversals against later product price edits and distinguish a purchase-created product from a pre-existing product.
+- [x] Align dashboard aggregation with a consistent read snapshot and local calendar boundaries; exclude future sales from the seven-day chart.
+- [x] Normalize pagination inputs across product, sales, purchase, supplier, customer, installment, and user lists.
 - [ ] Add transactional workflow tests for user administration and remaining POS edge cases.
 - [ ] Add query/index improvements only after measuring representative workloads.
 - [ ] Verify reporting totals against source transactions and money-rounding helpers.
@@ -91,9 +94,10 @@ Each candidate requires a documented user problem, overlap check, data/security 
 
 **Priority: High**
 
-- [ ] Run backend test suite and frontend production build.
-- [ ] Run dependency audits and CodeQL; resolve actionable findings.
-- [ ] Run Windows installer and portable CI jobs.
+- [x] Run backend test suite and frontend production build for the Phase 3 follow-up: 70/70 backend tests passed and the production build succeeded.
+- [x] Run root/backend dependency audits: both reported zero known vulnerabilities.
+- [x] Run Windows installer and portable CI builds: both completed successfully; GitHub blocked artifact upload because the Actions storage quota was full.
+- [x] Run CodeQL: analysis completed successfully and scanned 116 JavaScript files plus one HTML file; repository Code Scanning is not enabled, so SARIF was not stored in the alert UI.
 - [ ] Verify upgrade against a disposable copy of a pre-existing database.
 - [ ] Review complete branch diff and prepare a concise PR report.
 - [ ] Merge/release only after explicit owner approval.

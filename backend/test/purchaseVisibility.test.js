@@ -64,9 +64,10 @@ const supplierId = db.run(
 
 db.run(
   `INSERT INTO purchases
-    (supplier_id, supplier_name, product_id, product_name, quantity, unit_price, total)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  [supplierId, "Purchase Visibility Supplier", productId, "Purchase Visibility Product", 2, 70, 140]
+    (supplier_id, supplier_name, product_id, product_name, quantity, unit_price, total,
+     previous_price, previous_cost_price, applied_price, applied_cost_price, created_product)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  [supplierId, "Purchase Visibility Supplier", productId, "Purchase Visibility Product", 2, 70, 140, 60, 35, 80, 45, 0]
 );
 
 const app = express();
@@ -99,7 +100,7 @@ for (const role of ["staff", "cashier", "accountant"]) {
     assert.equal(body.data.length, 1);
     assert.equal(body.data[0].product_name, "Purchase Visibility Product");
     assert.equal(body.data[0].quantity, 2);
-    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price"]) {
+    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price", "applied_price", "applied_cost_price", "created_product"]) {
       assert.equal(Object.hasOwn(body.data[0], field), false, field);
     }
   });
@@ -110,7 +111,7 @@ for (const role of ["staff", "cashier", "accountant"]) {
     assert.equal(body.success, true);
     assert.equal(body.data.purchases.length, 1);
     assert.equal(body.data.purchases[0].quantity, 2);
-    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price"]) {
+    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price", "applied_price", "applied_cost_price", "created_product"]) {
       assert.equal(Object.hasOwn(body.data.purchases[0], field), false, field);
     }
     assert.equal(Object.hasOwn(body.data.stats, "total"), false);

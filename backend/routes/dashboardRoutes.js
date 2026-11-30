@@ -82,151 +82,108 @@ router.get(
         );
       }
 
-      const products =
-        one(`
+      const data = db.transaction(() => {
+        const products = one(`
           SELECT COUNT(*) total
           FROM products
         `);
 
-      const sales =
-        one(`
+        const sales = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM sales
         `);
 
-      const profit =
-        one(`
+        const profit = one(`
           SELECT IFNULL(SUM(profit),0) total
           FROM sales
         `);
 
-      const purchases =
-        one(`
+        const purchases = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM purchases
         `);
 
-      const stock =
-        one(`
+        const stock = one(`
           SELECT IFNULL(SUM(quantity),0) total
           FROM products
         `);
 
-      const inventoryValue =
-        one(`
+        const inventoryValue = one(`
           SELECT IFNULL(SUM(quantity * cost_price),0) total
           FROM products
         `);
 
-      const low =
-        one(`
+        const low = one(`
           SELECT COUNT(*) total
           FROM products
           WHERE quantity <= min_quantity
         `);
 
-      const customers =
-        one(`
+        const customers = one(`
           SELECT COUNT(*) total
           FROM customers
         `);
 
-      const suppliers =
-        one(`
+        const suppliers = one(`
           SELECT COUNT(*) total
           FROM suppliers
         `);
 
-      const users =
-        one(`
+        const users = one(`
           SELECT COUNT(*) total
           FROM users
         `);
 
-      const installments =
-        one(`
+        const installments = one(`
           SELECT COUNT(*) total
           FROM installments
           WHERE remaining > 0
         `);
 
-      const todaySales =
-        one(`
+        const todaySales = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM sales
-          WHERE date(created_at)=date('now','localtime')
+          WHERE date(created_at,'localtime')=date('now','localtime')
         `);
 
-      const todayProfit =
-        one(`
+        const todayProfit = one(`
           SELECT IFNULL(SUM(profit),0) total
           FROM sales
-          WHERE date(created_at)=date('now','localtime')
+          WHERE date(created_at,'localtime')=date('now','localtime')
         `);
 
-      const monthSales =
-        one(`
+        const monthSales = one(`
           SELECT IFNULL(SUM(total),0) total
           FROM sales
-          WHERE strftime('%Y-%m',created_at)=strftime('%Y-%m','now','localtime')
+          WHERE strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')
         `);
 
-      const monthProfit =
-        one(`
+        const monthProfit = one(`
           SELECT IFNULL(SUM(profit),0) total
           FROM sales
-          WHERE strftime('%Y-%m',created_at)=strftime('%Y-%m','now','localtime')
+          WHERE strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')
         `);
 
-      const data = {
-        success: true,
-        products:
-          val(products),
-        revenue:
-          val(sales),
-        profit:
-          val(profit),
-        purchases:
-          val(purchases),
-        stock:
-          val(stock),
-        inventoryValue:
-          val(
-            inventoryValue
-          ),
-        lowStock:
-          val(low),
-        customers:
-          val(customers),
-        suppliers:
-          val(
-            suppliers
-          ),
-        users:
-          val(users),
-        activeInstallments:
-          val(
-            installments
-          ),
-        todayRevenue:
-          val(
-            todaySales
-          ),
-        todayProfit:
-          val(
-            todayProfit
-          ),
-        monthRevenue:
-          val(
-            monthSales
-          ),
-        monthProfit:
-          val(
-            monthProfit
-          ),
-        netProfit:
-          val(profit)
-      };
+        return {
+          success: true,
+          products: val(products),
+          revenue: val(sales),
+          profit: val(profit),
+          purchases: val(purchases),
+          stock: val(stock),
+          inventoryValue: val(inventoryValue),
+          lowStock: val(low),
+          customers: val(customers),
+          suppliers: val(suppliers),
+          users: val(users),
+          activeInstallments: val(installments),
+          todayRevenue: val(todaySales),
+          todayProfit: val(todayProfit),
+          monthRevenue: val(monthSales),
+          monthProfit: val(monthProfit),
+          netProfit: val(profit)
+        };
+      }).deferred();
 
       statsCache = {
         time: now,
@@ -260,12 +217,13 @@ router.get(
       const rows =
         db.query(`
           SELECT
-            date(created_at) day,
+            date(created_at,'localtime') day,
             IFNULL(SUM(total),0) revenue,
             IFNULL(SUM(profit),0) profit
           FROM sales
-          WHERE date(created_at) >= date('now','-6 day')
-          GROUP BY date(created_at)
+          WHERE date(created_at,'localtime')
+            BETWEEN date('now','localtime','-6 day') AND date('now','localtime')
+          GROUP BY date(created_at,'localtime')
           ORDER BY day ASC
         `);
 

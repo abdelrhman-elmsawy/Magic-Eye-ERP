@@ -135,3 +135,17 @@
 - New purchase rows snapshot the product's previous selling and cost prices. Reversal is allowed only in reverse purchase order, before dependent sales, with sufficient stock, and with a valid snapshot. Legacy purchase rows without snapshots are preserved rather than reversed by guessing.
 - Installment payments now require total = paid + remaining in cent arithmetic. Contract deletion validates and removes an unpaid contract inside one immediate transaction.
 - Endpoint-level tests inject database failures to verify that sale and purchase workflows roll back inventory and financial writes together.
+
+
+## Phase 3 — inventory reversal follow-up
+
+- Purchase records now include both prior and applied product prices. Reversal refuses to overwrite a later manual price/cost edit.
+- A purchase that created a brand-new product can remove that product only when no other sales/purchases exist and its stock is unchanged; otherwise the operation is preserved for manual reconciliation.
+
+
+## Phase 3 — reporting and pagination follow-up
+
+- Dashboard summary queries use one deferred read transaction so related KPIs come from a consistent database snapshot.
+- Today/month totals and seven-day chart grouping convert UTC-stored timestamps to local time consistently; future-dated sales are excluded from the chart interval.
+- Product, sales, purchase, supplier, customer, installment, and user list endpoints now share a bounded pagination normalizer. Invalid/negative/decimal parameters fall back to safe defaults, result limits are capped, and offsets remain within safe-integer bounds.
+- A purchase stores previous and applied product prices plus whether it created the product. Reversal refuses to overwrite subsequent manual pricing or delete a product that has gained dependencies or changed stock.

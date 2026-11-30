@@ -59,9 +59,12 @@ function createPurchase(productId, productName, options = {}) {
   const total = options.total === undefined ? quantity * unitPrice : options.total;
   const previousPrice = options.previousPrice === undefined ? 20 : options.previousPrice;
   const previousCostPrice = options.previousCostPrice === undefined ? 10 : options.previousCostPrice;
+  const appliedPrice = options.appliedPrice === undefined ? 20 : options.appliedPrice;
+  const appliedCostPrice = options.appliedCostPrice === undefined ? 10 : options.appliedCostPrice;
+  const createdProduct = options.createdProduct === undefined ? 0 : options.createdProduct;
   return db.run(
-    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total, previous_price, previous_cost_price) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    [productId, productName, quantity, unitPrice, total, previousPrice, previousCostPrice]
+    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total, previous_price, previous_cost_price, applied_price, applied_cost_price, created_product) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [productId, productName, quantity, unitPrice, total, previousPrice, previousCostPrice, appliedPrice, appliedCostPrice, createdProduct]
   ).lastInsertRowid;
 }
 
@@ -177,8 +180,8 @@ test("purchase creation snapshots previous prices and reversal restores quantity
   assert.equal(created.response.status, 200, JSON.stringify(created.body));
   assert.equal(created.body.total, 75);
   assert.deepEqual(
-    db.get("SELECT previous_price, previous_cost_price FROM purchases WHERE id=?", [created.body.purchaseId]),
-    { previous_price: 20, previous_cost_price: 10 }
+    db.get("SELECT previous_price, previous_cost_price, applied_price, applied_cost_price, created_product FROM purchases WHERE id=?", [created.body.purchaseId]),
+    { previous_price: 20, previous_cost_price: 10, applied_price: 50, applied_cost_price: 25, created_product: 0 }
   );
   assert.deepEqual(
     db.get("SELECT quantity, price, cost_price FROM products WHERE id=?", [productId]),
@@ -315,6 +318,64 @@ test("purchase reversal refuses to clamp stock below zero", async () => {
   assert.equal(result.body.success, false);
   assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [purchaseId]));
   assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 1);
+});
+
+test("purchase reversal refuses to overwrite a price changed after the purchase", async () => {
+  const productId = createProduct("Manual Price Change Widget", { price: 20, costPrice: 10, quantity: 4 });
+  const created = await request("/purchases", "POST", {
+    product_name: "Manual Price Change Widget",
+    quantity: 2,
+    cost_price: 25,
+    price: 50
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+
+  db.run("UPDATE products SET price=?, cost_price=? WHERE id=?", [55, 27, productId]);
+  const result = await request("/purchases/" + created.body.purchaseId, "DELETE");
+  assert.equal(result.response.status, 409);
+  assert.equal(result.body.success, false);
+  assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]));
+  assert.deepEqual(
+    db.get("SELECT quantity, price, cost_price FROM products WHERE id=?", [productId]),
+    { quantity: 6, price: 55, cost_price: 27 }
+  );
+});
+
+test("reversing a pristine purchase-created product removes the new product", async () => {
+  const created = await request("/purchases", "POST", {
+    product_name: "Created By Purchase Widget",
+    quantity: 3,
+    cost_price: 12,
+    price: 24
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  const product = db.get("SELECT id FROM products WHERE name=?", ["Created By Purchase Widget"]);
+  const snapshot = db.get("SELECT created_product, applied_price, applied_cost_price FROM purchases WHERE id=?", [created.body.purchaseId]);
+  assert.deepEqual(snapshot, { created_product: 1, applied_price: 24, applied_cost_price: 12 });
+
+  const reversed = await request("/purchases/" + created.body.purchaseId, "DELETE");
+  assert.equal(reversed.response.status, 200, JSON.stringify(reversed.body));
+  assert.equal(db.get("SELECT id FROM products WHERE id=?", [product.id]), undefined);
+  assert.equal(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]), undefined);
+});
+
+test("reversing a purchase-created product is blocked if its stock was changed later", async () => {
+  const created = await request("/purchases", "POST", {
+    product_name: "Created Stock Changed Widget",
+    quantity: 3,
+    cost_price: 12,
+    price: 24
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  const product = db.get("SELECT id FROM products WHERE name=?", ["Created Stock Changed Widget"]);
+  db.run("UPDATE products SET quantity=quantity+1 WHERE id=?", [product.id]);
+
+  const result = await request("/purchases/" + created.body.purchaseId, "DELETE");
+  assert.equal(result.response.status, 409);
+  assert.equal(result.body.success, false);
+  assert.ok(db.get("SELECT id FROM products WHERE id=?", [product.id]));
+  assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]));
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [product.id]).quantity, 4);
 });
 
 test.after(async () => {

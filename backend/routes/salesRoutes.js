@@ -13,6 +13,7 @@ const admin =
 const logActivity =
   require("../utils/logger");
 const { roundMoney } = require("../utils/money");
+const { getPagination } = require("../utils/pagination");
 
 /* =======================================
    HELPERS
@@ -131,39 +132,7 @@ clean(
 req.query.q
 );
 
-let limit=
-num(
-req.query.limit
-)
-||100;
-
-let page=
-num(
-req.query.page
-)
-||1;
-
-/* validate */
-
-limit=
-Math.max(
-1,
-Math.min(
-500,
-limit
-)
-);
-
-page=
-Math.max(
-1,
-page
-);
-
-const offset=
-(page-1)
-*
-limit;
+const { limit, page, offset } = getPagination(req.query);
 
 let where="";
 

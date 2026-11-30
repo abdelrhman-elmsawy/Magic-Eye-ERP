@@ -10,6 +10,8 @@ const auth =
 const admin =
   require("../middleware/admin");
 
+const { getPagination } = require("../utils/pagination");
+
 /* ==========================================
    HELPERS
 ========================================== */
@@ -41,6 +43,9 @@ function hidePurchaseCosts(row) {
     profit,
     previous_price,
     previous_cost_price,
+    applied_price,
+    applied_cost_price,
+    created_product,
     ...safePurchase
   } = row;
 
@@ -118,25 +123,7 @@ router.get(
         req.query.q
       );
 
-      let limit =
-        num(
-          req.query.limit
-        ) || 100;
-
-      let page =
-        num(
-          req.query.page
-        ) || 1;
-
-      if (limit > 500)
-        limit = 500;
-
-      if (page < 1)
-        page = 1;
-
-      const offset =
-        (page - 1) *
-        limit;
+      const { limit, page, offset } = getPagination(req.query);
 
       let where = "";
       const params = [];

@@ -16,6 +16,8 @@ const fullAdmin =
 const logActivity =
   require("../utils/logger");
 
+const { getPagination } = require("../utils/pagination");
+
 const ROUNDS =
   Number(
     process.env
@@ -134,25 +136,7 @@ router.get(
         req.query.q
       );
 
-      let limit =
-        num(
-          req.query.limit
-        ) || 100;
-
-      let page =
-        num(
-          req.query.page
-        ) || 1;
-
-      if (limit > 500)
-        limit = 500;
-
-      if (page < 1)
-        page = 1;
-
-      const offset =
-        (page - 1) *
-        limit;
+      const { limit, page, offset } = getPagination(req.query);
 
       let where = "";
       const params = [];
