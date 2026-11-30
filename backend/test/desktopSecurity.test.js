@@ -19,7 +19,7 @@ test("rejects encoded traversal, backslash traversal, malformed encoding, and fo
     "magic-eye://erp/%E0%A4%A",
     "magic-eye://other/index.html",
     "https://erp/index.html"
-  ]) assert.throws(() => resolvePackagedAssetPath(buildDirectory, url), url);
+  ]) assert.throws(() => resolvePackagedAssetPath(buildDirectory, url));
 });
 
 test("allows only the configured HTTPS portfolio host for external navigation", () => {
