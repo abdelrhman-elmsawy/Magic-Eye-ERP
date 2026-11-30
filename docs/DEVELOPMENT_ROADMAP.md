@@ -58,7 +58,9 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 - [ ] Consolidate duplicated validation/business rules at the backend boundary.
 - [ ] Standardize API error and pagination contracts without breaking current consumers.
-- [ ] Add transactional workflow tests for POS, purchases, stock, installments, and user administration.
+- [x] Add endpoint-level tests for sale stock deduction/rollback, purchase stock and price snapshots/reversal order, and guarded sale reversal.
+- [x] Validate installment ledger consistency before payments and perform contract deletion inside an immediate transaction.
+- [ ] Add transactional workflow tests for user administration and remaining POS edge cases.
 - [ ] Add query/index improvements only after measuring representative workloads.
 - [ ] Verify reporting totals against source transactions and money-rounding helpers.
 

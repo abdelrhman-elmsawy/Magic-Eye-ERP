@@ -50,6 +50,8 @@ function hidePurchaseCosts(row) {
     subtotal,
     amount,
     profit,
+    previous_price,
+    previous_cost_price,
     ...safePurchase
   } = row;
 
@@ -267,6 +269,8 @@ router.post(
               ]
             );
 
+          const previousPrice = product ? num(product.price) : 0;
+          const previousCostPrice = product ? num(product.cost_price) : 0;
           const nextQuantity =
             num(product?.quantity) +
             quantity;
@@ -342,9 +346,11 @@ router.post(
               supplier_name,
               quantity,
               unit_price,
-              total
+              total,
+              previous_price,
+              previous_cost_price
             )
-            VALUES (?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?)
             `,
             [
               supplierId,
@@ -353,7 +359,9 @@ router.post(
               supplierName,
               quantity,
               costPrice,
-              total
+              total,
+              previousPrice,
+              previousCostPrice
             ]
           );
 
@@ -410,135 +418,160 @@ router.delete(
   admin,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const item =
-        getPurchase(id);
-
-      if (!item) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "Purchase not found"
-        });
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid purchase id" });
       }
 
-      const trx =
-        db.transaction(() => {
-          const laterSales =
-            db.get(
-              `
-              SELECT EXISTS(
-                SELECT 1
-                FROM sales
-                WHERE (product_id=? OR LOWER(product_name)=LOWER(?))
-                  AND created_at >= ?
-              ) AS exists_after_purchase
-              `,
-              [
-                item.product_id || -1,
-                item.product_name,
-                item.created_at || ""
-              ]
-            );
+      const result = db.transaction(() => {
+        const item = getPurchase(id);
+        if (!item) {
+          return { error: { status: 404, message: "Purchase not found" } };
+        }
+        if (
+          item.previous_price === null ||
+          item.previous_price === undefined ||
+          item.previous_cost_price === null ||
+          item.previous_cost_price === undefined
+        ) {
+          return {
+            error: {
+              status: 409,
+              message: "This older purchase has no previous-price snapshot and cannot be safely reversed"
+            }
+          };
+        }
 
-          if (laterSales.exists_after_purchase) {
-            return false;
-          }
+        const previousPrice = Number(item.previous_price);
+        const previousCostPrice = Number(item.previous_cost_price);
+        const quantity = Number(item.quantity);
+        if (
+          !Number.isFinite(previousPrice) ||
+          !Number.isFinite(previousCostPrice) ||
+          previousPrice < 0 ||
+          previousCostPrice < 0 ||
+          !Number.isFinite(quantity) ||
+          quantity <= 0
+        ) {
+          return {
+            error: {
+              status: 409,
+              message: "Purchase data is incomplete; the record was preserved"
+            }
+          };
+        }
 
-          const product =
-            (item.product_id
-              ? db.get(
-                  `
-                  SELECT *
-                  FROM products
-                  WHERE id=?
-                  LIMIT 1
-                  `,
-                  [item.product_id]
-                )
-              : null) ||
-            db.get(
-              `
-              SELECT *
-              FROM products
-              WHERE LOWER(name)=LOWER(?)
-              LIMIT 1
-              `,
-              [
-                item.product_name
-              ]
-            );
-
-          if (product) {
-            const newQty =
-              Math.max(
-                0,
-                num(
-                  product.quantity
-                ) -
-                  num(
-                    item.quantity
-                  )
-              );
-
-            db.run(
-              `
-              UPDATE products
-              SET quantity=?
-              WHERE id=?
-              `,
-              [
-                newQty,
-                product.id
-              ]
-            );
-          }
-
-          db.run(
-            `
-            DELETE FROM purchases
-            WHERE id=?
-            `,
-            [id]
+        const product = (item.product_id
+          ? db.get("SELECT * FROM products WHERE id=? LIMIT 1", [item.product_id])
+          : null) || db.get(
+            "SELECT * FROM products WHERE LOWER(name)=LOWER(?) LIMIT 1",
+            [item.product_name]
           );
-          return true;
-        }).immediate;
+        if (!product) {
+          return {
+            error: {
+              status: 409,
+              message: "The purchased product no longer exists; the purchase was preserved"
+            }
+          };
+        }
 
-      if (!trx()) {
-        return res.status(409).json({
+        const relatedSale = db.get(
+          `
+          SELECT EXISTS(
+            SELECT 1
+            FROM sales
+            WHERE (product_id=? OR LOWER(product_name)=LOWER(?))
+              AND created_at >= ?
+          ) AS exists_after_purchase
+          `,
+          [product.id, item.product_name, item.created_at || ""]
+        );
+        if (relatedSale.exists_after_purchase) {
+          return {
+            error: {
+              status: 409,
+              message: "Cannot reverse a purchase with sales recorded at or after it; reverse dependent sales first"
+            }
+          };
+        }
+
+        const laterPurchase = db.get(
+          `
+          SELECT EXISTS(
+            SELECT 1
+            FROM purchases
+            WHERE id > ?
+              AND (product_id=? OR LOWER(product_name)=LOWER(?))
+          ) AS exists_after_purchase
+          `,
+          [id, product.id, item.product_name]
+        );
+        if (laterPurchase.exists_after_purchase) {
+          return {
+            error: {
+              status: 409,
+              message: "Reverse later purchases for this product first"
+            }
+          };
+        }
+
+        const currentQuantity = Number(product.quantity);
+        if (
+          !Number.isFinite(currentQuantity) ||
+          currentQuantity < quantity ||
+          currentQuantity > 999999
+        ) {
+          return {
+            error: {
+              status: 409,
+              message: "Current stock is insufficient to reverse this purchase safely"
+            }
+          };
+        }
+
+        const stockUpdate = db.run(
+          `
+          UPDATE products
+          SET quantity=quantity-?, price=?, cost_price=?
+          WHERE id=? AND quantity>=? AND quantity<=999999
+          `,
+          [quantity, previousPrice, previousCostPrice, product.id, quantity]
+        );
+        if (stockUpdate.changes !== 1) {
+          return {
+            error: {
+              status: 409,
+              message: "Stock changed while reversing the purchase. Refresh and try again."
+            }
+          };
+        }
+
+        const deletion = db.run("DELETE FROM purchases WHERE id=?", [id]);
+        if (deletion.changes !== 1) {
+          const error = new Error("Purchase could not be removed after stock restoration");
+          error.status = 409;
+          throw error;
+        }
+        return { productName: item.product_name };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
           success: false,
-          message:
-            "Cannot delete this purchase while later sales exist; delete those sales first"
+          message: result.error.message
         });
       }
-
-      logActivity(
-        req.user,
-        "DELETE_PURCHASE",
-        `Purchase ${id}`,
-        req.ip
-      );
-
+      logActivity(req.user, "DELETE_PURCHASE", "Purchase " + id + " - " + (result.productName || ""), req.ip);
       emit(req);
-
-      return res.json({
-        success: true,
-        message:
-          "Purchase deleted successfully"
-      });
-    } catch (err) {
-      console.error("Delete purchase error:", err);
-      return res.status(500).json({
+      return res.json({ success: true, message: "Purchase reversed successfully" });
+    } catch (error) {
+      return res.status(error.status || 500).json({
         success: false,
-        message:
-          "Failed to delete purchase"
+        message: error.status ? error.message : "Failed to reverse purchase"
       });
     }
   }
 );
-
 module.exports =
   router;

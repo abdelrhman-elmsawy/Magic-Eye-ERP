@@ -126,3 +126,12 @@
 3. Decide and design the actual multi-branch data model before exposing branch selection as an operational control.
 4. Complete frontend component/UI inventory and CSS/token review.
 5. Add focused regression tests for any further confirmed workflow defects.
+
+
+## Phase 3 — transactional workflow hardening
+
+- Sale creation now resolves the selected customer and conditionally decrements stock inside one immediate transaction; a failed sale insert rolls the stock change back.
+- Sale deletion re-reads the sale in an immediate transaction and refuses to restore stock beyond the supported quantity ceiling or when the product record is missing.
+- New purchase rows snapshot the product's previous selling and cost prices. Reversal is allowed only in reverse purchase order, before dependent sales, with sufficient stock, and with a valid snapshot. Legacy purchase rows without snapshots are preserved rather than reversed by guessing.
+- Installment payments now require total = paid + remaining in cent arithmetic. Contract deletion validates and removes an unpaid contract inside one immediate transaction.
+- Endpoint-level tests inject database failures to verify that sale and purchase workflows roll back inventory and financial writes together.

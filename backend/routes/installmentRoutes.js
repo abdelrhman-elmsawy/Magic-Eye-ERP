@@ -401,77 +401,79 @@ router.delete(
   admin,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const item =
-        getItem(id);
-
-      if (!item) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message:
-              "Installment not found"
-          });
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid installment id" });
       }
 
-      let totalCents;
-      let paidCents;
-      let remainingCents;
-      try {
-        totalCents = toCents(item.total);
-        paidCents = toCents(item.paid ?? 0);
-        remainingCents = toCents(item.remaining);
-      } catch {
-        return res.status(409).json({
+      const result = db.transaction(() => {
+        const item = getItem(id);
+        if (!item) {
+          return { error: { status: 404, message: "Installment not found" } };
+        }
+
+        let totalCents;
+        let paidCents;
+        let remainingCents;
+        try {
+          totalCents = toCents(item.total);
+          paidCents = toCents(item.paid ?? 0);
+          remainingCents = toCents(item.remaining);
+        } catch {
+          return {
+            error: {
+              status: 409,
+              message: "Cannot delete an installment with an invalid financial balance"
+            }
+          };
+        }
+
+        if (totalCents <= 0 || paidCents !== 0 || remainingCents !== totalCents) {
+          return {
+            error: {
+              status: 409,
+              message: "Cannot delete an installment with payments or an inconsistent balance. Preserve the financial record and use an adjustment workflow."
+            }
+          };
+        }
+
+        const deletion = db.run(
+          `
+          DELETE FROM installments
+          WHERE id=?
+            AND CAST(ROUND(paid * 100) AS INTEGER)=0
+            AND CAST(ROUND(remaining * 100) AS INTEGER)=CAST(ROUND(total * 100) AS INTEGER)
+          `,
+          [id]
+        );
+        if (deletion.changes !== 1) {
+          return {
+            error: {
+              status: 409,
+              message: "Installment balance changed. Refresh and try again."
+            }
+          };
+        }
+        return { deleted: true };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
           success: false,
-          message: "Cannot delete an installment with an invalid financial balance"
+          message: result.error.message
         });
       }
 
-      if (paidCents !== 0 || remainingCents !== totalCents) {
-        return res.status(409).json({
-          success: false,
-          message: "Cannot delete an installment with recorded payments. Preserve the financial record and use an adjustment workflow."
-        });
-      }
-
-      db.run(
-        `
-        DELETE FROM installments
-        WHERE id=?
-        `,
-        [id]
-      );
-
-      logActivity( // Use centralized logger
-        req.user,
-        "DELETE_INSTALLMENT",
-        `ID ${id}`,
-        req.ip
-      );
-
+      logActivity(req.user, "DELETE_INSTALLMENT", "ID " + id, req.ip);
       emit(req);
-
-      return res.json({
-        success: true,
-        message:
-          "Installment deleted successfully"
+      return res.json({ success: true, message: "Installment deleted successfully" });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to delete installment"
       });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to delete installment"
-        });
     }
   }
 );
-
 module.exports =
   router;

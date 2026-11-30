@@ -273,24 +273,15 @@ message:
 router.post(
 "/sell",
 auth,
-
 (req,res)=>{
-
 try{
+const id = Number(req.body.id);
+const quantity = Number(req.body.quantity);
 
-const id=
-num(
-req.body.id
-);
-
-const quantity =
-  Number(req.body.quantity);
-
-if (
-  !Number.isFinite(quantity) ||
-  quantity <= 0 ||
-  quantity > 10000
-) {
+if (!Number.isSafeInteger(id) || id <= 0) {
+  return res.status(400).json({ success: false, message: "Invalid product id" });
+}
+if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 10000) {
   return res.status(400).json({
     success: false,
     message: "Quantity must be a number greater than 0 and no more than 10000"
@@ -298,393 +289,181 @@ if (
 }
 
 const requestedCustomerName = clean(req.body.customer_name) || "Cash";
-const customerIdentity = resolveCustomerIdentity(req.body.customer_id, requestedCustomerName);
-const customer = customerIdentity.name;
+const result = db.transaction(() => {
+  const fresh = getProduct(id);
+  if (!fresh) {
+    const error = new Error("Product not found");
+    error.status = 404;
+    throw error;
+  }
+  if (Number(fresh.is_active) === 0) {
+    const error = new Error("Product unavailable");
+    error.status = 400;
+    throw error;
+  }
 
-const item=
-getProduct(
-id
-);
+  const availableQuantity = Number(fresh.quantity);
+  if (!Number.isFinite(availableQuantity) || availableQuantity < quantity) {
+    const error = new Error("Insufficient stock");
+    error.status = 409;
+    throw error;
+  }
 
-if(
-!item
-){
+  const customerIdentity = resolveCustomerIdentity(
+    req.body.customer_id,
+    requestedCustomerName
+  );
+  const unitPrice = Number(fresh.price);
+  const cost = Number(fresh.cost_price);
+  if (!Number.isFinite(unitPrice) || !Number.isFinite(cost) || unitPrice < 0 || cost < 0) {
+    const error = new Error("Invalid pricing");
+    error.status = 409;
+    throw error;
+  }
 
-return res
-.status(404)
-.json({
+  const total = roundMoney(unitPrice * quantity);
+  const profit = roundMoney((unitPrice - cost) * quantity);
+  const stockUpdate = db.run(
+    "UPDATE products SET quantity=quantity-? WHERE id=? AND quantity>=? AND quantity<=999999",
+    [quantity, id, quantity]
+  );
+  if (stockUpdate.changes !== 1) {
+    const error = new Error("Stock changed while recording the sale. Refresh and try again.");
+    error.status = 409;
+    throw error;
+  }
 
-success:false,
+  const info = db.run(
+    `
+    INSERT INTO sales
+    (
+      product_id, customer_id, product_name, customer_name,
+      quantity, unit_price, total, profit, created_by
+    )
+    VALUES (?,?,?,?,?,?,?,?,?)
+    `,
+    [
+      fresh.id,
+      customerIdentity.id,
+      fresh.name,
+      customerIdentity.name,
+      quantity,
+      unitPrice,
+      total,
+      profit,
+      req.user.id
+    ]
+  );
+  return { info, total, profit, name: fresh.name };
+}).immediate();
 
-message:
-"Product not found"
-
-});
-
-}
-
-if(
-
-Number(
-item.is_active
-)===0
-
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Product unavailable"
-
-});
-
-}
-
-const trx=
-db.transaction(
-()=>{
-
-const fresh=
-getProduct(
-id
-);
-
-if(
-
-num(
-fresh.quantity
-)
-<
-quantity
-
-){
-
-throw new Error(
-"Insufficient stock"
-);
-
-}
-
-const unitPrice=
-num(
-fresh.price
-);
-
-const cost=
-num(
-fresh.cost_price
-);
-
-if(
-
-unitPrice<0 ||
-
-cost<0
-
-){
-
-throw new Error(
-"Invalid pricing"
-);
-
-}
-
-const total = roundMoney(unitPrice * quantity);
-
-const profit = roundMoney((unitPrice - cost) * quantity);
-
-db.run(
-
-`
-UPDATE products
-SET quantity=
-quantity-?
-WHERE id=?
-`,
-
-[
-quantity,
-id
-]
-
-);
-
-const info=
-db.run(
-
-`
-INSERT INTO sales
-(
-product_id,
-customer_id,
-product_name,
-customer_name,
-quantity,
-unit_price,
-total,
-profit,
-created_by
-)
-
-VALUES
-(?,?,?,?,?,?,?,?,?)
-`,
-
-[
-fresh.id,
-customerIdentity.id,
-fresh.name,
-customer,
-quantity,
-unitPrice,
-total,
-profit,
-req.user.id
-]
-
-);
-
-return{
-
-info,
-
-total,
-
-profit,
-
-name:
-fresh.name
-
-};
-
-}
-
-);
-
-const result=
-trx.immediate();
-
-logActivity(
-
-req.user,
-
-"NEW_SALE",
-
-`${result.name} x${quantity}`,
-
-req.ip
-
-);
-
+logActivity(req.user, "NEW_SALE", result.name + " x" + quantity, req.ip);
 emit(req);
-
-return res
-.json({
-
-success:true,
-
-saleId:
-result.info
-.lastInsertRowid,
-
-total:
-result.total,
-
-...(canViewProfit(req.user.role)
-  ? { profit: result.profit }
-  : {})
-
+return res.json({
+  success: true,
+  saleId: result.info.lastInsertRowid,
+  total: result.total,
+  ...(canViewProfit(req.user.role) ? { profit: result.profit } : {})
 });
-
-}
-catch(err){
-
-console.error(
-"Sale error:",
-err
-);
-
-return res
-.status(err.status || 400)
-.json({
-
-success:false,
-
-message:
-err.message
-||
-"Sale failed"
-
+} catch(error) {
+return res.status(error.status || 500).json({
+  success: false,
+  message: error.status ? error.message : "Sale failed"
 });
-
 }
-
 }
-
 );
-
-/* =======================================
-   DELETE SALE
-======================================= */
-
 router.delete(
 "/:id",
 auth,
 admin,
-
 (req,res)=>{
-
 try{
-
-const id=
-num(
-req.params.id
-);
-
-const sale=
-getSale(
-id
-);
-
-if(
-!sale
-){
-
-return res
-.status(404)
-.json({
-
-success:false,
-
-message:
-"Sale not found"
-
-});
-
+const id = Number(req.params.id);
+if (!Number.isSafeInteger(id) || id <= 0) {
+  return res.status(400).json({ success: false, message: "Invalid sale id" });
 }
 
-const canDelete=
+const result = db.transaction(() => {
+  const sale = getSale(id);
+  if (!sale) return { error: { status: 404, message: "Sale not found" } };
+  if (!req.isAdmin && req.user.id !== sale.created_by) {
+    return { error: { status: 403, message: "Forbidden" } };
+  }
 
-req.isAdmin ||
+  const quantity = Number(sale.quantity);
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return { error: { status: 409, message: "Sale quantity is invalid; stock was not changed" } };
+  }
 
-req.user.id===
-sale.created_by;
+  let product = sale.product_id ? getProduct(sale.product_id) : null;
+  if (!product) {
+    product = db.get(
+      "SELECT * FROM products WHERE LOWER(name)=LOWER(?) LIMIT 1",
+      [sale.product_name]
+    );
+  }
+  if (!product) {
+    return {
+      error: {
+        status: 409,
+        message: "The original product no longer exists; the sale was preserved"
+      }
+    };
+  }
 
-if(
-!canDelete
-){
+  const currentQuantity = Number(product.quantity);
+  if (
+    !Number.isFinite(currentQuantity) ||
+    currentQuantity < 0 ||
+    currentQuantity + quantity > 999999
+  ) {
+    return {
+      error: {
+        status: 409,
+        message: "Restoring this sale would exceed the maximum stock quantity"
+      }
+    };
+  }
 
-return res
-.status(403)
-.json({
+  const stockUpdate = db.run(
+    "UPDATE products SET quantity=quantity+? WHERE id=? AND quantity>=0 AND quantity+?<=999999",
+    [quantity, product.id, quantity]
+  );
+  if (stockUpdate.changes !== 1) {
+    return {
+      error: {
+        status: 409,
+        message: "Stock changed while deleting the sale. Refresh and try again."
+      }
+    };
+  }
 
-success:false,
+  const deletion = db.run("DELETE FROM sales WHERE id=?", [id]);
+  if (deletion.changes !== 1) {
+    const error = new Error("Sale could not be deleted after stock restoration");
+    error.status = 409;
+    throw error;
+  }
+  return { productName: sale.product_name };
+}).immediate();
 
-message:
-"Forbidden"
-
-});
-
+if (result.error) {
+  return res.status(result.error.status).json({
+    success: false,
+    message: result.error.message
+  });
 }
-
-const trx=
-db.transaction(
-()=>{
-
-if(
-sale.product_id
-){
-
-db.run(
-
-`
-UPDATE products
-SET quantity=
-quantity+?
-WHERE id=?
-`,
-
-[
-num(
-sale.quantity
-),
-sale.product_id
-]
-
-);
-
-}
-
-db.run(
-
-`
-DELETE
-FROM sales
-WHERE id=?
-`,
-
-[id]
-
-);
-
-}
-
-);
-
-trx();
-
-logActivity(
-
-req.user,
-
-"DELETE_SALE",
-
-`Sale ${id}`,
-
-req.ip
-
-);
-
+logActivity(req.user, "DELETE_SALE", "Sale " + id + " - " + (result.productName || ""), req.ip);
 emit(req);
-
-return res
-.json({
-
-success:true,
-
-message:
-"Sale deleted successfully"
-
+return res.json({ success: true, message: "Sale deleted successfully" });
+} catch(error) {
+return res.status(error.status || 500).json({
+  success: false,
+  message: error.status ? error.message : "Failed to delete sale"
 });
-
 }
-catch(err){
-
-console.error(
-"Delete sale error:",
-err
+}
 );
-
-return res
-.status(500)
-.json({
-
-success:false,
-
-message:
-"Failed to delete sale"
-
-});
-
-}
-
-}
-
-);
-
 module.exports =
 router;

@@ -99,7 +99,7 @@ for (const role of ["staff", "cashier", "accountant"]) {
     assert.equal(body.data.length, 1);
     assert.equal(body.data[0].product_name, "Purchase Visibility Product");
     assert.equal(body.data[0].quantity, 2);
-    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit"]) {
+    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price"]) {
       assert.equal(Object.hasOwn(body.data[0], field), false, field);
     }
   });
@@ -110,7 +110,7 @@ for (const role of ["staff", "cashier", "accountant"]) {
     assert.equal(body.success, true);
     assert.equal(body.data.purchases.length, 1);
     assert.equal(body.data.purchases[0].quantity, 2);
-    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit"]) {
+    for (const field of ["unit_price", "total", "cost_price", "price", "purchase_price", "subtotal", "amount", "profit", "previous_price", "previous_cost_price"]) {
       assert.equal(Object.hasOwn(body.data.purchases[0], field), false, field);
     }
     assert.equal(Object.hasOwn(body.data.stats, "total"), false);
