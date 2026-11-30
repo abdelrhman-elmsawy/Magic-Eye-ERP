@@ -34,12 +34,11 @@
 
 ## Initial findings and investigation queue
 
-### Medium — inconsistent initial language fallback
+### Resolved in this branch — inconsistent initial language fallback
 
-- `src/index.js` initializes language to Arabic when no preference exists.
-- `src/App.js` independently initializes language to English when no preference exists.
-- This creates two competing first-run defaults and can cause a language/RTL layout transition during startup.
-- Next action: define one shared default and test first launch with empty localStorage in both browser and Electron.
+- Baseline `src/index.js` initialized language to Arabic while `src/App.js` independently initialized it to English when no preference existed.
+- Updated `src/App.js` to use Arabic as its fallback, matching the existing boot behavior in `src/index.js` and preserving any saved user preference.
+- Verification still required: run the production build and test first launch with empty localStorage in browser and Electron. This change has not yet been runtime-tested.
 
 ### Medium — duplicate top-level error-boundary wrapping
 
