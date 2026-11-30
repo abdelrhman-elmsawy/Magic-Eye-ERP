@@ -106,10 +106,10 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [ ] Profile startup and renderer performance on Windows.
 - [x] Add a shared, unit-tested packaged protocol path resolver and strict external-navigation allowlist; verify malformed, encoded traversal, backslash traversal, origin, and valid asset cases.
 - [ ] Verify the packaged protocol against a built Windows installer on a clean Windows machine.
-- [ ] Test backend child-process failure/restart/shutdown scenarios.
+- [x] Add a bounded backend child-process supervisor with delayed restart attempts, health-confirmed retry-budget reset, and graceful-to-forced shutdown.
 - [ ] Validate file dialogs, printing, export, backup location, and update-over-existing-install behavior.
 - [x] Keep the preload surface read-only and minimal; no renderer-to-main IPC is exposed.
-- [ ] Add lifecycle tests for backend child-process failure, restart, and graceful/forced shutdown.
+- [x] Add deterministic lifecycle regression tests for unexpected exit, non-overlapping restart, retry exhaustion, graceful shutdown, and forced termination.
 
 ## Phase 7 — Product experience and new capabilities
 
