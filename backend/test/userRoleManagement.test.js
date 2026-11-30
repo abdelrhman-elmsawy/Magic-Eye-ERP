@@ -31,6 +31,24 @@ const managerToken = jwt.sign(
   { algorithm: "HS256", expiresIn: "1h" }
 );
 
+db.run(
+  "INSERT INTO branches (id, code, name, is_active, is_default) VALUES (2, 'USER-TEST-2', 'User Test Branch 2', 1, 0)"
+);
+const branchTwoUserId = db.run(
+  "INSERT INTO users (username,password,role,branch_id,is_active) VALUES (?,?,?,?,1)",
+  ["branch_two_staff", "unused", "staff", 2]
+).lastInsertRowid;
+const ownerId = db.run(
+  "INSERT INTO users (username,password,role,branch_id,is_active) VALUES (?,?,?,?,1)",
+  ["role_management_owner", "unused", "owner", 1]
+).lastInsertRowid;
+const ownerRow = db.get("SELECT id,token_version FROM users WHERE id=?", [ownerId]);
+const ownerToken = jwt.sign(
+  { id: ownerRow.id, token_version: Number(ownerRow.token_version || 0) },
+  process.env.JWT_SECRET,
+  { algorithm: "HS256", expiresIn: "1h" }
+);
+
 const app = express();
 app.use(express.json());
 app.use("/api/users", require("../routes/userRoutes"));
@@ -45,11 +63,12 @@ test.before(async () => {
   baseUrl = "http://127.0.0.1:" + server.address().port + "/api/users";
 });
 
-async function request(method, path, token, body) {
+async function request(method, path, token, body, branchId) {
   const response = await fetch(baseUrl + path, {
     method,
     headers: {
       authorization: "Bearer " + token,
+      ...(branchId === undefined ? {} : { "X-Branch-Id": String(branchId) }),
       ...(body ? { "content-type": "application/json" } : {})
     },
     ...(body ? { body: JSON.stringify(body) } : {})
@@ -113,6 +132,59 @@ test("unsupported role update is rejected without changing the existing role", a
 
 test("manager cannot access full-admin user-management routes", async () => {
   const result = await request("GET", "/", managerToken);
+  assert.equal(result.response.status, 403);
+});
+
+
+test("local administrators list and manage users only inside their own branch", async () => {
+  const listed = await request("GET", "/", adminToken);
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.body.data.some((row) => row.id === branchTwoUserId), false);
+
+  const update = await request("PUT", "/" + branchTwoUserId, adminToken, { role: "manager" });
+  assert.equal(update.response.status, 404);
+  assert.equal(db.get("SELECT role FROM users WHERE id=?", [branchTwoUserId]).role, "staff");
+
+  const password = await request("PUT", "/" + branchTwoUserId + "/password", adminToken, {
+    password: "ChangedPassword123"
+  });
+  assert.equal(password.response.status, 404);
+
+  const deletion = await request("DELETE", "/" + branchTwoUserId, adminToken);
+  assert.equal(deletion.response.status, 404);
+  assert.equal(db.get("SELECT is_active FROM users WHERE id=?", [branchTwoUserId]).is_active, 1);
+});
+
+test("local administrators cannot create users in another branch by changing branch_id", async () => {
+  const result = await request("POST", "/", adminToken, {
+    username: "admin_cross_branch",
+    password: "TestPassword123",
+    role: "staff",
+    branch_id: 2
+  });
+  assert.equal(result.response.status, 403);
+  assert.equal(db.get("SELECT id FROM users WHERE username=?", ["admin_cross_branch"]), undefined);
+});
+
+test("owners can create users in an active branch and select that branch for listing", async () => {
+  const created = await request("POST", "/", ownerToken, {
+    username: "owner_branch_two",
+    password: "TestPassword123",
+    role: "staff",
+    branch_id: 2
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  const saved = db.get("SELECT branch_id FROM users WHERE username=?", ["owner_branch_two"]);
+  assert.equal(saved.branch_id, 2);
+
+  const branchList = await request("GET", "/", ownerToken, undefined, 2);
+  assert.equal(branchList.response.status, 200);
+  assert.ok(branchList.body.data.some((row) => row.username === "owner_branch_two"));
+  assert.equal(branchList.body.data.some((row) => row.username === process.env.ADMIN_USER), false);
+});
+
+test("local administrators cannot switch the user list with a branch header", async () => {
+  const result = await request("GET", "/", adminToken, undefined, 2);
   assert.equal(result.response.status, 403);
 });
 

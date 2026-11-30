@@ -41,15 +41,15 @@ const adminToken = tokenFor(admin.id);
 const staffToken = tokenFor(staffId);
 
 db.run(
-  "INSERT INTO products (name, price, cost_price, quantity, min_quantity) VALUES (?, ?, ?, ?, ?)",
+  "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, ?, ?, ?, ?, 1)",
   ["Report Visibility Product", 80, 45, 7, 1]
 );
 db.run(
-  "INSERT INTO purchases (product_name, quantity, unit_price, total) VALUES (?, ?, ?, ?)",
+  "INSERT INTO purchases (product_name, quantity, unit_price, total, branch_id) VALUES (?, ?, ?, ?, 1)",
   ["Report Visibility Product", 2, 45, 90]
 );
 db.run(
-  "INSERT INTO sales (product_name, customer_name, quantity, unit_price, total, profit, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "INSERT INTO sales (product_name, customer_name, quantity, unit_price, total, profit, created_by, branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
   ["Report Visibility Product", "Cash", 1, 80, 80, 35, admin.id]
 );
 
@@ -104,8 +104,8 @@ test("staff report chart omits profit while administrators retain it", async () 
 
 test("sales chart excludes future-dated sales from the seven-day window", async () => {
   db.run(
-    `INSERT INTO sales (product_name, customer_name, quantity, unit_price, total, profit, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','+1 day'))`,
+    `INSERT INTO sales (product_name, customer_name, quantity, unit_price, total, profit, created_by, created_at, branch_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','+1 day'), 1)`,
     ["Future Report Product", "Cash", 1, 999, 999, 888, admin.id]
   );
   const futureDay = db.get("SELECT date(datetime('now','+1 day'),'localtime') AS day").day;
