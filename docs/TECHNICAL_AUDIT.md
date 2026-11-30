@@ -78,10 +78,19 @@
 - Windows installer/portable build: not executed in this session.
 - No test or build is reported as passing without execution evidence.
 
+## Phase 1 — confirmed defect fixed in this branch
+
+### Critical — installment contract creation used invalid SQL
+
+- The INSERT column list contained JavaScript expressions (`fromCents(totalCents)`, etc.) instead of SQLite column names, and the bound values referenced an undefined `remaining` variable.
+- Corrected the column list to `total`, `paid`, and `remaining`; converted validated integer-cent values to decimal amounts in the bound parameter list.
+- Added `backend/test/installmentCreate.test.js` to exercise the authenticated HTTP endpoint, persisted monetary balances, and rejection of an initial payment above the contract total.
+- The change is committed to the isolated feature branch. Automated execution is still pending; no passing test claim is made until CI reports a result.
+
 ## Immediate next actions
 
-1. Complete frontend component/UI inventory and CSS/token review.
-2. Complete backend route authorization and financial transaction review.
-3. Run existing CI on the feature branch via a pull request before merging.
-4. Add focused tests for the language-default issue and any confirmed workflow defects.
-5. Start UI improvements only after the baseline and affected workflows are captured.
+1. Run CI for the feature branch and repair any failures caused by the new regression test or the current branch state.
+2. Continue backend route authorization and financial transaction review.
+3. Complete frontend component/UI inventory and CSS/token review.
+4. Add focused regression tests for any further confirmed workflow defects.
+5. Start larger UI improvements only after the baseline and affected workflows are captured.
