@@ -290,7 +290,7 @@ test("legacy purchases without snapshots cannot be reversed by guessing", async 
     quantity: 5
   });
   const legacyId = db.run(
-    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total, branch_id) VALUES (?, ?, ?, ?, ?, 1)",
     [productId, "Legacy Purchase Widget", 2, 22, 44]
   ).lastInsertRowid;
 

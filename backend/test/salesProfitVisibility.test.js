@@ -40,12 +40,12 @@ function makeToken(userId) {
 const adminToken = makeToken(adminUser.id);
 const staffToken = makeToken(staffId);
 const productId = db.run(
-  "INSERT INTO products (name, price, cost_price, quantity, min_quantity) VALUES (?, ?, ?, ?, ?)",
+  "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, ?, ?, ?, ?, 1)",
   ["Visibility Test Product", 50, 30, 5, 0]
 ).lastInsertRowid;
 
 db.run(
-  "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+  "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, created_by, branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
   [productId, "Visibility Test Product", "Cash", 1, 50, 50, 20, adminUser.id]
 );
 
