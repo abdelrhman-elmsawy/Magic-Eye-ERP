@@ -48,7 +48,7 @@ function createProduct(name, options = {}) {
   const costPrice = options.costPrice === undefined ? 10 : options.costPrice;
   const quantity = options.quantity === undefined ? 5 : options.quantity;
   return db.run(
-    "INSERT INTO products (name, price, cost_price, quantity, min_quantity) VALUES (?, ?, ?, ?, 0)",
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, ?, ?, ?, 0, 1)",
     [name, price, costPrice, quantity]
   ).lastInsertRowid;
 }
@@ -63,14 +63,14 @@ function createPurchase(productId, productName, options = {}) {
   const appliedCostPrice = options.appliedCostPrice === undefined ? 10 : options.appliedCostPrice;
   const createdProduct = options.createdProduct === undefined ? 0 : options.createdProduct;
   return db.run(
-    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total, previous_price, previous_cost_price, applied_price, applied_cost_price, created_product) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO purchases (product_id, product_name, quantity, unit_price, total, previous_price, previous_cost_price, applied_price, applied_cost_price, created_product, branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
     [productId, productName, quantity, unitPrice, total, previousPrice, previousCostPrice, appliedPrice, appliedCostPrice, createdProduct]
   ).lastInsertRowid;
 }
 
 function createSale(productId, productName, quantity = 1) {
   return db.run(
-    "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, created_by) VALUES (?, ?, 'Cash', ?, 20, ?, 10, ?)",
+    "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, created_by, branch_id) VALUES (?, ?, 'Cash', ?, 20, ?, 10, ?, 1)",
     [productId, productName, quantity, 20 * quantity, adminUser.id]
   ).lastInsertRowid;
 }
