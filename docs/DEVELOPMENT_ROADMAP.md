@@ -25,6 +25,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 **Priority: Critical / High**
 
+- [x] Repair the confirmed installment-contract INSERT defect and add an authenticated HTTP regression test for monetary persistence and overpayment rejection. CI execution is pending.
 - [ ] Build a route-by-role-by-branch authorization matrix and add denial tests.
 - [ ] Trace sale, purchase, stock, installment, and customer-history mutations for transaction boundaries and rollback.
 - [ ] Verify backup/restore, migration interruption, and upgrade compatibility using disposable database fixtures.
