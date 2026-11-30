@@ -126,8 +126,12 @@ const ROUTES = [
       Dashboard,
 
     props: (
-      stats
+      stats,
+      actions,
+      user
     ) => ({
+      user,
+
       products:
         stats.products,
 
