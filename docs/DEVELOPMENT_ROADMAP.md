@@ -2,7 +2,7 @@
 
 ## Working branch
 
-`feature/major-product-evolution` — created from baseline `main` commit `39a57511a6f30926249cea78edb2a7b4aee484b5`. All product-evolution changes belong here. No merge, release, or deployment is authorized by this roadmap.
+Phase 1 was merged to `main` via PR #7. Phase 2 work is isolated on `feature/phase-2-ui-ux-system`, created from the merged main commit.
 
 ## Delivery model
 
@@ -19,7 +19,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Record initial technical and security findings.
 - [ ] Complete component/UI/CSS inventory.
 - [ ] Trace every critical business workflow end-to-end.
-- [ ] Obtain actual CI test/build results for this branch.
+- [x] Obtain CI test/build evidence for the Phase 1 merge: 40/40 backend tests passed, frontend build passed, and npm audits reported zero known vulnerabilities. Windows packaging and CodeQL report artifact status are tracked separately.
 
 ## Phase 1 — Stabilization and safety
 
@@ -27,6 +27,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 - [x] Repair the confirmed installment-contract INSERT defect and add an authenticated HTTP regression test for monetary persistence and overpayment rejection. CI execution is pending.
 - [ ] Build a route-by-role authorization matrix and add denial tests.
+- [x] Filter report aggregate and chart profit/cost fields from staff responses, including role-aware projection of the shared stats cache; add regression tests.
 - [ ] Design a real multi-branch data model: branch registry, operational-record ownership, query scoping, legacy-record assignment, and cross-branch denial tests. Do not treat the current user.branch_id or local selector as isolation.
 - [x] Prevent staff from receiving sales profit fields in list/create API responses; hide the same fields in the Sales UI and add regression coverage. CI execution is pending.
 - [x] Fix numeric validation so every declared product field is checked, non-finite values are rejected, and product price inputs fit safe cent arithmetic; add middleware regression tests. CI execution is pending.
@@ -43,9 +44,10 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 - [x] Align the App language fallback with the existing Arabic boot default; a shared preference module and runtime verification remain follow-up work.
 - [ ] Document and rationalize ErrorBoundary recovery scopes.
-- [ ] Inventory shared UI primitives and fill gaps only where reuse is real.
-- [ ] Define design tokens for color, spacing, typography, radius, elevation, borders, and z-index based on the existing brand.
-- [ ] Standardize page headers, toolbars, forms, dialogs, tables, loading/empty/error states, and toast behavior.
+- [x] Add semantic theme tokens and shared page-header/stat-card/surface/table primitives for dark and light modes.
+- [x] Refresh the application shell, sidebar navigation, topbar metric surfaces, Products, Customers, and Dashboard layouts.
+- [x] Complete the Dashboard content area with server-backed summary metrics, recent sales, low-stock attention, top products, and a seven-day revenue view.
+- [ ] Inventory the remaining shared UI primitives and standardize forms, dialogs, loading/error states, and toast behavior.
 - [ ] Audit keyboard access, focus management, contrast, RTL/LTR, and narrow desktop window behavior.
 
 ## Phase 3 — Core ERP workflows and backend quality
