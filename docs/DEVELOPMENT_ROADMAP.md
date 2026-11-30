@@ -36,7 +36,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 **Priority: High**
 
-- [ ] Establish a single first-run language/theme source of truth.
+- [x] Align the App language fallback with the existing Arabic boot default; a shared preference module and runtime verification remain follow-up work.
 - [ ] Document and rationalize ErrorBoundary recovery scopes.
 - [ ] Inventory shared UI primitives and fill gaps only where reuse is real.
 - [ ] Define design tokens for color, spacing, typography, radius, elevation, borders, and z-index based on the existing brand.
