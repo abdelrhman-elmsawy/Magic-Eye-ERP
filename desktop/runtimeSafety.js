@@ -49,7 +49,7 @@ function resolvePackagedAssetPath(buildDirectory, requestUrl) {
 function isAllowedAppNavigation(value, isDev) {
   try {
     const target = new URL(value);
-    if (isDev) return target.origin === "http://127.0.0.1:3000";
+    if (isDev) return target.origin === "http://127.0.0.1:3000" && !target.username && !target.password;
     return target.protocol === "magic-eye:" && target.hostname === "erp" && !target.username && !target.password && !target.port;
   } catch {
     return false;
