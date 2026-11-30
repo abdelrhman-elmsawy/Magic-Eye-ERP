@@ -18,6 +18,7 @@ const Database =
   );
 
 const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
+const { migrateBranchFoundation } = require("./migrations/branchFoundation");
 
 /* ==========================================
    CONFIG
@@ -575,6 +576,8 @@ if (customerIdentityMigrationPending) {
 }
 
 migrateCustomerIdentity(db);
+// Add branch ownership columns and a registry without assigning legacy records.
+migrateBranchFoundation(db);
 createDefaultAdmin();
 
 /* ==========================================
