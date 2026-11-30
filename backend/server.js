@@ -539,6 +539,11 @@ function load(
 }
 
 load(
+  "/api/branches",
+  "./routes/branchRoutes"
+);
+
+load(
   "/api/auth",
   "./routes/authRoutes"
 );
