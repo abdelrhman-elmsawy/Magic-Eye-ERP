@@ -1,0 +1,51 @@
+const path = require("path");
+
+const ALLOWED_EXTERNAL_HOSTS = new Set(["abdelrhman-elmsawy.github.io"]);
+
+function resolvePackagedAssetPath(buildDirectory, requestUrl) {
+  const root = path.resolve(buildDirectory);
+  let parsed;
+  try {
+    parsed = new URL(requestUrl);
+  } catch {
+    throw new Error("Malformed asset URL");
+  }
+
+  if (parsed.protocol !== "magic-eye:" || parsed.hostname !== "erp") {
+    throw new Error("Unexpected asset origin");
+  }
+
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(parsed.pathname);
+  } catch {
+    throw new Error("Malformed asset path encoding");
+  }
+
+  if (decodedPath.includes("\0")) throw new Error("Invalid asset path");
+  const segments = decodedPath.replace(/\\/g, "/").split("/").filter(Boolean);
+  if (segments.some((segment) => segment === "." || segment === ".." || segment.includes(":"))) {
+    throw new Error("Asset path traversal rejected");
+  }
+
+  const resolvedPath = path.resolve(root, segments.length ? path.join(...segments) : "index.html");
+  const relative = path.relative(root, resolvedPath);
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error("Asset path escapes build directory");
+  }
+  return resolvedPath;
+}
+
+function isAllowedExternalUrl(value) {
+  try {
+    const target = new URL(value);
+    return target.protocol === "https:" &&
+      ALLOWED_EXTERNAL_HOSTS.has(target.hostname.toLowerCase()) &&
+      !target.username && !target.password &&
+      (!target.port || target.port === "443");
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { resolvePackagedAssetPath, isAllowedExternalUrl };
