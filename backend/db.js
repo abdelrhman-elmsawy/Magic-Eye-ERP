@@ -363,6 +363,19 @@ function migrations() {
     "product_id"
   );
 
+  // Snapshot product prices so new purchase reversals never guess prior values.
+  addColumn(
+    "purchases",
+    "previous_price REAL",
+    "previous_price"
+  );
+
+  addColumn(
+    "purchases",
+    "previous_cost_price REAL",
+    "previous_cost_price"
+  );
+
   /* =========================
      INSTALLMENTS
   ========================= */

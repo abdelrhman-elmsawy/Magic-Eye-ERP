@@ -39,6 +39,8 @@ function hidePurchaseCosts(row) {
     subtotal,
     amount,
     profit,
+    previous_price,
+    previous_cost_price,
     ...safePurchase
   } = row;
 
