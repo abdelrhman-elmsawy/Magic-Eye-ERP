@@ -14,13 +14,13 @@ function resolvePackagedAssetPath(buildDirectory, requestUrl) {
     throw new Error("Malformed asset path encoding");
   }
 
-  if (/[\\\\\0]/.test(rawDecodedPath)) throw new Error("Invalid asset path");
+  if (rawDecodedPath.includes("\\\\") || rawDecodedPath.includes("\\0")) throw new Error("Invalid asset path");
   const segments = rawDecodedPath.split("/").filter(Boolean);
   if (segments.some((segment) =>
     segment === "." ||
     segment === ".." ||
     /[<>:"|?*]/.test(segment) ||
-    /[\\x00-\\x1f]/.test(segment)
+    Array.from(segment).some((character) => character.charCodeAt(0) < 32)
   )) {
     throw new Error("Asset path traversal rejected");
   }
