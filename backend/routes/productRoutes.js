@@ -636,7 +636,8 @@ req.params.id
 
 const old=
 getProduct(
-id
+id,
+req.branchId
 );
 
 if(
