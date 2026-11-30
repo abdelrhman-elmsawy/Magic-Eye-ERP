@@ -24,7 +24,7 @@ import {
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { normalizePhone } from "../utils/phone"; // Centralized phone utility
-import { isAdmin } from "../utils/permissions"; // Centralized isAdmin check
+import { isOperationsAdmin } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Centralized StatCard
 import PageHeader from "./ui/PageHeader";
 
@@ -36,9 +36,9 @@ export default function Suppliers({
   deleteSupplier,
   user
 }) {
-  // isAdmin check is now centralized
+  // Keep the frontend action gate aligned with backend operations-admin access.
   const adminAccess =
-    isAdmin(
+    isOperationsAdmin(
       user?.role
     );
 
@@ -335,7 +335,7 @@ export default function Suppliers({
           />
         </div>
 
-        {isAdmin && (
+        {adminAccess && (
           <button
             onClick={openAdd}
             className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
@@ -425,7 +425,7 @@ export default function Suppliers({
                           </>
                         )}
 
-                        {isAdmin && (
+                        {adminAccess && (
                           <>
                             <button
                               onClick={() =>

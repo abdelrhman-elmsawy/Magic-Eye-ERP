@@ -6,6 +6,8 @@ const db =
 
 const auth =
   require("../middleware/auth");
+const { canViewFinancialDetails } = require("../utils/rolePolicy");
+const { requireResource } = require("../middleware/authorizeResource");
 
 /* ==========================================
    HELPERS
@@ -17,12 +19,6 @@ function val(
 ) {
   return Number(
     row?.[key] || 0
-  );
-}
-
-function canViewFinancialDetails(role) {
-  return ["admin", "owner", "superadmin", "manager"].includes(
-    String(role || "").trim().toLowerCase()
   );
 }
 
@@ -66,6 +62,7 @@ const CACHE_MS = 5000;
 router.get(
   "/stats",
   auth,
+  requireResource("dashboard"),
   (req, res) => {
     try {
       const now =
@@ -212,6 +209,7 @@ router.get(
 router.get(
   "/chart",
   auth,
+  requireResource("dashboard"),
   (req, res) => {
     try {
       const rows =
@@ -254,6 +252,7 @@ router.get(
 router.get(
   "/top-products",
   auth,
+  requireResource("dashboard"),
   (req, res) => {
     try {
       const rows =
@@ -291,6 +290,7 @@ router.get(
 router.get(
   "/low-stock",
   auth,
+  requireResource("dashboard"),
   (req, res) => {
     try {
       const rows =

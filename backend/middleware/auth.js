@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const db = require("../db");
+const { normalizeRole } = require("../utils/rolePolicy");
 
 /* ==========================================
    CONFIG
@@ -13,14 +14,6 @@ if (!JWT_SECRET) {
     "JWT_SECRET is required"
   );
 }
-
-const VALID_ROLES = [
-  "admin",
-  "owner",
-  "superadmin",
-  "manager",
-  "staff"
-];
 
 const LAST_SEEN_INTERVAL =
   5 * 60 * 1000;
@@ -64,23 +57,6 @@ function unauthorized(
     success: false,
     message
   });
-}
-
-function normalizeRole(
-  role
-) {
-  const value =
-    String(
-      role || "staff"
-    )
-      .trim()
-      .toLowerCase();
-
-  return VALID_ROLES.includes(
-    value
-  )
-    ? value
-    : "staff";
 }
 
 async function updateLastSeen(
@@ -226,10 +202,13 @@ module.exports = function (
 
     }
 
-    const role =
-      normalizeRole(
-        user.role
-      );
+    const role = normalizeRole(user.role || "staff");
+    if (!role) {
+      return res.status(403).json({
+        success: false,
+        message: "Unsupported account role. Contact an administrator"
+      });
+    }
 
     req.user = {
 

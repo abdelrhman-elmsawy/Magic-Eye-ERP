@@ -1,3 +1,5 @@
+const { isFullAdminRole } = require("../utils/rolePolicy");
+
 module.exports = function fullAdminMiddleware(req, res, next) {
   const user = req.user || {};
   const userId = user.id || user.userId || user._id;
@@ -13,7 +15,7 @@ module.exports = function fullAdminMiddleware(req, res, next) {
     .trim()
     .toLowerCase();
 
-  if (!["admin", "owner", "superadmin"].includes(role)) {
+  if (!isFullAdminRole(role)) {
     return res.status(403).json({
       success: false,
       message: "Access denied"

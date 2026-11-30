@@ -18,6 +18,7 @@ const { applyInstallmentPayment } =
 const { toCents, fromCents } =
   require("../utils/money");
 const { getPagination } = require("../utils/pagination");
+const { requireResource } = require("../middleware/authorizeResource");
 
 /* ==========================================
    HELPERS
@@ -108,6 +109,7 @@ function resolveCustomerId(rawId, customerName, phone) {
 router.get(
   "/",
   auth,
+  requireResource("installments"),
   (req, res) => {
     try {
       const q = clean(
@@ -180,6 +182,7 @@ router.get(
 router.get(
   "/active",
   auth,
+  requireResource("installments"),
   (req, res) => {
     try {
       const rows =
@@ -344,6 +347,7 @@ router.post(
 router.put(
   "/:id/pay",
   auth,
+  requireResource("installments"),
   (req, res) => {
     try {
       const result = applyInstallmentPayment(

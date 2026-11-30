@@ -24,6 +24,7 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { formatDate } from "../utils/dates";
 import PageHeader from "./ui/PageHeader";
+import { isAdmin, isOperationsAdmin, canViewFinancialDetails } from "../utils/permissions";
 
   function Card({
     title,
@@ -60,8 +61,9 @@ export default function Sales({
   onPrint
 }) {
   const role = String(user?.role || "").trim().toLowerCase();
-  const isAdmin = ["admin", "owner", "superadmin"].includes(role);
-  const canViewProfit = ["admin", "owner", "superadmin", "manager"].includes(role);
+  const isFullAdmin = isAdmin(role);
+  const isOperationsAdminUser = isOperationsAdmin(role);
+  const canViewProfit = canViewFinancialDetails(role);
 
   const [search, setSearch] =
     useState("");
@@ -434,7 +436,7 @@ export default function Sales({
                           <Printer size={16} />
                         </button>
 
-                        {isAdmin && (
+                        {isOperationsAdminUser && (isFullAdmin || Number(item.created_by) === Number(user?.id)) && (
                           <button
                             onClick={() =>
                               remove(

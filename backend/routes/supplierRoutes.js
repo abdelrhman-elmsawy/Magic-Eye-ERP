@@ -11,6 +11,8 @@ const admin =
   require("../middleware/admin");
 
 const { getPagination } = require("../utils/pagination");
+const { canViewFinancialDetails } = require("../utils/rolePolicy");
+const { requireResource } = require("../middleware/authorizeResource");
 
 /* ==========================================
    HELPERS
@@ -23,12 +25,6 @@ function clean(v) {
 function num(v) {
   const n = Number(v);
   return isNaN(n) ? 0 : n;
-}
-
-function canViewPurchaseCosts(role) {
-  return ["admin", "owner", "superadmin", "manager"].includes(
-    String(role || "").trim().toLowerCase()
-  );
 }
 
 function hidePurchaseCosts(row) {
@@ -117,6 +113,7 @@ function getSupplier(id) {
 router.get(
   "/",
   auth,
+  requireResource("suppliers"),
   (req, res) => {
     try {
       const q = clean(
@@ -190,6 +187,7 @@ router.get(
 router.get(
   "/:id",
   auth,
+  requireResource("suppliers"),
   (req, res) => {
     try {
       const id = num(
@@ -239,7 +237,7 @@ router.get(
           ]
         );
 
-      const canViewCosts = canViewPurchaseCosts(req.user.role);
+      const canViewCosts = canViewFinancialDetails(req.user.role);
       const visiblePurchases = canViewCosts
         ? purchases
         : purchases.map(hidePurchaseCosts);

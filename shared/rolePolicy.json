@@ -1,0 +1,151 @@
+{
+  "ownerControlledRoles": [
+    "owner",
+    "superadmin"
+  ],
+  "roles": [
+    {
+      "id": "admin",
+      "label": "Administrator",
+      "pages": [
+        "*"
+      ],
+      "resources": [
+        "*"
+      ],
+      "fullAdmin": true,
+      "operationsAdmin": true,
+      "canViewFinancialDetails": true
+    },
+    {
+      "id": "owner",
+      "label": "Owner",
+      "pages": [
+        "*"
+      ],
+      "resources": [
+        "*"
+      ],
+      "fullAdmin": true,
+      "operationsAdmin": true,
+      "canViewFinancialDetails": true
+    },
+    {
+      "id": "superadmin",
+      "label": "Super Administrator",
+      "pages": [
+        "*"
+      ],
+      "resources": [
+        "*"
+      ],
+      "fullAdmin": true,
+      "operationsAdmin": true,
+      "canViewFinancialDetails": true
+    },
+    {
+      "id": "manager",
+      "label": "Manager",
+      "pages": [
+        "dashboard",
+        "reports",
+        "products",
+        "sales",
+        "customers",
+        "suppliers"
+      ],
+      "resources": [
+        "dashboard",
+        "products",
+        "sales",
+        "purchases",
+        "customers",
+        "suppliers",
+        "installments"
+      ],
+      "fullAdmin": false,
+      "operationsAdmin": true,
+      "canViewFinancialDetails": true
+    },
+    {
+      "id": "cashier",
+      "label": "Cashier",
+      "pages": [
+        "dashboard",
+        "products",
+        "sales",
+        "customers"
+      ],
+      "resources": [
+        "dashboard",
+        "products",
+        "sales",
+        "customers"
+      ],
+      "fullAdmin": false,
+      "operationsAdmin": false,
+      "canViewFinancialDetails": false
+    },
+    {
+      "id": "storekeeper",
+      "label": "Store Keeper",
+      "pages": [
+        "dashboard",
+        "products",
+        "purchases",
+        "suppliers"
+      ],
+      "resources": [
+        "dashboard",
+        "products",
+        "purchases",
+        "suppliers"
+      ],
+      "fullAdmin": false,
+      "operationsAdmin": false,
+      "canViewFinancialDetails": false
+    },
+    {
+      "id": "accountant",
+      "label": "Accountant",
+      "pages": [
+        "dashboard",
+        "reports",
+        "customers",
+        "installments"
+      ],
+      "resources": [
+        "dashboard",
+        "products",
+        "sales",
+        "purchases",
+        "customers",
+        "installments"
+      ],
+      "fullAdmin": false,
+      "operationsAdmin": false,
+      "canViewFinancialDetails": false
+    },
+    {
+      "id": "staff",
+      "label": "Staff",
+      "pages": [
+        "dashboard",
+        "products",
+        "sales",
+        "customers",
+        "installments"
+      ],
+      "resources": [
+        "dashboard",
+        "products",
+        "sales",
+        "customers",
+        "installments"
+      ],
+      "fullAdmin": false,
+      "operationsAdmin": false,
+      "canViewFinancialDetails": false
+    }
+  ]
+}

@@ -7,9 +7,7 @@ import {
 
 import api from "../api";
 
-import {
-  canAccess
-} from "../utils/permissions";
+import { canAccessResource } from "../utils/permissions";
 
 /* =====================================
    FACTORY
@@ -33,37 +31,37 @@ function createEmptyStats() {
 
 const SOURCES = [
   {
-    page: "products",
+    resource: "products",
     url: "/products?limit=500",
     key: "products"
   },
   {
-    page: "sales",
+    resource: "sales",
     url: "/sales",
     key: "sales"
   },
   {
-    page: "purchases",
+    resource: "purchases",
     url: "/purchases",
     key: "purchases"
   },
   {
-    page: "customers",
+    resource: "customers",
     url: "/customers",
     key: "customers"
   },
   {
-    page: "suppliers",
+    resource: "suppliers",
     url: "/suppliers",
     key: "suppliers"
   },
   {
-    page: "users",
+    resource: "users",
     url: "/users",
     key: "users"
   },
   {
-    page: "installments",
+    resource: "installments",
     url: "/installments",
     key: "installments"
   }
@@ -93,7 +91,8 @@ export default function useAppData(
   const cacheRef =
     useRef({
       data: null,
-      time: 0
+      time: 0,
+      role: null
     });
 
   const [loading,setLoading] =
@@ -152,14 +151,15 @@ export default function useAppData(
         silent=false
       ) => {
 
-        const now =
-          Date.now();
+        const now = Date.now();
+        const roleKey = String(user?.role || "staff").trim().toLowerCase();
 
         /* CACHE */
 
 if (
   !silent &&
   cacheRef.current.data &&
+  cacheRef.current.role === roleKey &&
   now - cacheRef.current.time < CACHE_TIME
 ) {
 
@@ -219,9 +219,9 @@ if (
 const allowed =
   SOURCES.filter(
     (source) =>
-      canAccess(
+      canAccessResource(
         user?.role,
-        source.page
+        source.resource
       )
   );
 
@@ -303,12 +303,9 @@ const results =
           );
 
           cacheRef.current = {
-
             data: next,
-
-            time:
-            Date.now()
-
+            time: Date.now(),
+            role: roleKey
           };
 
           setStats(

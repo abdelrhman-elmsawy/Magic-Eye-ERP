@@ -433,7 +433,7 @@ months
             />
           </div>
 
-          {isAdmin && (
+          {adminAccess && (
             <button
               onClick={() => {
                 resetForm();
@@ -582,7 +582,7 @@ months
                             <Printer size={16} />
                           </button>
 
-                          {isAdmin && (
+                          {adminAccess && (
                             <button
                               onClick={() =>
                                 remove(
