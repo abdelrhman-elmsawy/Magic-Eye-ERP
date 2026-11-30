@@ -81,7 +81,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 ## Phase 5 — Multi-branch data ownership and API isolation
 
-**Status: In progress on `feature/phase-5-multi-branch-isolation`**
+**Status: Implementation complete on `feature/phase-5-multi-branch-isolation`; automated CI and security checks passed. Disposable pre-upgrade backup/restore verification and final review remain release gates.**
 
 - [x] Confirmed the existing branch selector is localStorage-only and the operational API queries are not branch-scoped.
 - [x] Define branch-owned resources, cross-branch roles, relationship rules, and the no-guess legacy-data policy in docs/PHASE_5_BRANCH_ISOLATION_DESIGN.md.
@@ -94,8 +94,9 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Build an owner-only legacy-data preview and explicit transactional mapping flow with backup and audit trail.
 - [x] Partition operational Socket.IO events into authenticated branch rooms; keep only explicitly application-wide system settings notifications global.
 - [x] Integrate the branch selector with the server branch registry, owner-only branch selection, branch-scoped API headers, Socket.IO reconnects, and branch-keyed frontend caches.
-- [ ] Add cross-branch IDOR tests, migration preservation tests, backup/restore tests, and Windows packaging verification.
-- [ ] Do not merge until the complete branch isolation acceptance suite passes.
+- [x] Add cross-branch IDOR tests, migration preservation tests, and Windows installer/portable packaging verification.
+- [ ] Verify upgrade, integrity check, and backup/restore against a disposable copy of a pre-existing database.
+- [ ] Do not merge until the disposable upgrade/backup-restore release gate and final review are complete.
 
 ## Phase 6 — Desktop hardening
 
@@ -129,7 +130,8 @@ Each candidate requires a documented user problem, overlap check, data/security 
 - [x] Run Windows installer and portable CI builds: both completed successfully; GitHub blocked artifact upload because the Actions storage quota was full.
 - [x] Run CodeQL: analysis completed successfully and scanned 116 JavaScript files plus one HTML file; repository Code Scanning is not enabled, so SARIF was not stored in the alert UI.
 - [ ] Verify upgrade against a disposable copy of a pre-existing database.
-- [ ] Review complete branch diff and prepare a concise PR report.
+- [x] Review the Phase 5 implementation scope and update the PR summary; final human review remains required.
+- [ ] Verify upgrade against a disposable copy of a pre-existing database.
 - [ ] Merge/release only after explicit owner approval.
 
 ## Batch completion checklist

@@ -1,6 +1,6 @@
 # Phase 5 — Multi-Branch Data Isolation
 
-**Status:** Implementation in progress; final verification pending  
+**Status:** Implementation complete; automated verification passed. Disposable pre-upgrade backup/restore verification and rollout review remain pending.  
 **Working branch:** feature/phase-5-multi-branch-isolation  
 **Baseline:** main at 24de2cb7a2fd94e8be526ef3a881c2503a3d13be
 
@@ -60,10 +60,10 @@ No assignment is inferred from the current user's branch, the old localStorage s
 3. **API isolation — implemented:** branch scope applied to core lists, details, searches, dashboards, customer history, reports' data sources, mutations, direct-ID access, and reversals. Backup and system metadata endpoints are owner-only; database stats are scoped.
 4. **Transactional relationships — implemented:** same-branch product/customer/supplier constraints enforced by SQLite triggers and exercised through branch-scoped transactional workflows.
 5. **Administration — implemented:** owner-only branch creation/editing/activation, user branch assignment controls, local administrator boundaries, and a branch management screen.
-6. **Legacy assignment — implemented; final verification pending:** owner-only paginated preview, explicit mapping, backup, transaction, audit record, and relationship validation.
+6. **Legacy assignment — implemented:** owner-only paginated preview, explicit mapping, backup, transaction, audit record, and relationship validation.
 7. **Realtime isolation — implemented:** authenticated Socket.IO branch rooms for operational events; global system setting updates are deliberately classified as application-wide.
 8. **Frontend integration — implemented:** server-backed branch selector, owner-only selection, API branch header for owner/superadmin only, branch-aware Socket.IO reconnect, stale request cancellation, and branch-keyed caches.
-9. **Verification — pending:** final-head integration suite, CodeQL, Windows installer/portable packaging, backup/restore verification, and review of any CI findings.
+9. **Verification — automated checks passed:** final-head backend/frontend CI, CodeQL, Windows installer/portable packaging, and dependency audit. Disposable pre-upgrade backup/restore verification and final review remain pending.
 
 ## 6. Acceptance criteria
 
@@ -76,11 +76,25 @@ No assignment is inferred from the current user's branch, the old localStorage s
 - A copied pre-upgrade SQLite database can migrate and pass PRAGMA integrity_check.
 - No branch-isolation work is merged until all critical route and integration tests pass.
 
-## 7. Known high-risk areas
+## 7. Remaining rollout risks
 
-- Sale and purchase reversals mutate products as well as transaction rows.
-- Customer profiles aggregate linked sales/installments and must scope both the parent and child data.
-- Dashboard caches must include the resolved branch in their cache key.
-- User administration currently accepts caller-provided branch_id; this must be validated against the branch registry and the actor's cross-branch authority.
-- Socket.IO notifications are currently global.
-- Current branch selector is not connected to authenticated server context.
+- A copied pre-upgrade SQLite database still needs to be upgraded in a disposable fixture, checked with `PRAGMA integrity_check`, and exercised through backup/restore before release.
+- Existing operational rows intentionally remain `branch_id=NULL` until an owner reviews and explicitly assigns them; branch-scoped users will not see those unassigned rows.
+- Legacy assignment has not been run against live data. The owner must review previews and target-branch choices before any production mapping.
+- Products, customers, and suppliers are branch-owned in this release; globally shared catalogs require a separate explicit data model and authorization design.
+- The application-wide settings model remains global and owner-only by design.
+
+
+## 8. Current-head verification evidence
+
+Verified on commit `438aae7831d88d689fc52ef13cc0d1b609ad40ee` (2026-11-30):
+
+- Backend test suite: **184 passed, 0 failed**.
+- Frontend production build: **passed**.
+- Root and backend dependency audits: **0 known vulnerabilities**.
+- GitHub CodeQL workflow: **passed**.
+- Windows installer and portable package build steps: **passed**; the workflow's Windows artifact-upload step also completed successfully.
+- CI workflow run: [46362400343](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46362400343).
+- CodeQL workflow run: [46362400381](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46362400381).
+
+These automated results do not replace the outstanding disposable pre-upgrade backup/restore check or final review. The pull request remains a draft and must not be merged without owner approval.
