@@ -26,6 +26,7 @@ const { pathToFileURL } =
   require("url");
 
 const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
+const { createBackendSupervisor } = require("./desktop/backendSupervisor");
 
 const {
   fork
@@ -63,6 +64,9 @@ app.disableHardwareAcceleration();
 let mainWindow = null;
 let splashWindow = null;
 let backendProcess = null;
+let backendSupervisor = null;
+let quitRequested = false;
+let quitApproved = false;
 let firstRunCredentials = null;
 let runtimeLogPath = null;
 
@@ -147,67 +151,48 @@ function backendPath() {
 ===================================== */
 
 function startBackend() {
-  process.env.PORT =
-    String(PORT);
+  process.env.PORT = String(PORT);
 
-  // Pass the secret to the backend process securely via environment variables
-  try {
-    backendProcess =
-      fork(
+  if (!backendSupervisor) {
+    backendSupervisor = createBackendSupervisor({
+      spawn: () => fork(
         backendPath(),
         [],
         {
           silent: true,
           env: { ...process.env }
         }
-      );
-
-    backendProcess.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
-    backendProcess.stderr?.on("data", (chunk) => log("Backend error:", chunk.toString().trimEnd()));
-
-    backendProcess.on(
-      "exit",
-      (code, signal) =>
-        log(
-          "Backend exited:",
-          code,
-          signal || ""
-        )
-    );
-
-    backendProcess.on(
-      "error",
-      (err) =>
+      ),
+      onSpawn: (child) => {
+        backendProcess = child;
+        child.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
+        child.stderr?.on("data", (chunk) => log("Backend error:", chunk.toString().trimEnd()));
+        log("Backend started");
+      },
+      onError: (error) => log("Backend process error:", error),
+      onExit: ({ code, signal, restartScheduled }) => {
+        backendProcess = null;
+        log("Backend exited:", code, signal || "", restartScheduled ? "(restart scheduled)" : "");
+      },
+      onFatal: (error) => {
+        log("Backend restart budget exhausted:", error);
         dialog.showErrorBox(
           "Backend Error",
-          err.message
-        )
-    );
-
-    log(
-      "Backend started"
-    );
-  } catch (err) {
-    dialog.showErrorBox(
-      "Backend Error",
-      err.message
-    );
-
-    app.quit();
+          "The application server stopped unexpectedly and could not be restarted. Save any open work and restart Magic Eye ERP."
+        );
+        app.quit();
+      },
+      log
+    });
   }
+
+  backendSupervisor.start();
 }
 
 function stopBackend() {
-  try {
-    if (
-      backendProcess &&
-      !backendProcess.killed
-    ) {
-      backendProcess.kill(
-        "SIGTERM"
-      );
-    }
-  } catch {}
+  return backendSupervisor
+    ? backendSupervisor.stop()
+    : Promise.resolve();
 }
 
 /* =====================================
@@ -225,8 +210,8 @@ function waitForServer(
       let tries = 0;
 
       function check() {
-        if (backendProcess && backendProcess.exitCode !== null) {
-          reject(new Error(`Backend process exited during startup (${backendProcess.exitCode}).`));
+        if (backendProcess && (backendProcess.exitCode !== null || backendProcess.signalCode !== null)) {
+          reject(new Error(`Backend process exited during startup (code: ${backendProcess.exitCode}, signal: ${backendProcess.signalCode}).`));
           return;
         }
 
@@ -536,6 +521,7 @@ app.whenReady().then(
 
     try {
       await waitForServer();
+      backendSupervisor?.markHealthy();
 
       createMainWindow();
 
@@ -598,8 +584,17 @@ app.on(
 
 app.on(
   "before-quit",
-  () => {
-    stopBackend();
+  (event) => {
+    if (quitApproved) return;
+
+    event.preventDefault();
+    if (quitRequested) return;
+    quitRequested = true;
+
+    stopBackend().finally(() => {
+      quitApproved = true;
+      app.quit();
+    });
   }
 );
 
