@@ -1,8 +1,9 @@
 # Phase 5 — Multi-Branch Data Isolation
 
-**Status:** Implementation complete; automated verification passed. Disposable pre-upgrade backup/restore verification and rollout review remain pending.  
-**Working branch:** feature/phase-5-multi-branch-isolation  
-**Baseline:** main at 24de2cb7a2fd94e8be526ef3a881c2503a3d13be
+**Status:** Implementation merged to `main` through PR #15 on 2026-11-30. Automated verification passed. Actual installed-database legacy mapping remains a separate owner-controlled rollout task.  
+**Merge commit:** `c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`  
+**Implementation head:** `92cfb80786157d882db48c7112d97de5658f13ea`  
+**Baseline:** `main` at `24de2cb7a2fd94e8be526ef3a881c2503a3d13be`
 
 ## 1. Verified current-state findings
 
@@ -63,7 +64,7 @@ No assignment is inferred from the current user's branch, the old localStorage s
 6. **Legacy assignment — implemented:** owner-only paginated preview, explicit mapping, backup, transaction, audit record, and relationship validation.
 7. **Realtime isolation — implemented:** authenticated Socket.IO branch rooms for operational events; global system setting updates are deliberately classified as application-wide.
 8. **Frontend integration — implemented:** server-backed branch selector, owner-only selection, API branch header for owner/superadmin only, branch-aware Socket.IO reconnect, stale request cancellation, and branch-keyed caches.
-9. **Verification — automated checks passed:** final-head backend/frontend CI, CodeQL, Windows installer/portable packaging, and dependency audit. Disposable pre-upgrade backup/restore verification and final review remain pending.
+9. **Verification — completed and merged:** final-head backend/frontend CI, CodeQL, Windows installer/portable packaging, dependency audit, and file-backed legacy upgrade/integrity/backup/restore regression fixture all passed. The fixture used a synthetic disposable database, not the actual installed shop database.
 
 ## 6. Acceptance criteria
 
@@ -87,14 +88,16 @@ No assignment is inferred from the current user's branch, the old localStorage s
 
 ## 8. Current-head verification evidence
 
-Verified on commit `438aae7831d88d689fc52ef13cc0d1b609ad40ee` (2026-11-30):
+Verified on final implementation head `92cfb80786157d882db48c7112d97de5658f13ea` (2026-11-30):
 
-- Backend test suite: **184 passed, 0 failed**.
+- Backend test suite: **185 passed, 0 failed**.
+- File-backed legacy startup migration, integrity, and backup/restore fixture: **passed**.
 - Frontend production build: **passed**.
 - Root and backend dependency audits: **0 known vulnerabilities**.
 - GitHub CodeQL workflow: **passed**.
-- Windows installer and portable package build steps: **passed**; the workflow's Windows artifact-upload step also completed successfully.
-- CI workflow run: [46362400343](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46362400343).
-- CodeQL workflow run: [46362400381](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46362400381).
+- Windows installer and portable package build steps: **passed**; artifact upload completed successfully.
+- CI workflow run: [46364212306](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46364212306).
+- CodeQL workflow run: [46364212394](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46364212394).
+- Merged to `main` by PR #15 as commit `c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`.
 
-These automated results do not replace the outstanding disposable pre-upgrade backup/restore check or final review. The pull request remains a draft and must not be merged without owner approval.
+The fixture used a synthetic disposable database and does not authorize or perform mapping of the actual installed shop data. Review legacy previews and rehearse mapping on a disposable copy of the real database before production rollout.
