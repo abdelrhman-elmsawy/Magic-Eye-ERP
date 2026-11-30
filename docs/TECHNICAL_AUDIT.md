@@ -95,6 +95,14 @@
 - The Sales table row was also corrected to align product, customer, quantity, total, optional profit, date, and actions with their headers.
 - Added `backend/test/salesProfitVisibility.test.js` for staff GET/POST responses and authorized administrator visibility. CI execution is pending.
 
+### Medium — product numeric validation did not validate all supplied fields
+
+- Baseline `isNumber` accepted one field, but product creation called it with price, cost price, quantity, and minimum quantity. Only the first field was checked.
+- The validator rejected NaN but accepted positive/negative Infinity. Non-numeric cost/quantity values could be coerced to zero by route helpers, while infinite prices could reach SQLite.
+- The validator now accepts a field list, checks each value, rejects non-finite values and non-numeric JSON types, and the min/max validators reject non-finite values.
+- Product updates now use the same required/numeric/range validation chain as creation. Product create/update also verify that prices fit the existing safe integer-cent money representation.
+- Added `backend/test/validation.test.js` covering all fields, invalid types, Infinity, and range checks. CI execution is pending.
+
 ### High — branch assignment is not end-to-end data isolation
 
 - The baseline `users` table has a `branch_id`, but the inspected operational tables (products, sales, purchases, customers, suppliers, and installments) do not have branch ownership.
