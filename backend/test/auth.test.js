@@ -16,7 +16,7 @@ const db = require("../db");
 const auth = require("../middleware/auth");
 
 // This test explicitly uses branch 2; provision a valid active branch first.
-db.run("UPDATE branches SET is_active=1, name=? WHERE id=2", ["Test Branch 2"]);
+db.run("INSERT INTO branches (id, code, name, is_active, is_default) VALUES (2, ?, ?, 1, 0)", ["TEST-2", "Test Branch 2"]);
 
 const activeUser = db.run(
   "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, ?, ?, ?)",
