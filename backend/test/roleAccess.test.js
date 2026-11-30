@@ -174,10 +174,14 @@ test("accountant can load report source data without gaining purchase cost or pr
   const sales = await request("/sales", "accountant");
   assert.equal(sales.response.status, 200);
   const fixtureSales = sales.body.data.filter(
-    (row) => row.product_name === "Role Access Widget"
+    (row) => Number(row.customer_id) === Number(customerId)
   );
   assert.equal(fixtureSales.length, 1);
   assert.equal(Object.hasOwn(fixtureSales[0], "profit"), false);
+  assert.ok(
+    sales.body.data.every((row) => !Object.hasOwn(row, "profit")),
+    "accountant must not receive profit on any report-source sale row"
+  );
 });
 
 test("staff and cashier are blocked from purchase and supplier APIs they do not have", async () => {
