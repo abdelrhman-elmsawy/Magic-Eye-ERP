@@ -91,7 +91,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [ ] Scope every list/detail/search/dashboard/report/export and mutation route.
 - [ ] Validate same-branch product, customer, and supplier relationships inside transactions.
 - [ ] Add branch administration and user-assignment validation.
-- [ ] Build an owner-only legacy-data preview and explicit transactional mapping flow with backup and audit trail.
+- [x] Build an owner-only legacy-data preview and explicit transactional mapping flow with backup and audit trail.
 - [ ] Partition Socket.IO events by branch.
 - [ ] Integrate the branch selector with server-approved branches and invalidate branch-specific frontend caches.
 - [ ] Add cross-branch IDOR tests, migration preservation tests, backup/restore tests, and Windows packaging verification.
