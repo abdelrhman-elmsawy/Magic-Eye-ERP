@@ -39,6 +39,7 @@ Initial evidence-based review of Electron configuration, preload exposure, Expre
 
 - Sales profit is no longer returned to the staff role by the list or sale-create API responses; the UI also hides the profit summary and table column for staff. Admin, owner, superadmin, and manager roles retain access.
 - Numeric validation now checks all requested fields, rejects non-finite values, and product create/update paths reject prices outside the safe cent-based money range.
+- Installment deletion now preserves contracts with recorded payments or inconsistent balances; unpaid contract deletion remains supported.
 
 ## Follow-up security work
 
