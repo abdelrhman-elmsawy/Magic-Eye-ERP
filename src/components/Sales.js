@@ -58,14 +58,9 @@ export default function Sales({
   onDelete,
   onPrint
 }) {
-  const isAdmin =
-    [
-      "admin",
-      "owner",
-      "superadmin"
-    ].includes(
-      user?.role
-    );
+  const role = String(user?.role || "").trim().toLowerCase();
+  const isAdmin = ["admin", "owner", "superadmin"].includes(role);
+  const canViewProfit = ["admin", "owner", "superadmin", "manager"].includes(role);
 
   const [search, setSearch] =
     useState("");
@@ -286,15 +281,13 @@ export default function Sales({
           }
         />
 
-        <Card
-          title="Profit"
-          value={money(
-            stats.profit
-          )}
-          icon={
-            <TrendingUp size={20} />
-          }
-        />
+        {canViewProfit && (
+          <Card
+            title="Profit"
+            value={money(stats.profit)}
+            icon={<TrendingUp size={20} />}
+          />
+        )}
 
         <Card
           title="Invoices"
@@ -388,7 +381,7 @@ export default function Sales({
                 <th className="p-4">Customer</th>
                 <th className="p-4">Qty</th>
                 <th className="p-4">Total</th>
-                <th className="p-4">Profit</th>
+                {canViewProfit && <th className="p-4">Profit</th>}
                 <th className="p-4">Date</th>
                 <th className="p-4">Actions</th>
               </tr>
@@ -404,16 +397,26 @@ export default function Sales({
                   >
 
                     <td className="p-4">
-                      {item.quantity}
+                      {item.product_name || "—"}
                     </td>
 
-                    <td className="p-4 font-semibold">
+                    <td className="p-4">
+                      {item.customer_name || "Cash"}
+                    </td>
+
+                    <td className="p-4 tabular-nums">
+                      {num(item.quantity)}
+                    </td>
+
+                    <td className="p-4 font-semibold tabular-nums">
                       {money(item.total)}
                     </td>
 
-                    <td className="p-4 text-emerald-400">
-                      {money(item.profit)}
-                    </td>
+                    {canViewProfit && (
+                      <td className="p-4 text-emerald-400 tabular-nums">
+                        {money(item.profit)}
+                      </td>
+                    )}
 
                     <td className="p-4 text-slate-400 whitespace-nowrap">
                       <div className="flex items-center gap-2">
