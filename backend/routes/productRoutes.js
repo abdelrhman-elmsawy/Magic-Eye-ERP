@@ -158,37 +158,7 @@ clean(
 req.query.q
 );
 
-let limit=
-num(
-req.query.limit
-)
-||100;
-
-let page=
-num(
-req.query.page
-)
-||1;
-
-limit=
-Math.max(
-1,
-Math.min(
-MAX_LIMIT,
-limit
-)
-);
-
-page=
-Math.max(
-1,
-page
-);
-
-const offset=
-(page-1)
-*
-limit;
+const { limit, page, offset } = getPagination(req.query, { maxLimit: MAX_LIMIT });
 
 let where="";
 
