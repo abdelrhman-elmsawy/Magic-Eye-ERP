@@ -65,6 +65,7 @@ let mainWindow = null;
 let splashWindow = null;
 let backendProcess = null;
 let backendSupervisor = null;
+let backendHasStarted = false;
 let quitRequested = false;
 let quitApproved = false;
 let firstRunCredentials = null;
@@ -168,6 +169,11 @@ function startBackend() {
         child.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
         child.stderr?.on("data", (chunk) => log("Backend error:", chunk.toString().trimEnd()));
         log("Backend started");
+        if (backendHasStarted) {
+          waitForServer()
+            .then(() => backendSupervisor?.markHealthy())
+            .catch((error) => log("Backend recovery health check failed:", error));
+        }
       },
       onError: (error) => log("Backend process error:", error),
       onExit: ({ code, signal, restartScheduled }) => {
@@ -522,6 +528,7 @@ app.whenReady().then(
     try {
       await waitForServer();
       backendSupervisor?.markHealthy();
+      backendHasStarted = true;
 
       createMainWindow();
 
