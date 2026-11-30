@@ -26,7 +26,9 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 **Priority: Critical / High**
 
 - [x] Repair the confirmed installment-contract INSERT defect and add an authenticated HTTP regression test for monetary persistence and overpayment rejection. CI execution is pending.
-- [ ] Build a route-by-role-by-branch authorization matrix and add denial tests.
+- [ ] Build a route-by-role authorization matrix and add denial tests.
+- [ ] Design a real multi-branch data model: branch registry, operational-record ownership, query scoping, legacy-record assignment, and cross-branch denial tests. Do not treat the current user.branch_id or local selector as isolation.
+- [x] Prevent staff from receiving sales profit fields in list/create API responses; hide the same fields in the Sales UI and add regression coverage. CI execution is pending.
 - [ ] Trace sale, purchase, stock, installment, and customer-history mutations for transaction boundaries and rollback.
 - [ ] Verify backup/restore, migration interruption, and upgrade compatibility using disposable database fixtures.
 - [ ] Audit upload validation and access control.
