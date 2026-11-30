@@ -10,6 +10,8 @@ const auth =
 const admin =
   require("../middleware/admin");
 
+const { getPagination } = require("../utils/pagination");
+
 /* ==========================================
    HELPERS
 ========================================== */

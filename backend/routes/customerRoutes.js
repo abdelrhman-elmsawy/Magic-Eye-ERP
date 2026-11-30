@@ -12,6 +12,8 @@ const admin =
 
 const fullAdmin = require("../middleware/fullAdmin");
 
+const { getPagination } = require("../utils/pagination");
+
 /* ==========================================
    HELPERS
 ========================================== */

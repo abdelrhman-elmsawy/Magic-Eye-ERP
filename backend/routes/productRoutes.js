@@ -6,6 +6,7 @@ const admin = require("../middleware/admin");
 const logActivity = require("../utils/logger");
 const { required, maxLength, isNumber, min, max } = require("../utils/validate");
 const { toCents } = require("../utils/money");
+const { getPagination } = require("../utils/pagination");
 
 /* ==========================================
    CONFIG
