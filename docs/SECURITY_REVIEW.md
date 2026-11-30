@@ -35,6 +35,11 @@ Initial evidence-based review of Electron configuration, preload exposure, Expre
 - CI runs backend tests and a frontend build, audits root/backend dependencies, and builds Windows packages.
 - CodeQL workflow is configured for JavaScript/TypeScript.
 
+## Resolved in the current feature branch (pending CI verification)
+
+- Sales profit is no longer returned to the staff role by the list or sale-create API responses; the UI also hides the profit summary and table column for staff. Admin, owner, superadmin, and manager roles retain access.
+- Numeric validation now checks all requested fields, rejects non-finite values, and product create/update paths reject prices outside the safe cent-based money range.
+
 ## Follow-up security work
 
 | Priority | Review item | Why it matters | Safe next action |
