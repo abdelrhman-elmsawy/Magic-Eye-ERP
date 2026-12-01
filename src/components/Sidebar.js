@@ -24,7 +24,6 @@ import {
   Sparkles,
   Crown,
   CheckCircle2,
-  Menu,
   X
 } from "lucide-react";
 
@@ -163,13 +162,14 @@ export default function Sidebar({
   setPage,
   user,
   logout,
-  language = "en"
+  language = "en",
+  mobileOpen = false,
+  onMobileOpenChange = () => {},
+  onClose
 }) {
   const [collapsed, setCollapsed] =
     useState(false);
 
-  const [mobileOpen, setMobileOpen] =
-    useState(false);
 
   const [busy, setBusy] =
     useState(false);
@@ -239,6 +239,23 @@ export default function Sidebar({
   }, [collapsed]);
 
   useEffect(() => {
+    if (!mobileOpen) return undefined;
+
+    const firstItem = document.querySelector("#app-sidebar-nav nav button:not(:disabled)");
+    firstItem?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose?.();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen, onClose]);
+
+  useEffect(() => {
     if (
       !canAccess(
         role,
@@ -303,33 +320,18 @@ export default function Sidebar({
 
   return (
     <>
-      {/* MOBILE BUTTON */}
-
-      <button
-        onClick={() =>
-          setMobileOpen(
-            true
-          )
-        }
-        className="app-sidebar-trigger lg:hidden fixed top-4 z-40 w-11 h-11 rounded-2xl border border-white/10 grid place-items-center"
-      >
-        <Menu size={18} />
-      </button>
-
-      {/* OVERLAY */}
+      {/* MOBILE OVERLAY */}
 
       {mobileOpen && (
-        <div
-          onClick={() =>
-            setMobileOpen(
-              false
-            )
-          }
-          className="lg:hidden fixed inset-0 bg-black/60 z-40"
+        <button
+          type="button"
+          aria-label={language === "ar" ? "إغلاق القائمة" : "Close navigation"}
+          onClick={() => onClose?.()}
+          className="app-sidebar-overlay lg:hidden fixed inset-0 bg-black/60 z-40 border-0 p-0"
         />
       )}
 
-      <aside className={sidebarClass}>
+      <aside id="app-sidebar-nav" aria-label={language === "ar" ? "القائمة الرئيسية" : "Main navigation"} className={sidebarClass}>
 
         {/* HEADER */}
 
@@ -387,11 +389,9 @@ export default function Sidebar({
               </button>
 
               <button
-                onClick={() =>
-                  setMobileOpen(
-                    false
-                  )
-                }
+                type="button"
+                onClick={() => onClose?.()}
+                aria-label={language === "ar" ? "إغلاق القائمة" : "Close navigation"}
                 className="lg:hidden w-10 h-10 rounded-xl bg-white/5"
               >
                 <X size={16} />
@@ -449,7 +449,7 @@ export default function Sidebar({
 
         {/* MENUS */}
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4">
+        <nav aria-label={language === "ar" ? "روابط التنقل" : "Navigation links"} className="flex-1 overflow-y-auto px-4 pb-4">
 
           {!collapsed && (
             <p className="text-xs uppercase tracking-widest text-slate-500 px-2 mb-3">
@@ -469,13 +469,13 @@ export default function Sidebar({
                 language={language}
                 setPage={(p) => {
                   setPage(p);
-                  setMobileOpen(false);
+                  onMobileOpenChange(false);
                 }}
               />
             )
           )}
 
-        </div>
+        </nav>
 
         {/* FOOTER */}
 
