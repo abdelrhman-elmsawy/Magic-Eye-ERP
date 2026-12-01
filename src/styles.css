@@ -869,3 +869,37 @@ html[dir="rtl"] .app-sidebar-position.-translate-x-full { transform: translateX(
 .app-number { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 1100px) { .app-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .app-kpi-grid { grid-template-columns: 1fr; gap: 0.75rem; } .app-page-header { align-items: flex-start; } .app-section { padding: 0.95rem; } .app-stat-card { padding: 1rem; } .app-trend-chart { gap: 0.35rem; } }
+
+
+/* Phase 12 — keyboard navigation and accessible app-shell controls */
+.app-skip-link {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 2000;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: var(--app-shadow-card, var(--shadow));
+  transform: translateY(calc(-100% - 1rem));
+  transition: transform 150ms ease;
+}
+.app-skip-link:focus,
+.app-skip-link:focus-visible {
+  transform: translateY(0);
+}
+#main-content {
+  scroll-margin-block-start: 1rem;
+}
+.app-sidebar-overlay,
+.app-sidebar-overlay:hover {
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-skip-link {
+    transition: none;
+  }
+}
