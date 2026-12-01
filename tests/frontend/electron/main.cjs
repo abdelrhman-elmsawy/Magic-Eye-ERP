@@ -22,8 +22,17 @@ app.whenReady().then(() => {
     }
   });
 
-  windowRef.webContents.on("console-message", (_event, level, message) => {
-    if (level >= 2) console.error("[renderer]", message);
+  windowRef.webContents.on("console-message", (event) => {
+    if (event.level >= 2) {
+      console.error(
+        "[renderer]",
+        event.message,
+        "source:",
+        event.sourceId || "unknown",
+        "line:",
+        event.lineNumber ?? "unknown"
+      );
+    }
   });
   windowRef.webContents.on("render-process-gone", (_event, details) => {
     console.error("Frontend test renderer exited:", details.reason);
