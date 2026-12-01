@@ -27,6 +27,7 @@ const { pathToFileURL } =
 
 const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
 const { createBackendSupervisor } = require("./desktop/backendSupervisor");
+const { waitForBackendHealth } = require("./desktop/backendHealth");
 
 const {
   fork
@@ -205,64 +206,37 @@ function stopBackend() {
    WAIT SERVER
 ===================================== */
 
-function waitForServer(
-  retries = 40
-) {
-  return new Promise(
-    (
-      resolve,
-      reject
-    ) => {
-      let tries = 0;
-
-      function check() {
-        // A child can exit between health checks while the supervisor is waiting to
-        // relaunch it. Keep polling through the bounded restart window instead of
-        // treating one process exit as an unrecoverable startup failure.
-        const req =
-          http.get(
-            `http://127.0.0.1:${PORT}/health`,
-            (response) => {
-              let body = "";
-              response.setEncoding("utf8");
-              response.on("data", (chunk) => { body += chunk; });
-              response.on("end", () => {
-                try {
-                  const health = JSON.parse(body);
-                  if (response.statusCode === 200 && health.success && health.db === "ok") {
-                    resolve();
-                    return;
-                  }
-                } catch {}
-                retry();
-              });
-            }
-          );
-
-        req.on(
-          "error",
-          retry
-        );
-
-        req.setTimeout(
-          1500,
-          () =>
-            req.destroy()
-        );
+function checkBackendHealth() {
+  return new Promise((resolve, reject) => {
+    const req = http.get(
+      `http://127.0.0.1:${PORT}/health`,
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => { body += chunk; });
+        response.on("end", () => {
+          try {
+            const health = JSON.parse(body);
+            resolve(response.statusCode === 200 && health.success && health.db === "ok");
+          } catch {
+            resolve(false);
+          }
+        });
       }
+    );
 
-      function retry() {
-        tries++;
-        if (tries >= retries) {
-          reject(new Error(`Backend failed to become healthy on port ${PORT}. Check the app logs for details.`));
-          return;
-        }
-        setTimeout(check, 500);
-      }
+    req.on("error", reject);
+    req.setTimeout(1500, () => req.destroy(new Error("Backend health request timed out.")));
+  });
+}
 
-      check();
-    }
-  );
+function waitForServer(retries = 40) {
+  return waitForBackendHealth({
+    retries,
+    retryDelayMs: 500,
+    port: PORT,
+    checkHealth: checkBackendHealth
+  });
 }
 
 /* =====================================
