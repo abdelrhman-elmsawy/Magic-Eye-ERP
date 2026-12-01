@@ -219,11 +219,11 @@ Each batch must document the user problem, overlap check, data/security impact, 
 
 ## Phase 10 — Operational intelligence and decision support
 
-**In progress on `feature/phase-10-inventory-health` (user-authorized isolated work). Phase 9 manual Windows/Electron verification remains open; starting this non-destructive read-only batch does not mark Phase 9 complete.**
+**Phase 10 Batch 1 is merged to `main` through PR #26. Batch 2 is in progress on `feature/phase-10-sales-purchasing-performance`. Phase 9 manual Windows/Electron verification remains open; these non-destructive reporting changes do not mark Phase 9 complete.**
 
 ### Batch 1 — Inventory health intelligence
 
-**Implementation started on `feature/phase-10-inventory-health`; CI and review pending.**
+**Merged to `main` through PR #26 on 2026-12-01; CI and CodeQL passed as recorded in the Batch 1 implementation report.**
 
 - [x] Define source-backed product/unit counts and inventory attention counts from existing branch-scoped products and sales.
 - [x] Use explainable rules: zero/negative stock when quantity <= 0; low stock when positive quantity is at/below the configured minimum; overstock when trailing-30-day sales imply more than 60 days of stock cover; slow-moving when stock remains and the last recorded sale was at least 30 days ago.
@@ -233,16 +233,16 @@ Each batch must document the user problem, overlap check, data/security impact, 
 - [x] Keep stock, sales, purchases, and database schema unchanged; no automatic replenishment or stock mutation.
 - [x] Add pure-rule and API tests for date thresholds, legacy null-product-ID sales, role visibility, read-only behavior, and branch isolation.
 - [x] Fix the related Top Products revenue visibility issue: revenue is now projected only for roles allowed to view financial details, with frontend and API regression coverage.
-- [ ] Run and pass backend tests, Electron interaction tests, frontend build, CodeQL, and Windows installer/portable CI on this branch; review findings before merge.
+- [x] Run and pass backend tests, Electron interaction tests, frontend build, CodeQL, and Windows installer/portable CI; record evidence in the Batch 1 report.
 
 Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 2 — Sales and purchasing performance
 
-- [ ] Add comparable period summaries using consistent local date boundaries.
-- [ ] Show transaction-backed sales, quantities, purchasing volume, and product movement.
-- [ ] Preserve financial visibility rules and branch ownership at every API and UI boundary.
-- [ ] Add regression tests for empty periods, date edges, rounding, and role projections.
+- [x] Add branch-scoped comparable period summaries with strict local-calendar date boundaries and equal-length previous periods.
+- [x] Show database-aggregated sales, quantities, purchase volume, daily sales/purchase trends, and top-product movement.
+- [x] Preserve branch scoping and omit financial-only response fields for roles without financial-detail access.
+- [x] Add regression tests for empty periods, invalid/reversed/oversized date ranges, equal-length comparisons, branch isolation, and role projections.
 
 ### Batch 3 — Collections and installment operations
 
@@ -258,7 +258,7 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 - [ ] Ensure every alert opens an authorized, pre-filtered destination.
 - [ ] Verify alert lifecycle and stale-data handling.
 
-Phase 10 remains a staged product evolution. The Batch 1 items above describe work on an unmerged feature branch; they are not a claim of merged or CI-verified functionality. Each batch requires source-data validation, permission tests, and documentation before merge.
+Phase 10 remains a staged product evolution. Batch 1 is merged and CI-verified. Batch 2 implementation is committed to its isolated branch but is not merged or CI-verified yet. Each batch requires source-data validation, permission tests, CI evidence, and documentation before merge.
 
 ## Batch completion checklist
 
