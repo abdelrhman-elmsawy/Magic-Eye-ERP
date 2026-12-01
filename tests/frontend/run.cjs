@@ -80,7 +80,7 @@ async function main() {
     apiServer.listen(4175, "127.0.0.1", resolve);
   });
 
-  vite = spawn(process.execPath, [vitePath, "--host", "127.0.0.1", "--port", "4174", "--strictPort"], {
+  vite = spawn(process.execPath, [vitePath, "--config", path.join(__dirname, "vite.config.mjs"), "--host", "127.0.0.1", "--port", "4174", "--strictPort"], {
     cwd: root,
     env: { ...process.env, VITE_API_URL: "http://127.0.0.1:4175/api" },
     stdio: "inherit",
