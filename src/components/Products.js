@@ -52,6 +52,7 @@ export default function Products({
   customers = [],
   search: externalSearch,
   setSearch: externalSetSearch,
+  initialSearch = "",
   sellProduct,
   addProduct,
   updateProduct,
@@ -71,7 +72,10 @@ export default function Products({
   const [quickQty, setQuickQty] =
     useState({});
 
-  const [localSearch, setLocalSearch] = useState("");
+  const [localSearch, setLocalSearch] = useState(initialSearch);
+  useEffect(() => {
+    setLocalSearch(initialSearch);
+  }, [initialSearch]);
   const search = externalSearch ?? localSearch;
   const setSearch = externalSetSearch ?? setLocalSearch;
   const [formOpen, setFormOpen] = useState(false);
