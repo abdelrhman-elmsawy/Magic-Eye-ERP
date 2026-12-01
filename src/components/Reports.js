@@ -203,7 +203,7 @@ export default function Reports({
   function exportCSV() {
     if (typeof document === "undefined" || typeof URL === "undefined") return;
     const csv = buildReportCsv(salesRows, canViewFinancialDetails);
-    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = objectUrl;
@@ -239,7 +239,7 @@ export default function Reports({
 
       <div className="app-toolbar p-4 no-print">
 
-        <div className="grid md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3">
 
           <select
             value={range}
