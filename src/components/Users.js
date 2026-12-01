@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { formatDate } from "../utils/dates"; // Import centralized formatDate
+import api from "../api";
 import { isAdmin, roleIds, ownerRoleIds, roleLabels } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
 
@@ -59,6 +60,27 @@ export default function Users({
   const roleOptions = canManageOwners
     ? roleIds
     : roleIds.filter((role) => !ownerRoleIds.includes(role));
+
+  const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+  let activityBranchScope = String(user?.branch_id ?? "");
+  try {
+    if (canManageOwners) {
+      activityBranchScope = localStorage.getItem("selected_branch_id") || activityBranchScope;
+    }
+  } catch {}
+  const activityScopeKey = `${user?.id ?? "anonymous"}:${user?.role ?? ""}:${activityBranchScope}`;
+
+  const [activityRows, setActivityRows] = useState([]);
+  const [activityActions, setActivityActions] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const [activityQuery, setActivityQuery] = useState("");
+  const [activityAction, setActivityAction] = useState("");
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityTotal, setActivityTotal] = useState(0);
+  const [activityReload, setActivityReload] = useState(0);
+  const activityLimit = 10;
+  const activityPages = Math.max(1, Math.ceil(activityTotal / activityLimit));
 
 const limit=10;
 
@@ -244,6 +266,64 @@ page
 ]
 
 );
+
+useEffect(() => {
+  if (!adminAccess) return undefined;
+
+  const controller = new AbortController();
+  setActivityLoading(true);
+  setActivityError("");
+
+  const timer = setTimeout(() => {
+    api.get("/system/activity", {
+      params: {
+        page: activityPage,
+        limit: activityLimit,
+        q: activityQuery,
+        action: activityAction || undefined
+      },
+      signal: controller.signal
+    })
+      .then((response) => {
+        const payload = response?.data || {};
+        setActivityRows(Array.isArray(payload.data) ? payload.data : []);
+        setActivityActions(Array.isArray(payload.filters?.actions) ? payload.filters.actions : []);
+        setActivityTotal(Number(payload.pagination?.total || 0));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setActivityError(
+            error?.response?.data?.message ||
+            (isArabic ? "تعذر تحميل سجل النشاط" : "Unable to load activity history")
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setActivityLoading(false);
+      });
+  }, 250);
+
+  return () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+}, [
+  adminAccess,
+  activityAction,
+  activityPage,
+  activityQuery,
+  activityReload,
+  activityScopeKey,
+  isArabic
+]);
+
+// A branch change starts a fresh, unfiltered view rather than leaving the
+// user on a page or action that may not exist in the newly selected branch.
+useEffect(() => {
+  setActivityPage(1);
+  setActivityAction("");
+  setActivityQuery("");
+}, [activityScopeKey]);
 
 /* =====================================
 STATS
@@ -774,6 +854,147 @@ UI
           <ChevronRight size={18} />
         </button>
       </div>
+
+      {adminAccess && (
+        <section className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-2xl bg-indigo-600/20 text-indigo-300 flex items-center justify-center">
+                <Activity size={19} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-semibold">
+                  {isArabic ? "سجل النشاط والتدقيق" : "Activity & audit history"}
+                </h2>
+                <p className="text-sm text-slate-400 mt-1">
+                  {isArabic
+                    ? "يعرض العمليات المسجلة للفرع النشط فقط. السجلات القديمة غير المرتبطة بفرع تظل مخفية."
+                    : "Shows recorded activity for the active branch only. Legacy records without verified branch ownership stay hidden."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActivityReload((value) => value + 1)}
+              disabled={activityLoading}
+              className="h-10 px-4 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-sm"
+            >
+              {activityLoading
+                ? (isArabic ? "جارٍ التحديث..." : "Refreshing...")
+                : (isArabic ? "تحديث السجل" : "Refresh history")}
+            </button>
+          </div>
+
+          <div className="grid gap-3 p-4 border-y border-white/10 md:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="relative min-w-0">
+              <Search size={17} className="absolute left-3 top-3.5 text-slate-400" />
+              <input
+                type="search"
+                value={activityQuery}
+                onChange={(event) => {
+                  setActivityQuery(event.target.value);
+                  setActivityPage(1);
+                }}
+                placeholder={isArabic ? "بحث باسم المستخدم أو العملية أو التفاصيل..." : "Search actor, action or details..."}
+                aria-label={isArabic ? "بحث في سجل النشاط" : "Search activity history"}
+                className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4 outline-none focus:border-indigo-500"
+              />
+            </div>
+            <select
+              value={activityAction}
+              onChange={(event) => {
+                setActivityAction(event.target.value);
+                setActivityPage(1);
+              }}
+              aria-label={isArabic ? "تصفية حسب العملية" : "Filter by action"}
+              className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-3 outline-none focus:border-indigo-500"
+            >
+              <option value="">{isArabic ? "كل العمليات" : "All actions"}</option>
+              {activityActions.map((action) => (
+                <option key={action} value={action}>{String(action).replace(/_/g, " ")}</option>
+              ))}
+            </select>
+          </div>
+
+          {activityLoading ? (
+            <div className="p-8 text-center text-sm text-slate-400" role="status">
+              {isArabic ? "جارٍ تحميل السجل..." : "Loading activity..."}
+            </div>
+          ) : activityError ? (
+            <div className="p-6 text-center">
+              <p className="text-sm text-red-300" role="alert">{activityError}</p>
+              <button
+                type="button"
+                onClick={() => setActivityReload((value) => value + 1)}
+                className="mt-3 h-9 px-4 rounded-xl bg-white/10 text-sm"
+              >
+                {isArabic ? "إعادة المحاولة" : "Try again"}
+              </button>
+            </div>
+          ) : activityRows.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-400">
+              {isArabic ? "لا توجد عمليات مطابقة في هذا الفرع." : "No matching activity in this branch."}
+            </div>
+          ) : (
+            <div className="divide-y divide-white/5" aria-live="polite">
+              {activityRows.map((entry) => (
+                <article key={entry.id} className="p-4 flex flex-col sm:flex-row sm:items-start gap-3">
+                  <div className="w-9 h-9 shrink-0 rounded-xl bg-white/5 text-slate-300 flex items-center justify-center">
+                    <Activity size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-100">
+                        {String(entry.action || "ACTIVITY").replace(/_/g, " ")}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        {entry.username || (entry.user_id ? `User #${entry.user_id}` : (isArabic ? "مستخدم غير معروف" : "Unknown user"))}
+                      </span>
+                    </div>
+                    {entry.details && (
+                      <p className="mt-1 text-sm text-slate-300 break-words">{entry.details}</p>
+                    )}
+                  </div>
+                  <time className="text-xs text-slate-500 shrink-0" dateTime={entry.created_at || undefined}>
+                    {entry.created_at ? formatDate(entry.created_at) : "—"}
+                  </time>
+                </article>
+              ))}
+            </div>
+          )}
+
+          <div className="p-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span className="text-xs text-slate-400">
+              {isArabic
+                ? `${activityTotal} عملية مسجلة`
+                : `${activityTotal} recorded events`}
+            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={activityPage <= 1 || activityLoading}
+                onClick={() => setActivityPage((value) => Math.max(1, value - 1))}
+                aria-label={isArabic ? "الصفحة السابقة" : "Previous activity page"}
+                className="p-2 rounded-xl bg-white/5 disabled:opacity-40"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <span className="text-sm text-slate-300 tabular-nums">
+                {activityPage} / {activityPages}
+              </span>
+              <button
+                type="button"
+                disabled={activityPage >= activityPages || activityLoading}
+                onClick={() => setActivityPage((value) => Math.min(activityPages, value + 1))}
+                aria-label={isArabic ? "الصفحة التالية" : "Next activity page"}
+                className="p-2 rounded-xl bg-white/5 disabled:opacity-40"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* MODAL */}
 

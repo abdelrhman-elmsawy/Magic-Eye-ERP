@@ -324,7 +324,7 @@ const result = db.transaction(() => {
   return { info, total, profit, name: fresh.name };
 }).immediate();
 
-logActivity(req.user, "NEW_SALE", result.name + " x" + quantity, req.ip);
+logActivity(req.user, "NEW_SALE", result.name + " x" + quantity, req.ip, req.branchId);
 emit(req);
 return res.json({
   success: true,
@@ -423,7 +423,7 @@ if (result.error) {
     message: result.error.message
   });
 }
-logActivity(req.user, "DELETE_SALE", "Sale " + id + " - " + (result.productName || ""), req.ip);
+logActivity(req.user, "DELETE_SALE", "Sale " + id + " - " + (result.productName || ""), req.ip, req.branchId);
 emit(req);
 return res.json({ success: true, message: "Sale deleted successfully" });
 } catch(error) {
