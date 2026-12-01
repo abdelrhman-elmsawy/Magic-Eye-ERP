@@ -13,6 +13,7 @@ import SkipLink from "../../src/components/ui/SkipLink";
 import InvoiceModal from "../../src/components/InvoiceModal";
 import ThermalInvoice from "../../src/components/ThermalInvoice";
 import { ToastProvider, useToast } from "../../src/context/ToastContext";
+import { applyArabicTranslations } from "../../src/utils/localization";
 import api from "../../src/api";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -73,6 +74,22 @@ async function typeInto(element, value) {
 }
 
 async function run() {
+  await runCase("Accessible names translate with the selected Arabic and English language", async () => {
+    const host = document.createElement("div");
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Close product dialog");
+    host.appendChild(field);
+    document.body.appendChild(host);
+    try {
+      applyArabicTranslations("ar", host);
+      assert(field.getAttribute("aria-label") === "إغلاق نافذة المنتج", "Arabic localization did not translate the accessible name");
+      applyArabicTranslations("en", host);
+      assert(field.getAttribute("aria-label") === "Close product dialog", "English localization did not restore the source accessible name");
+    } finally {
+      host.remove();
+    }
+  });
+
   await runCase("Invoice dialog exposes semantics, contains keyboard focus, closes on Escape, and restores focus", async () => {
     function Harness() {
       const [open, setOpen] = React.useState(false);
