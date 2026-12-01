@@ -81,12 +81,7 @@ export default function Dashboard({
     return () => controller.abort();
   }, [branchId, user?.id, user?.role]);
 
-  const canViewProfit = [
-    "admin",
-    "owner",
-    "superadmin",
-    "manager"
-  ].includes(String(user?.role || "").trim().toLowerCase());
+  const canViewProfit = canViewFinancialDetails(user?.role);
 
   const now = useMemo(() => todayDate(), []);
 
