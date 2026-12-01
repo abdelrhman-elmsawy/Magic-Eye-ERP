@@ -6,6 +6,9 @@ import BulkSelectionToolbar from "../../src/components/BulkSelectionToolbar";
 import GlobalSearch from "../../src/components/GlobalSearch";
 import Reports from "../../src/components/Reports";
 import { exportRowsToCsv } from "../../src/utils/exportSelectedRows";
+import Dashboard from "../../src/components/Dashboard";
+import api from "../../src/api";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 const results = [];
 
@@ -171,6 +174,52 @@ async function run() {
   });
 
   document.documentElement.dir = "rtl";
+  await runCase("Dashboard hides top-product revenue for staff and drills inventory signals into Products", async () => {
+    const originalGet = api.get;
+    const payloads = {
+      "/reports/stats": { data: { success: true, todayRevenue: 120, monthRevenue: 500, products: 1, stock: 8, activeInstallments: 0, lowStock: 1 } },
+      "/reports/chart": { data: { success: true, data: [] } },
+      "/reports/top-products": { data: { success: true, data: [{ product_name: "Top Widget", qty: 3, revenue: 987654 }] } },
+      "/reports/low-stock": { data: { success: true, data: [] } },
+      "/reports/inventory-health": { data: { success: true, data: {
+        asOfDate: "2026-12-01",
+        summary: { totalProducts: 1, totalUnits: 4, zeroStockProducts: 0, lowStockProducts: 1, overstockProducts: 0, slowMovingProducts: 0 },
+        items: [{ id: 7, name: "Inventory Drilldown Widget", quantity: 4, minQuantity: 5, unitsSold30: 2, status: "low_stock" }]
+      } } }
+    };
+    api.get = async (url) => {
+      if (!Object.prototype.hasOwnProperty.call(payloads, url)) throw new Error("Unexpected dashboard request: " + url);
+      return payloads[url];
+    };
+
+    function LocationProbe() {
+      const location = useLocation();
+      return <div data-testid="route-probe">{location.pathname}:{location.state?.globalSearchQuery || ""}</div>;
+    }
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(
+          <MemoryRouter>
+            <Dashboard user={{ id: 1, role: "staff" }} branchId={1} />
+            <LocationProbe />
+          </MemoryRouter>
+        ));
+        await waitFor(() => host.textContent.includes("Top Widget"), "Dashboard top-products did not load");
+        assert(!host.textContent.includes("987,654"), "Staff dashboard rendered top-product revenue");
+        assert(host.textContent.includes("Inventory Drilldown Widget"), "Inventory health candidate did not render");
+        const openButton = [...host.querySelectorAll("button")].find((item) => item.textContent.includes("Open product"));
+        await click(openButton);
+        await waitFor(
+          () => host.querySelector('[data-testid="route-probe"]')?.textContent === "/products:Inventory Drilldown Widget",
+          "Inventory product action did not navigate to the existing Products search"
+        );
+      });
+    } finally {
+      api.get = originalGet;
+    }
+  });
+
   await runCase("Saved-search controls retain Arabic RTL labels", async () => {
     localStorage.clear();
     await withRoot(async (root, host) => {
