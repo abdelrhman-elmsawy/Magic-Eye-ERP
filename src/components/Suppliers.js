@@ -342,7 +342,7 @@ export default function Suppliers({
           />
         </div>
 
-{adminAccess && (
+        {adminAccess && (
           <button
             onClick={openAdd}
             className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
