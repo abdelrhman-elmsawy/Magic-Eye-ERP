@@ -68,7 +68,7 @@ async function run() {
     let applied = "";
     await withRoot(async (root, host) => {
       await act(async () => root.render(<SavedSearches module="products" userId="test-user" branchId={1} query="wireless mouse" onApply={(value) => { applied = value; }} />));
-      await click(host.querySelector('button[aria-label="Save current search"]'));
+      await click([...host.querySelectorAll("button")].find((item) => item.textContent.includes("Save current search")));
       await typeInto(host.querySelector('input[aria-label="Saved search name"]'), "Wireless");
       await click([...host.querySelectorAll("button")].find((item) => item.textContent.trim() === "Save"));
       await waitFor(() => host.textContent.includes("Wireless"), "Saved search chip did not appear");
