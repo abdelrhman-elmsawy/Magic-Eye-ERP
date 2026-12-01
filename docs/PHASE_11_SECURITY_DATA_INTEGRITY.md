@@ -67,7 +67,8 @@ This phase is evidence-led. A finding is not a defect until the relevant route, 
 ## Progress
 
 - [x] Create isolated Phase 11 branch from the verified Phase 10 mainline commit.
-- [ ] Complete route and authorization inventory.
+- [x] Build the initial mounted-route inventory for all 12 API modules and record visible middleware, static mounts, and follow-up checks in `docs/PHASE_11_ROUTE_INVENTORY.md`.
+- [ ] Complete the exact per-route role/resource/page and cross-branch denial review.
 - [ ] Complete upload/static-content call-chain review.
 - [ ] Complete transactional mutation matrix and gap tests.
 - [ ] Complete backup/recovery and logging/privacy review.
