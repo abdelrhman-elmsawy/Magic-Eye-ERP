@@ -116,11 +116,21 @@ async function run() {
     await withRoot(async (root, host) => {
       await act(async () => root.render(<SidebarHarness />));
       const trigger = host.querySelector('[aria-label="Open navigation"]');
+      assert(host.querySelector("#app-sidebar-nav").className.includes("invisible"), "Closed drawer remained exposed to keyboard navigation");
       await click(trigger);
       assert(trigger.getAttribute("aria-expanded") === "true", "Menu trigger did not expose its expanded state");
       assert(host.querySelector("#app-sidebar-nav nav[aria-label='Navigation links']"), "Navigation landmark is missing");
       assert(host.querySelector("#app-sidebar-nav").className.includes("translate-x-0"), "Controlled drawer did not open");
+      assert(host.querySelector("#app-sidebar-nav").className.includes("visible"), "Open drawer is still hidden");
       assert(host.querySelector("#app-sidebar-nav nav button") === document.activeElement, "Opening the drawer did not move focus to its first destination");
+
+      const drawerButtons = [...host.querySelectorAll("#app-sidebar-nav button:not(:disabled)")];
+      drawerButtons[0].focus();
+      await act(async () => drawerButtons[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true })));
+      assert(document.activeElement === drawerButtons[drawerButtons.length - 1], "Shift+Tab did not wrap focus to the last drawer control");
+      drawerButtons[drawerButtons.length - 1].focus();
+      await act(async () => drawerButtons[drawerButtons.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
+      assert(document.activeElement === drawerButtons[0], "Tab did not wrap focus to the first drawer control");
 
       await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
       assert(host.querySelector('[data-testid="drawer-state"]').textContent === "false", "Escape did not close the drawer");
