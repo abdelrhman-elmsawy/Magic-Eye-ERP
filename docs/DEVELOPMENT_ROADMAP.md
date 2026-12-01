@@ -330,12 +330,19 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 - [x] Enforce the existing 2 MiB logo source-file limit at the API boundary, not only in the renderer.
 - [x] Remove the explicit Electron packaging include for backend/database-seed.db; keep the database exclusion so an ignored/local seed file cannot be swept into a Windows installer.
 - [x] Add regression tests for oversized logo rejection and seed-database packaging exclusion.
-- [ ] Complete the route-by-route role/resource/page, branch-isolation, and response-field review, including all less-used and owner-only routes.
-- [ ] Finish the /uploads static-content compatibility review; do not remove the mount until historical paths and persisted settings are accounted for.
-- [ ] Trace all financial mutations and add injected-failure rollback tests only for confirmed gaps.
-- [ ] Verify backup/recovery, SQLite integrity, fresh install, update-over-existing-database, and first-run credential behavior using disposable fixtures.
-- [ ] Review cookie-authenticated mutation origin/CSRF assumptions, CORS, and logging/privacy boundaries.
-- [ ] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same PR head.
+- [x] Inventory all 12 mounted route modules against the shared role registry and branch-context middleware; retain a separate checklist for route-level edge cases that still need explicit verification.
+- [x] Add disposable-fixture ID-isolation regression coverage for product/customer/supplier detail, update and delete, sales/purchase reversal, installment deletion, and user update/delete paths.
+- [x] Make customer and supplier history checks plus deletion atomic with SQLite IMMEDIATE transactions; preserve records when dependent sales, installments, or purchases exist.
+- [x] Trace renderer file-handling call sites: Settings logo is converted to a data URL and stored through system settings; no active renderer /uploads, attachment, multipart, or FormData upload caller was found. Keep the static mount until legacy on-disk data is verified.
+- [x] Review existing financial visibility suites for staff, cashier, storekeeper, accountant, manager, admin, owner, and superadmin, alongside the route-level resource/page policies.
+- [x] Review existing online-backup, SQLite integrity, upgrade-preservation, and restore tests; no production database is used by these fixtures.
+- [x] Review cookie and origin behavior: HttpOnly + SameSite=Strict cookies, Secure in production, explicit client-origin allowlist, credentialed requests, and bearer-token support. No compatibility-changing CSRF redesign was made without a demonstrated bypass.
+- [x] Review active logging and desktop data paths: the active server logger excludes query strings and request bodies; the standalone legacy logger is not mounted. Electron stores DB/uploads under app userData and presents first-run credentials in a one-time dialog.
+- [ ] Finish route-by-route edge-case verification for every nested/history route and response projection, including less-used owner-only routes.
+- [ ] Verify legacy /uploads contents, path containment, missing-file and traversal behavior with disposable fixtures before changing the static mount.
+- [ ] Complete a dedicated first-run/fresh-install acceptance test and verify backup destination permissions on supported Windows installations.
+- [ ] Add an integration-level negative-origin/CSRF test for cookie-authenticated mutations if the app's browser-hosted deployment model requires it.
+- [ ] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head.
 - [ ] Keep manual Windows/Electron checks and owner-controlled legacy-data mapping as explicit release gates.
 
 ### Confirmed findings and non-changes
