@@ -120,6 +120,18 @@ test("staff receives operational totals but no profit, purchase values, or produ
   assert.equal(Object.hasOwn(result.body.topProducts[0], "revenue"), false);
 });
 
+test("empty periods return zero totals and stable zero comparisons", async () => {
+  const result = await get("startDate=2026-12-01&endDate=2026-12-02", adminToken);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.body.current.revenue, 0);
+  assert.equal(result.body.current.profit, 0);
+  assert.equal(result.body.current.purchaseSpend, 0);
+  assert.equal(result.body.current.unitsSold, 0);
+  assert.equal(result.body.current.unitsPurchased, 0);
+  assert.equal(result.body.changes.revenue, 0);
+  assert.equal(result.body.changes.purchaseSpend, 0);
+});
+
 test("performance API rejects malformed, reversed, incomplete, and oversized date ranges", async () => {
   for (const query of [
     "startDate=2026-02-30&endDate=2026-03-01",
