@@ -150,7 +150,7 @@
 
 The users table used SQLite's case-sensitive `UNIQUE(username)` constraint, while login and the user-creation pre-check compared `LOWER(username)`. The creation route also awaited bcrypt hashing between its duplicate check and INSERT. This left account identity dependent on two different comparison rules and did not make the application-level check atomic with the write.
 
-### Change prepared on `feature/security-case-insensitive-usernames`
+### Change merged to main through PR #25
 
 - Added an additive migration with an expression index and insert/update triggers using the same SQLite `LOWER` comparison as authentication.
 - Existing collisions are counted and preserved; the migration performs no account renames, merges, deletions, or password changes.
@@ -167,7 +167,7 @@ PR #25 was merged to main on 2026-12-01. The post-merge CI run completed backend
 
 The PR CI audit detected a transitive `cross-spawn@7.0.6` dependency in both root and backend trees. GitHub reviewed advisories GHSA-ghv9-86vm-4v8m (critical) and GHSA-w3gc-668g-rf8f (high) describe Windows command-injection risks when commands are resolved through batch files and arguments are not escaped for the second `cmd.exe` parse.
 
-The dependency fix prepared here:
+The dependency fix merged through PR #25:
 
 - Overrides `cross-spawn` to `7.1.1` in both root and backend manifests.
 - Regenerates both committed npm lockfiles using npm, rather than editing package versions or integrity metadata by hand.
