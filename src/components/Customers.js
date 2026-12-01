@@ -57,6 +57,7 @@ export default function Customers({
   initialSearch = "",
   branchId = null
 }) {
+  const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   const isFullAdmin = isAdmin(user?.role);
   const adminAccess = isOperationsAdmin(user?.role);
   const canAddCustomer = canAccessResource(user?.role, "customers");
@@ -759,7 +760,7 @@ id
 
             <thead className="bg-white/5 text-left">
               <tr>
-                {canExportCustomers && <th className="p-4">Select</th>}
+                {canExportCustomers && <th className="p-4">{isArabic ? "تحديد" : "Select"}</th>}
                 <th className="p-4">Name</th>
                 <th className="p-4">Phone</th>
                 <th className="p-4">Address</th>
@@ -803,7 +804,7 @@ id
                             type="checkbox"
                             checked={selectedIds.includes(String(item.id))}
                             onChange={() => toggleRowSelection(item.id)}
-                            aria-label={`Select customer ${item.name}`}
+                            aria-label={isArabic ? `تحديد العميل ${item.name}` : `Select customer ${item.name}`}
                           />
                         </td>
                       )}
