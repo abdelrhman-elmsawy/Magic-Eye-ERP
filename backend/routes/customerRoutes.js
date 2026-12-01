@@ -697,92 +697,92 @@ router.put(
 router.delete(
   "/:id",
   auth,
-
   branchContext,
   requireResource("customers"),
   requirePage("customers"),
   admin,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const row =
-        getCustomer(id, req.branchId);
-
-      if (!row) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message:
-              "Customer not found"
-          });
+      const id = num(req.params.id);
+      if (!id) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid customer id"
+        });
       }
 
-      const history =
-        db.get(
+      // Keep the history guard and delete in one write transaction so a
+      // concurrent sale/installment cannot be inserted between the two.
+      const result = db.transaction(() => {
+        const row = getCustomer(id, req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "Customer not found" } };
+        }
+
+        const history = db.get(
           `
           SELECT
             EXISTS(
-              SELECT 1
-              FROM sales
+              SELECT 1 FROM sales
               WHERE (customer_id=?
-                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE))
+                OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE))
                 AND branch_id=?
             ) AS has_sales,
             EXISTS(
-              SELECT 1
-              FROM installments
+              SELECT 1 FROM installments
               WHERE (customer_id=?
-                 OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE))
+                OR (customer_id IS NULL AND trim(customer_name) COLLATE NOCASE = trim(?) COLLATE NOCASE))
                 AND branch_id=?
             ) AS has_installments
           `,
           [id, row.name, req.branchId, id, row.name, req.branchId]
         );
 
-      if (history?.has_sales || history?.has_installments) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Cannot delete customer with sales or installment history"
-          });
+        if (history?.has_sales || history?.has_installments) {
+          return {
+            error: {
+              status: 400,
+              message: "Cannot delete customer with sales or installment history"
+            }
+          };
+        }
+
+        const deletion = db.run(
+          "DELETE FROM customers WHERE id=? AND branch_id=?",
+          [id, req.branchId]
+        );
+        if (deletion.changes !== 1) {
+          return {
+            error: {
+              status: 409,
+              message: "Customer changed before deletion; refresh and try again"
+            }
+          };
+        }
+
+        return { deleted: true };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
+          success: false,
+          message: result.error.message
+        });
       }
 
-      db.run(
-        `
-        DELETE FROM customers
-        WHERE id=? AND branch_id=?
-        `,
-        [id, req.branchId]
-      );
-
-      addLog(
-        req.user.id,
-        "DELETE_CUSTOMER",
-        `ID ${id}`,
-        req.branchId
-      );
-
+      addLog(req.user.id, "DELETE_CUSTOMER", `ID ${id}`, req.branchId);
       emit(req);
 
       return res.json({
         success: true,
-        message:
-          "Customer deleted successfully"
+        message: "Customer deleted successfully"
       });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to delete customer"
-        });
+    } catch (error) {
+      console.error("Delete customer error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete customer"
+      });
     }
   }
 );
