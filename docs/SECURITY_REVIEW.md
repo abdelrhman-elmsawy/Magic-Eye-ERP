@@ -122,3 +122,29 @@ The UI drills into the existing Products list by product name; it does not add a
 - Execute the Phase 9 manual Windows/Electron regression checklist on a disposable installation.
 - Review first-run seed contents and update-over-existing-install behavior with a real packaged build.
 - Keep production legacy branch mapping owner-controlled and rehearse it only on a disposable copy with a verified backup.
+
+
+## Phase 10 — operational intelligence security review (consolidated PR pending)
+
+### Sales and purchasing performance
+
+- The performance endpoint requires authentication, resolves the branch server-side, and requires Dashboard resource access.
+- Sales/purchase/product aggregates are queried only when the role has the corresponding resource. Purchase monetary totals are omitted for roles outside the financial-detail policy; non-financial store roles can receive purchase volume without value.
+- Custom period inputs are date-only keys validated by a pure helper; both boundaries are required, future/reversed windows are rejected, and custom ranges are capped at 366 days. SQL table names are selected from fixed internal call sites and never from request input.
+
+### Collections
+
+- The collections endpoint is read-only and branch-scoped. It returns only aggregate contract counts to roles lacking financial-detail permission; monetary totals are not projected to those roles.
+- Cent-rounded contract balance reconciliation separates inconsistent contracts from settled ones.
+- The API explicitly reports that due/overdue schedules and individual payment-event history are unavailable in the current schema. It does not infer payment dates, schedule dates, or overdue amounts from `months` or from aggregate balances.
+
+### Alerts
+
+- The Alerts Center requests the branch-scoped inventory-health endpoint only for roles with Products resource access.
+- Overstock/slow-moving signals are shown only for a snapshot whose local as-of date matches the current local day. A failed or stale source produces a warning; it does not produce stale actionable alerts.
+- Alert dismissal persistence remains scoped by user and branch, and actions reuse existing destination authorization.
+- Pending installment alert text uses a generic balance label for non-financial roles; both the monetary amount and amount-derived severity are withheld.
+
+### Final verification gate
+
+Backend and frontend tests, production build, dependency audits, CodeQL, and Windows packaging must all pass on the final consolidated PR head before merge. Manual packaged Windows verification and the existing Phase 9 desktop checklist remain separate open release gates.

@@ -219,46 +219,69 @@ Each batch must document the user problem, overlap check, data/security impact, 
 
 ## Phase 10 — Operational intelligence and decision support
 
-**In progress on `feature/phase-10-inventory-health` (user-authorized isolated work). Phase 9 manual Windows/Electron verification remains open; starting this non-destructive read-only batch does not mark Phase 9 complete.**
+**Status:** Batch 1 was merged to `main` through PR #26. Batches 2–4 are being implemented together on `feature/phase-10-operational-intelligence` and will be delivered in one consolidated Phase 10 PR. Phase 9 manual Windows/Electron verification remains a separate open release gate.
 
 ### Batch 1 — Inventory health intelligence
 
-**Implementation started on `feature/phase-10-inventory-health`; CI and review pending.**
+**Merged to `main` through PR #26 on 2026-12-01.**
 
 - [x] Define source-backed product/unit counts and inventory attention counts from existing branch-scoped products and sales.
-- [x] Use explainable rules: zero/negative stock when quantity <= 0; low stock when positive quantity is at/below the configured minimum; overstock when trailing-30-day sales imply more than 60 days of stock cover; slow-moving when stock remains and the last recorded sale was at least 30 days ago.
-- [x] Do not label products with no sales history as slow-moving; existing data cannot distinguish new products from never-sold products.
-- [x] Add a read-only, authenticated, branch-scoped inventory-health endpoint and return no prices, costs, profits, or inventory valuation.
-- [x] Add Dashboard status counts, a flagged-product list, and drill-down to the existing Products list by product name.
-- [x] Keep stock, sales, purchases, and database schema unchanged; no automatic replenishment or stock mutation.
-- [x] Add pure-rule and API tests for date thresholds, legacy null-product-ID sales, role visibility, read-only behavior, and branch isolation.
-- [x] Fix the related Top Products revenue visibility issue: revenue is now projected only for roles allowed to view financial details, with frontend and API regression coverage.
-- [ ] Run and pass backend tests, Electron interaction tests, frontend build, CodeQL, and Windows installer/portable CI on this branch; review findings before merge.
-
-Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
+- [x] Use explainable rules: zero/negative stock when quantity <= 0; low stock when positive quantity is at/below configured minimum; overstock when trailing-30-day sales imply more than 60 days of stock cover; slow-moving when positive stock remains and the last recorded sale was at least 30 days ago.
+- [x] Do not label products with no sales history as slow-moving.
+- [x] Add a read-only, authenticated, branch-scoped inventory-health endpoint with no prices, costs, profits, or inventory valuation.
+- [x] Add Dashboard counts, flagged products, and drill-down into the existing Products list.
+- [x] Keep the endpoint read-only; no automatic replenishment, stock mutation, or schema migration.
+- [x] Correct Top Products revenue projection so only roles allowed to view financial details receive revenue.
+- [x] Backend tests, Electron interaction tests, frontend build, dependency audit gates, Windows packaging, and CodeQL passed on the implementation commit. Follow-up documentation-only CI was also recorded.
+- Detail: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 2 — Sales and purchasing performance
 
-- [ ] Add comparable period summaries using consistent local date boundaries.
-- [ ] Show transaction-backed sales, quantities, purchasing volume, and product movement.
-- [ ] Preserve financial visibility rules and branch ownership at every API and UI boundary.
-- [ ] Add regression tests for empty periods, date edges, rounding, and role projections.
+**Implemented on the consolidated Phase 10 branch; final CI and merge pending.**
+
+- [x] Add `GET /api/reports/performance` with equal-length current and immediately preceding comparison windows.
+- [x] Use local calendar-day boundaries and inclusive date ranges; default to the latest 30 days versus the previous 30 days.
+- [x] Validate custom dates, reject partial/reversed/future ranges, and cap custom windows at 366 days.
+- [x] Return source-backed transaction counts, unit totals, sales revenue, purchasing volume, and product-level sold/purchased/net units.
+- [x] Use server-resolved branch context for every source query; do not accept a caller-supplied branch identifier as authority.
+- [x] Project sales and purchase metrics independently by resource permission; purchase monetary totals remain hidden unless the role can view financial details.
+- [x] Add Dashboard performance comparison and product-movement table, with role-aware unavailable/restricted states.
+- [x] Add regression coverage for empty/current/previous periods, custom date validation, branch isolation, and role projections.
 
 ### Batch 3 — Collections and installment operations
 
-- [ ] Surface due, overdue, collected, and remaining installment amounts using the authoritative installment ledger.
-- [ ] Reconcile summary values against contract/payment records.
-- [ ] Provide authorized drill-down into the Installments module without changing payment state.
-- [ ] Add transaction and permission regression coverage.
+**Implemented using verified contract balances; contractual due/overdue scheduling is unavailable in the current data model.**
+
+- [x] Add `GET /api/reports/collections` using branch-scoped contract rows.
+- [x] Return total, active, settled, and inconsistent-contract counts.
+- [x] Return aggregate paid-to-date and remaining balances only to roles allowed to view financial details.
+- [x] Provide authorized navigation from Dashboard to the existing Installments page without changing payment or contract state.
+- [x] Reconcile settled/inconsistent status using cent-rounded `total = paid + remaining` checks; do not label inconsistent balances as settled.
+- [x] Test branch selection, local-role branch override denial, role-based value projection, and inconsistent balances.
+- [ ] Due and overdue monetary amounts cannot be calculated yet: installment records store aggregate `total/paid/remaining/months`, not contractual due dates or a per-period schedule.
+- [ ] Historical payment-event reconciliation cannot be performed: the current database stores aggregate paid balance, not individual payment records. The API explicitly marks both schedule and payment history unavailable and returns null due/overdue amounts rather than estimating them.
+- A future schedule feature requires an approved business policy for installment frequency, first due date, and due-day handling, plus a migration and a real payment-event ledger. No such policy is inferred in this batch.
 
 ### Batch 4 — Operational alerts and follow-through
 
-- [ ] Convert validated inventory and collection signals into actionable, dismissible alerts.
-- [ ] Scope alert state by user and branch.
-- [ ] Ensure every alert opens an authorized, pre-filtered destination.
-- [ ] Verify alert lifecycle and stale-data handling.
+**Implemented on the consolidated Phase 10 branch; final CI and merge pending.**
 
-Phase 10 remains a staged product evolution. The Batch 1 items above describe work on an unmerged feature branch; they are not a claim of merged or CI-verified functionality. Each batch requires source-data validation, permission tests, and documentation before merge.
+- [x] Add overstock and slow-moving alerts from the validated inventory-health response; retain existing zero/low-stock and pending-installment alerts.
+- [x] Do not surface overstock/slow-moving signals from stale or failed inventory-health snapshots; show a clear stale/error warning instead.
+- [x] Include the evidence (days of cover or days since last sale) in inventory alerts.
+- [x] Make dismissal identifiers change when the underlying evidence changes, so a materially changed signal can reappear.
+- [x] Keep dismissal state scoped by authenticated user and active branch.
+- [x] Open the existing authorized Products or Installments destination with the matching list filter prefilled.
+- [x] Hide installment monetary amounts and amount-derived severity from roles without financial-detail permission.
+- [x] Add Electron interaction coverage for fresh/stale inventory signals and non-financial installment alerts.
+
+### Phase 10 exit criteria
+
+- [ ] Backend tests, Electron interaction tests, production build, dependency audit gates, CodeQL, and Windows installer/portable packaging pass on the final consolidated PR head.
+- [ ] The consolidated Phase 10 PR is reviewed and merged once, after all gates pass.
+- [ ] Update the technical/security audits with final CI run IDs and merge commit.
+- [ ] Run packaged Windows manual verification for the Phase 10 Dashboard and Alerts Center changes.
+- [ ] Keep the Phase 9 manual checklist open until its own Windows/Electron checklist is completed; Phase 10 does not close Phase 9.
 
 ## Batch completion checklist
 

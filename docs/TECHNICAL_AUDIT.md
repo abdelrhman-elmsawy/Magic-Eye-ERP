@@ -227,3 +227,37 @@ PR #26 merged Inventory Health Intelligence to `main` from `feature/phase-10-inv
 - The dashboard adds count cards, a candidate list, and drill-down into the existing Products list by product name. No inventory mutation, reorder recommendation, price/cost exposure, or new database migration is introduced.
 - The review also found a pre-existing dashboard exposure: Top Products returned and rendered revenue for all dashboard roles. PR #26 changed the API projection and UI so revenue is included only for roles allowed to view financial details.
 - Backend unit/integration tests cover the rules, branch isolation, role access, read-only behavior, legacy name matching, and top-product revenue redaction. CI run `46700132041` passed backend tests, Electron frontend interaction tests, the frontend production build, root/backend dependency audit gates, and Windows installer/portable build and upload steps. CodeQL run `46700132052` passed.
+
+
+## Phase 10 — consolidated operational intelligence implementation (PR pending)
+
+**Working branch:** `feature/phase-10-operational-intelligence`  
+**Main baseline:** `ac2c17cc5de2753e9ae1e5ca2f5dbf652a2e3f02`  
+**Status:** Batches 2–4 implemented together; final consolidated PR checks have not yet run.
+
+### Sales and purchasing performance
+
+- `GET /api/reports/performance` compares an inclusive local-calendar current window against the immediately preceding window of equal length. The default is 30 days versus the previous 30 days; custom windows require both dates, cannot be future/reversed, and are capped at 366 days.
+- Queries use the authenticated `branchContext` branch. Sales, purchasing, and product movement are independently projected according to existing resource permissions.
+- Sales revenue follows the existing sales/report permission policy. Purchasing monetary totals are included only when `canViewFinancialDetails(role)` is true; roles may receive purchasing transaction counts and unit volume without monetary totals.
+- Product movement contains units sold, purchased, and the difference; it does not claim to account for manual stock adjustments, returns, or all inventory movements.
+
+### Collections and installment data integrity
+
+- `GET /api/reports/collections` reads the current installment contract aggregates for the resolved branch: total, active, settled, and inconsistent contract counts. Paid and remaining totals are returned only to financial-detail roles.
+- Settled status requires a zero remaining balance and a cent-rounded equality between paid and total. Inconsistent contract balances are counted separately instead of being presented as settled.
+- The current schema has no contractual due dates, periodic installment schedule, or individual payment-event table. Therefore due and overdue amounts and payment-history reconciliation are explicitly unavailable; the API returns null due/overdue values and a reason. No dates, payment history, or overdue values are inferred from `months` or the current aggregate balances.
+- A complete due/overdue workflow requires a business-approved frequency/first-due-date policy, schema migration, and persisted payment-event ledger. Existing historical payment events cannot be reconstructed reliably from aggregate balances alone.
+
+### Alerts and operational follow-through
+
+- Alerts Center adds overstock and slow-moving alerts only when the inventory-health snapshot's local `asOfDate` matches the current local day. Failed/stale source data is accompanied by a warning and is not converted into current actionable signals.
+- Movement alerts include days-of-cover or days-since-last-sale evidence; the dismissal identifier includes the evidence value so a materially changed signal can return.
+- Dismissal state remains scoped by user and branch; destination navigation reuses existing authorized Products/Installments pages.
+- Installment alert amounts and amount-derived severity are hidden from roles without financial-detail permission.
+
+### Outstanding verification
+
+- Run backend tests, Electron interaction tests, frontend production build, root/backend dependency audits, CodeQL, Windows installer and portable package on the final consolidated PR head.
+- Manual packaged-install and desktop regression verification remain separate from CI evidence.
+- Phase 9 Windows/Electron manual verification remains open and is not closed by Phase 10 work.
