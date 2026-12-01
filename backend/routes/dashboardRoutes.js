@@ -273,8 +273,8 @@ router.get(
         `
         SELECT
           product_name AS name,
-          COALESCE(SUM(quantity), 0) AS unitsSold,
-          ${financial ? "COALESCE(SUM(total), 0)" : "NULL"} AS revenue
+          COALESCE(SUM(quantity), 0) AS unitsSold
+          ${financial ? ", COALESCE(SUM(total), 0) AS revenue" : ""}
         FROM sales
         WHERE branch_id = ?
           AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
