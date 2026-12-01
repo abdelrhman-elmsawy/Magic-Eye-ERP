@@ -65,7 +65,8 @@
     "installer": "npm run build && electron-builder --win nsis --publish never",
     "release": "npm run dist",
     "clean": "npx rimraf build dist release-builds",
-    "test": "node --test backend/test/*.test.js"
+    "test": "node --test backend/test/*.test.js",
+    "test:frontend": "node tests/frontend/run.cjs"
   },
   "build": {
     "appId": "com.magiceye.erp.desktop",
