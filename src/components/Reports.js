@@ -44,14 +44,20 @@ export default function Reports({
     ? { startDate: customStart, endDate: customEnd }
     : getPresetDateRange(range);
 
+  const customRangeReady = range !== "custom" || (Boolean(customStart) && Boolean(customEnd));
+
   const salesRows = useMemo(
-    () => filterRowsByDateRange(sales, selectedDateRange.startDate, selectedDateRange.endDate),
-    [sales, selectedDateRange.startDate, selectedDateRange.endDate]
+    () => customRangeReady
+      ? filterRowsByDateRange(sales, selectedDateRange.startDate, selectedDateRange.endDate)
+      : [],
+    [sales, selectedDateRange.startDate, selectedDateRange.endDate, customRangeReady]
   );
 
   const purchaseRows = useMemo(
-    () => filterRowsByDateRange(purchases, selectedDateRange.startDate, selectedDateRange.endDate),
-    [purchases, selectedDateRange.startDate, selectedDateRange.endDate]
+    () => customRangeReady
+      ? filterRowsByDateRange(purchases, selectedDateRange.startDate, selectedDateRange.endDate)
+      : [],
+    [purchases, selectedDateRange.startDate, selectedDateRange.endDate, customRangeReady]
   );
 
   const stats =
