@@ -15,11 +15,12 @@ Phase 12 is delivered as one consolidated phase and one completion PR. Internal 
 - [x] Electron interaction tests cover the navigation lifecycle.
 
 ### Forms, dialogs, and feedback
-- [x] Shared invoice dialogs use semantic modal-dialog roles and accessible names.
+- [x] Product, customer, supplier, user, installment, purchase, standard invoice, and thermal invoice dialogs use semantic modal-dialog roles and accessible names.
 - [x] Dialogs move focus inside on open, contain Tab/Shift+Tab, close on Escape, and restore focus to the opener.
+- [x] Operational search and form inputs with placeholder-based naming expose explicit accessible names; unlabeled select controls in the covered workflows are named.
 - [x] Toast notifications announce non-error status politely and errors assertively; dismiss controls have accessible names.
 - [x] Shared controls expose visible keyboard focus, invalid state, and disabled state without changing validation or business rules.
-- [x] Electron regression tests cover dialog and toast behavior.
+- [x] Electron regression tests cover invoice dialog focus/keyboard lifecycle and toast announcements; shared dialog hook is reused by operational form dialogs.
 
 ### Visual consistency and theme resilience
 - [x] Shared dialog and toast surfaces use responsive sizing and logical positioning.

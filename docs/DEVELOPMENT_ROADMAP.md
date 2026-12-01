@@ -305,10 +305,11 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 **Status: Completion in progress on the single consolidated PR from `feature/phase-12-complete`. PR #31 already merged the app-shell navigation foundation; this completion PR closes the remaining dialog, feedback, theme, and RTL/LTR scope before Phase 13 starts.**
 
 - [x] Consolidate mobile navigation ownership, accessible menu state, keyboard focus, Escape behavior, and skip-to-main-content.
-- [x] Add semantic invoice dialogs with accessible names, focus entry/containment, Escape close, and focus restoration.
+- [x] Add semantic dialogs and shared focus lifecycle to product, customer, supplier, user, installment, purchase, standard invoice, and thermal invoice workflows.
+- [x] Add explicit accessible names to operational search/form controls and select filters.
 - [x] Add accessible live-region announcements and named dismiss controls for toast feedback.
 - [x] Improve shared focus, invalid, disabled, reduced-motion, responsive dialog, and logical-direction styling.
-- [x] Add Electron regression tests for app-shell navigation, invoice dialogs, and toast feedback.
+- [x] Add Electron regression tests for app-shell navigation, invoice dialog focus/keyboard lifecycle, and toast feedback.
 - [ ] Pass all required automated CI gates on the final consolidated PR head.
 - [ ] Record manual Windows display-scaling, keyboard-only, screen-reader, RTL/LTR, printer, and file-dialog verification.
 
