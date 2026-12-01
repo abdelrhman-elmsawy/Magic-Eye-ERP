@@ -215,6 +215,8 @@ router.get(
   auth,
   branchContext,
   requireResource("dashboard"),
+  requireResource("sales"),
+  requireResource("purchases"),
   (req, res) => {
     try {
       const range = resolvePerformanceRange(req.query);
