@@ -54,6 +54,26 @@ const staff = db.run(
   "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, 'unused', 'staff', 2, 1)",
   ["isolated_branch_staff"]
 );
+const branchOneCustomer = db.run(
+  "INSERT INTO customers (name, phone, address, branch_id) VALUES ('Nested Branch One Customer', '', '', 1)"
+);
+const branchOneSupplier = db.run(
+  "INSERT INTO suppliers (name, phone, company, address, branch_id) VALUES ('Nested Branch One Supplier', '', '', '', 1)"
+);
+// Deliberately create inconsistent legacy references across branches. Detail
+// endpoints must still filter every nested collection by the resolved branch.
+db.run(
+  "INSERT INTO sales (product_id, customer_id, product_name, customer_name, quantity, unit_price, total, profit, created_by, branch_id) VALUES (?, ?, 'Isolated Branch Product', 'Nested Branch One Customer', 1, 120, 120, 50, ?, 2)",
+  [product.lastInsertRowid, branchOneCustomer.lastInsertRowid, admin.id]
+);
+db.run(
+  "INSERT INTO installments (customer_id, customer_name, phone, product_name, total, paid, remaining, months, branch_id) VALUES (?, 'Nested Branch One Customer', '', 'Isolated Branch Product', 100, 0, 100, 1, 2)",
+  [branchOneCustomer.lastInsertRowid]
+);
+db.run(
+  "INSERT INTO purchases (supplier_id, product_id, product_name, supplier_name, quantity, unit_price, total, branch_id) VALUES (?, ?, 'Isolated Branch Product', 'Nested Branch One Supplier', 1, 70, 70, 2)",
+  [branchOneSupplier.lastInsertRowid, product.lastInsertRowid]
+);
 
 const token = jwt.sign(
   { id: admin.id, token_version: Number(admin.token_version || 0) },
@@ -140,6 +160,17 @@ test("detail, update, and delete operations cannot cross branch boundaries", asy
   assert.ok(db.get("SELECT id FROM purchases WHERE id=?", [purchase.lastInsertRowid]));
   assert.ok(db.get("SELECT id FROM installments WHERE id=?", [installment.lastInsertRowid]));
   assert.equal(db.get("SELECT branch_id FROM users WHERE id=?", [staffId]).branch_id, 2);
+});
+
+test("nested customer and supplier histories never disclose records from another branch", async () => {
+  const customerDetail = await request("/api/customers/" + branchOneCustomer.lastInsertRowid);
+  assert.equal(customerDetail.response.status, 200);
+  assert.deepEqual(customerDetail.body.data.sales, []);
+  assert.deepEqual(customerDetail.body.data.installments, []);
+
+  const supplierDetail = await request("/api/suppliers/" + branchOneSupplier.lastInsertRowid);
+  assert.equal(supplierDetail.response.status, 200);
+  assert.deepEqual(supplierDetail.body.data.purchases, []);
 });
 
 test("customer and supplier deletion preserve records with dependent history", async () => {
