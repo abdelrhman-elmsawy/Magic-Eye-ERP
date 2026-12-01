@@ -6,7 +6,8 @@ import {
   saveSavedSearch,
   removeSavedSearch,
   MAX_SAVED_SEARCHES,
-  MAX_SAVED_SEARCH_NAME
+  MAX_SAVED_SEARCH_NAME,
+  MAX_SAVED_SEARCH_QUERY
 } from "../../shared/savedSearches.mjs";
 
 function readSavedSearches(storageKey) {
@@ -96,6 +97,14 @@ export default function SavedSearches({
     }
     if (!cleanName) {
       setError(isArabic ? "اكتب اسماً لعملية البحث" : "Enter a name for this search");
+      return;
+    }
+    if (queryText.length > MAX_SAVED_SEARCH_QUERY) {
+      setError(
+        isArabic
+          ? `لا يمكن حفظ بحث أطول من ${MAX_SAVED_SEARCH_QUERY} حرفاً`
+          : `Search text must be ${MAX_SAVED_SEARCH_QUERY} characters or fewer`
+      );
       return;
     }
 
