@@ -97,7 +97,7 @@ const AR = {
   "Add Product": "إضافة منتج", "Edit Product": "تعديل المنتج", "Product name": "اسم المنتج",
   "Barcode (scan or type)": "الباركود (امسح أو اكتب)", "Cost price": "سعر التكلفة", "Selling price": "سعر البيع",
   "Opening quantity": "الكمية الافتتاحية", "Low stock alert at": "تنبيه انخفاض المخزون عند",
-  "Save Product": "حفظ المنتج", "Save Product Changes": "حفظ تعديلات المنتج",,
+  "Save Product": "حفظ المنتج", "Save Product Changes": "حفظ تعديلات المنتج",
 
   "Close product dialog": "إغلاق نافذة المنتج",
   "Close customer dialog": "إغلاق نافذة العميل",
