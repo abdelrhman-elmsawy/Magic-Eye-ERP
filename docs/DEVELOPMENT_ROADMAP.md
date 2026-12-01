@@ -201,6 +201,8 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ### Batch 4 — Frontend interaction and desktop regression coverage
 
+**In progress on `feature/phase-9-frontend-regression`: an Electron-based renderer test runner and initial interaction cases have been added; CI execution and review are pending.**
+
 - [ ] Establish a maintained frontend interaction test runner compatible with the current Vite/React setup and committed lockfile.
 - [ ] Add interaction coverage for saved searches, bulk selection/export, report filters, keyboard navigation, and role-aware controls.
 - [ ] Add repeatable desktop smoke-test steps for branch/user switching and Arabic RTL/English LTR.
