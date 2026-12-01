@@ -34,6 +34,18 @@ app.whenReady().then(() => {
       );
     }
   });
+  windowRef.webContents.on("did-finish-load", () => {
+    console.log("Frontend test page loaded:", windowRef.webContents.getURL());
+  });
+  windowRef.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    console.error("Frontend test page failed to load:", {
+      errorCode,
+      errorDescription,
+      validatedURL,
+      isMainFrame
+    });
+    if (isMainFrame) finish(1);
+  });
   windowRef.webContents.on("render-process-gone", (_event, details) => {
     console.error("Frontend test renderer exited:", details.reason);
     finish(1);
