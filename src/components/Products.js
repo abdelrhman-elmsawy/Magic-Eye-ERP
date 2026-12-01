@@ -66,6 +66,7 @@ export default function Products({
   branchId = null
 }) {
   const role = String(user?.role || "staff").trim().toLowerCase();
+  const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   const isAdmin = isOperationsAdmin(role);
   const canViewCosts = canViewFinancialDetails(role);
   const canSell = canAccessResource(role, "sales");
@@ -513,7 +514,7 @@ export default function Products({
 
             <thead className="bg-white/5 text-left">
               <tr>
-                {canExport && <th className="p-4">Select</th>}
+                {canExport && <th className="p-4">{isArabic ? "تحديد" : "Select"}</th>}
                 <th className="p-4">Name</th>
                 <th className="p-4">Barcode</th>
                 {canViewCosts && <th className="p-4">Cost</th>}
@@ -540,7 +541,7 @@ export default function Products({
                           type="checkbox"
                           checked={selectedIds.includes(String(item.id))}
                           onChange={() => toggleRowSelection(item.id)}
-                          aria-label={`Select product ${item.name}`}
+                          aria-label={isArabic ? `تحديد المنتج ${item.name}` : `Select product ${item.name}`}
                         />
                       </td>
                     )}
