@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react({ include: /\.[jt]sx?$/ })],
   esbuild: {
     loader: "jsx",
-    include: /src[\\/].*\.js$/,
+    include: /(?:src[\\/].*\.js|tests[\\/]frontend[\\/].*\.jsx)$/,
     exclude: []
   },
   optimizeDeps: {
