@@ -52,7 +52,8 @@ function waitForServer(url, child, timeoutMs = 20000) {
 
 async function main() {
   apiServer = http.createServer((request, response) => {
-    response.setHeader("access-control-allow-origin", "*");
+    response.setHeader("access-control-allow-origin", "http://127.0.0.1:4174");
+    response.setHeader("access-control-allow-credentials", "true");
     response.setHeader("access-control-allow-methods", "GET, OPTIONS");
     response.setHeader("access-control-allow-headers", "Content-Type");
     if (request.method === "OPTIONS") {
