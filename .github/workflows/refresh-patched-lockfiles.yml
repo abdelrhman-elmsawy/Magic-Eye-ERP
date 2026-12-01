@@ -1,0 +1,62 @@
+name: Refresh patched dependency locks
+
+on:
+  push:
+    branches:
+      - feature/security-case-insensitive-usernames
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Regenerate root lockfile with patched cross-spawn
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Regenerate backend lockfile with patched cross-spawn
+        run: npm --prefix backend install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Verify both lockfiles resolve cross-spawn 7.1.1
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['package-lock.json', 'backend/package-lock.json']) {
+            const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const resolved = lock.packages?.['node_modules/cross-spawn']?.version;
+            console.log(file, 'cross-spawn:', resolved);
+            if (resolved !== '7.1.1') {
+              throw new Error(file + ' did not resolve cross-spawn 7.1.1');
+            }
+          }
+          NODE
+
+      - name: Enforce dependency audit after lockfile refresh
+        run: |
+          npm audit --audit-level=low
+          npm --prefix backend audit --audit-level=low
+
+      - name: Commit regenerated lockfiles to the feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json backend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfiles already match the patched dependency tree."
+            exit 0
+          fi
+          git commit -m "Update lockfiles to patched cross-spawn 7.1.1"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
