@@ -10,6 +10,7 @@ const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
 const { buildInventoryHealth } = require("../utils/inventoryHealth");
+const { resolvePerformanceRange, percentageChange } = require("../utils/reportingPerformance");
 
 /* ==========================================
    HELPERS
@@ -201,6 +202,139 @@ router.get(
           message:
             "Failed to load stats"
         });
+    }
+  }
+);
+
+/* ==========================================
+   SALES & PURCHASING PERFORMANCE
+========================================== */
+
+router.get(
+  "/sales-purchasing-performance",
+  auth,
+  branchContext,
+  requireResource("dashboard"),
+  (req, res) => {
+    try {
+      const range = resolvePerformanceRange(req.query);
+      const financial = canViewFinancialDetails(req.user.role);
+
+      const aggregate = (table, startDate, endDate) => db.get(
+        `
+        SELECT
+          COUNT(*) AS transactionCount,
+          COALESCE(SUM(quantity), 0) AS units,
+          COALESCE(SUM(total), 0) AS amount,
+          ${table === "sales" ? "COALESCE(SUM(profit), 0)" : "0"} AS profit
+        FROM ${table}
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        `,
+        [req.branchId, startDate, endDate]
+      );
+
+      const currentSales = aggregate("sales", range.startDate, range.endDate);
+      const previousSales = aggregate("sales", range.previousStartDate, range.previousEndDate);
+      const currentPurchases = aggregate("purchases", range.startDate, range.endDate);
+      const previousPurchases = aggregate("purchases", range.previousStartDate, range.previousEndDate);
+
+      const trend = db.query(
+        `
+        SELECT
+          date(created_at, 'localtime') AS day,
+          COALESCE(SUM(total), 0) AS revenue,
+          COALESCE(SUM(quantity), 0) AS units
+        FROM sales
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        GROUP BY date(created_at, 'localtime')
+        ORDER BY day ASC
+        `,
+        [req.branchId, range.startDate, range.endDate]
+      );
+
+      const purchaseTrend = db.query(
+        `
+        SELECT
+          date(created_at, 'localtime') AS day,
+          COALESCE(SUM(total), 0) AS spend,
+          COALESCE(SUM(quantity), 0) AS units
+        FROM purchases
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        GROUP BY date(created_at, 'localtime')
+        ORDER BY day ASC
+        `,
+        [req.branchId, range.startDate, range.endDate]
+      );
+
+      const topProducts = db.query(
+        `
+        SELECT
+          product_name AS name,
+          COALESCE(SUM(quantity), 0) AS unitsSold,
+          ${financial ? "COALESCE(SUM(total), 0)" : "NULL"} AS revenue
+        FROM sales
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        GROUP BY product_name
+        ORDER BY unitsSold DESC, name COLLATE NOCASE ASC
+        LIMIT 5
+        `,
+        [req.branchId, range.startDate, range.endDate]
+      );
+
+      const current = {
+        salesCount: Number(currentSales.transactionCount) || 0,
+        revenue: Number(currentSales.amount) || 0,
+        unitsSold: Number(currentSales.units) || 0,
+        purchasesCount: Number(currentPurchases.transactionCount) || 0,
+        unitsPurchased: Number(currentPurchases.units) || 0,
+        ...(financial ? {
+          profit: Number(currentSales.profit) || 0,
+          purchaseSpend: Number(currentPurchases.amount) || 0,
+          marginPercent: Number(currentSales.amount) > 0
+            ? Number(((Number(currentSales.profit) / Number(currentSales.amount)) * 100).toFixed(1))
+            : 0,
+          netAfterPurchases: (Number(currentSales.profit) || 0) - (Number(currentPurchases.amount) || 0)
+        } : {})
+      };
+
+      const previous = {
+        salesCount: Number(previousSales.transactionCount) || 0,
+        revenue: Number(previousSales.amount) || 0,
+        unitsSold: Number(previousSales.units) || 0,
+        purchasesCount: Number(previousPurchases.transactionCount) || 0,
+        unitsPurchased: Number(previousPurchases.units) || 0,
+        ...(financial ? {
+          profit: Number(previousSales.profit) || 0,
+          purchaseSpend: Number(previousPurchases.amount) || 0
+        } : {})
+      };
+
+      const compareKeys = ["salesCount", "revenue", "unitsSold", "purchasesCount", "unitsPurchased"];
+      if (financial) compareKeys.push("profit", "purchaseSpend");
+
+      const changes = Object.fromEntries(
+        compareKeys.map((key) => [key, percentageChange(current[key], previous[key])])
+      );
+
+      return res.json({
+        success: true,
+        range,
+        current,
+        previous,
+        changes,
+        trend,
+        purchaseTrend,
+        topProducts
+      });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to load sales and purchasing performance"
+      });
     }
   }
 );
