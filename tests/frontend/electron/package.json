@@ -1,0 +1,6 @@
+{
+  "name": "magic-eye-erp-frontend-test-shell",
+  "private": true,
+  "version": "1.0.0",
+  "main": "main.cjs"
+}

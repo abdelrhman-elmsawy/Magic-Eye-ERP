@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Magic Eye ERP frontend interaction tests</title>
+  </head>
+  <body>
+    <div id="test-root"></div>
+    <script type="module">
+      function reportFailure(name, error) {
+        const details = error?.stack || String(error);
+        const message = name + ": " + details;
+        document.body.textContent = "Frontend test bootstrap failed: " + message;
+        console.error("Frontend test bootstrap failed:", message);
+        window.testBridge?.report([
+          { name: "Frontend test bootstrap", status: "failed", error: message }
+        ]);
+      }
+
+      const moduleChecks = [
+        ["SavedSearches", () => import("/src/components/SavedSearches.js")],
+        ["BulkSelectionToolbar", () => import("/src/components/BulkSelectionToolbar.js")],
+        ["GlobalSearch", () => import("/src/components/GlobalSearch.js")],
+        ["Reports", () => import("/src/components/Reports.js")],
+        ["exportRowsToCsv", () => import("/src/utils/exportSelectedRows.js")]
+      ];
+
+      for (const [name, load] of moduleChecks) {
+        try {
+          await load();
+          console.log("Frontend test module loaded:", name);
+        } catch (error) {
+          reportFailure(name, error);
+          throw error;
+        }
+      }
+
+      import("./main.jsx").catch((error) => reportFailure("main.jsx", error));
+    </script>
+  </body>
+</html>
