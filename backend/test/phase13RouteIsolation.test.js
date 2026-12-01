@@ -60,8 +60,13 @@ const branchOneCustomer = db.run(
 const branchOneSupplier = db.run(
   "INSERT INTO suppliers (name, phone, company, address, branch_id) VALUES ('Nested Branch One Supplier', '', '', '', 1)"
 );
-// Deliberately create inconsistent legacy references across branches. Detail
-// endpoints must still filter every nested collection by the resolved branch.
+// Simulate legacy cross-branch links that predate relationship guards.
+// Restore the guards immediately after inserting the disposable fixtures.
+db.exec([
+  "DROP TRIGGER IF EXISTS trg_sales_branch_links_insert",
+  "DROP TRIGGER IF EXISTS trg_purchases_branch_links_insert",
+  "DROP TRIGGER IF EXISTS trg_installments_branch_links_insert"
+].join(";"));
 db.run(
   "INSERT INTO sales (product_id, customer_id, product_name, customer_name, quantity, unit_price, total, profit, created_by, branch_id) VALUES (?, ?, 'Isolated Branch Product', 'Nested Branch One Customer', 1, 120, 120, 50, ?, 2)",
   [product.lastInsertRowid, branchOneCustomer.lastInsertRowid, admin.id]
@@ -74,6 +79,7 @@ db.run(
   "INSERT INTO purchases (supplier_id, product_id, product_name, supplier_name, quantity, unit_price, total, branch_id) VALUES (?, ?, 'Isolated Branch Product', 'Nested Branch One Supplier', 1, 70, 70, 2)",
   [branchOneSupplier.lastInsertRowid, product.lastInsertRowid]
 );
+require("../migrations/branchFoundation").migrateBranchFoundation(db.raw);
 
 const token = jwt.sign(
   { id: admin.id, token_version: Number(admin.token_version || 0) },
