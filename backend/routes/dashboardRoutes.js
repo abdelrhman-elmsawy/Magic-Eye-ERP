@@ -297,7 +297,7 @@ router.get(
           marginPercent: Number(currentSales.amount) > 0
             ? Number(((Number(currentSales.profit) / Number(currentSales.amount)) * 100).toFixed(1))
             : 0,
-          netAfterPurchases: (Number(currentSales.profit) || 0) - (Number(currentPurchases.amount) || 0)
+          netAfterPurchases: (Number(currentSales.amount) || 0) - (Number(currentPurchases.amount) || 0)
         } : {})
       };
 
@@ -309,12 +309,13 @@ router.get(
         unitsPurchased: Number(previousPurchases.units) || 0,
         ...(financial ? {
           profit: Number(previousSales.profit) || 0,
-          purchaseSpend: Number(previousPurchases.amount) || 0
+          purchaseSpend: Number(previousPurchases.amount) || 0,
+          netAfterPurchases: (Number(previousSales.amount) || 0) - (Number(previousPurchases.amount) || 0)
         } : {})
       };
 
       const compareKeys = ["salesCount", "revenue", "unitsSold", "purchasesCount", "unitsPurchased"];
-      if (financial) compareKeys.push("profit", "purchaseSpend");
+      if (financial) compareKeys.push("profit", "purchaseSpend", "netAfterPurchases");
 
       const changes = Object.fromEntries(
         compareKeys.map((key) => [key, percentageChange(current[key], previous[key])])
