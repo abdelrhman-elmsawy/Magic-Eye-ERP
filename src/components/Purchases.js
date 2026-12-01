@@ -36,6 +36,7 @@ from "../utils/dates";
 import PageHeader from "./ui/PageHeader";
 import StatCard from "./ui/StatCard";
 import { canViewFinancialDetails } from "../utils/permissions";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 /* ===========================
 HELPERS
@@ -78,6 +79,7 @@ useEffect(() => {
 const [filter, setFilter] = useState("all");
 const [page, setPage] = useState(1);
 const [open, setOpen] = useState(false);
+const { dialogRef, titleId } = useAccessibleDialog(open, () => setOpen(false));
 const [loading, setLoading] = useState(false);
 const [form, setForm] = useState({ supplier_id: "", product_name: "", quantity: "", cost_price: "", price: "" });
 const limit = 10;
@@ -527,7 +529,7 @@ false
           }
           placeholder="Search purchases..."
           className="md:col-span-2 h-11 rounded-2xl bg-slate-950 border border-white/10 px-4"
-        />
+        / aria-label="Search purchases...">
 
         <select
           value={filter}
@@ -698,21 +700,21 @@ false
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form onSubmit={(event) => { event.preventDefault(); save(); }} className="w-full max-w-xl space-y-4 rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
+        <div className="app-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); save(); }} className="app-dialog-panel w-full max-w-xl space-y-4 rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold">Record purchase</h2>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-xl p-2 text-slate-400 hover:bg-white/10"><X size={18} /></button>
+              <h2 id={titleId} className="text-xl font-bold">Record purchase</h2>
+              <button type="button" aria-label="Close purchase dialog" onClick={() => setOpen(false)} className="rounded-xl p-2 text-slate-400 hover:bg-white/10"><X size={18} /></button>
             </div>
             <select required value={form.supplier_id} onChange={(event) => setForm({ ...form, supplier_id: event.target.value })} className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3">
               <option value="">Choose supplier</option>
               {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
             </select>
-            <input required value={form.product_name} onChange={(event) => setForm({ ...form, product_name: event.target.value })} placeholder="Product name or model" className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" />
+            <input required value={form.product_name} onChange={(event) => setForm({ ...form, product_name: event.target.value })} placeholder="Product name or model" className="h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3" / aria-label="Product name or model">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <input required type="number" min="1" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} placeholder="Quantity" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" />
-              <input required type="number" min="0.01" step="0.01" value={form.cost_price} onChange={(event) => setForm({ ...form, cost_price: event.target.value })} placeholder="Unit cost" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" />
-              <input required type="number" min="0.01" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Selling price" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" />
+              <input required type="number" min="1" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} placeholder="Quantity" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" / aria-label="Quantity">
+              <input required type="number" min="0.01" step="0.01" value={form.cost_price} onChange={(event) => setForm({ ...form, cost_price: event.target.value })} placeholder="Unit cost" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" / aria-label="Unit cost">
+              <input required type="number" min="0.01" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Selling price" className="h-11 rounded-xl border border-white/10 bg-slate-950 px-3" / aria-label="Selling price">
             </div>
             <p className="text-sm text-slate-400">Purchase total: {money(estimated)}</p>
             <button disabled={loading} type="submit" className="h-11 w-full rounded-xl bg-indigo-600 font-semibold disabled:opacity-60">{loading ? "Saving..." : "Save purchase and update stock"}</button>

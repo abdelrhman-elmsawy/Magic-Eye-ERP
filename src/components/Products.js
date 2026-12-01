@@ -30,6 +30,7 @@ import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from ".
 import BulkSelectionToolbar from "./BulkSelectionToolbar";
 import { getSelectedRows } from "../../shared/bulkExport.mjs";
 import { exportRowsToCsv } from "../utils/exportSelectedRows";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 /* =====================================
    HELPERS
@@ -87,6 +88,7 @@ export default function Products({
   const search = externalSearch ?? localSearch;
   const setSearch = externalSetSearch ?? setLocalSearch;
   const [formOpen, setFormOpen] = useState(false);
+  const { dialogRef, titleId } = useAccessibleDialog(formOpen, closeForm);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -439,7 +441,7 @@ export default function Products({
           }
           placeholder="Search products..."
           className="flex-1 h-11 rounded-2xl bg-slate-900 border border-white/10 px-4"
-        />
+        / aria-label="Search products...">
 
         {isAdmin && (
           <button onClick={openAddForm} className="h-11 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold flex items-center justify-center gap-2">
@@ -710,24 +712,24 @@ export default function Products({
       </div>
 
       {formOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900 p-6 max-h-[90vh] overflow-y-auto">
+        <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="app-dialog-panel w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900 p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold">{editingId ? "Edit Product" : "Add Product"}</h2>
+              <h2 id={titleId} className="text-xl font-bold">{editingId ? "Edit Product" : "Add Product"}</h2>
               <button onClick={closeForm} aria-label="Close" className="p-2 rounded-xl bg-white/5"><X size={18} /></button>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
-              <input autoFocus className="input" placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <input className="input" placeholder="Barcode (scan or type)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
-              <input className="input" type="number" min="0" step="0.01" placeholder="Cost price" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} />
-              <input className="input" type="number" min="0" step="0.01" placeholder="Selling price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-              <input className="input" type="number" min="0" step="1" placeholder="Opening quantity" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
-              <input className="input" type="number" min="0" step="1" placeholder="Low stock alert at" value={form.min_quantity} onChange={(e) => setForm({ ...form, min_quantity: e.target.value })} />
+              <input autoFocus className="input" placeholder="Product name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} / aria-label="Product name">
+              <input className="input" placeholder="Barcode (scan or type)" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} / aria-label="Barcode (scan or type)">
+              <input className="input" type="number" min="0" step="0.01" placeholder="Cost price" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} / aria-label="Cost price">
+              <input className="input" type="number" min="0" step="0.01" placeholder="Selling price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} / aria-label="Selling price">
+              <input className="input" type="number" min="0" step="1" placeholder="Opening quantity" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} / aria-label="Opening quantity">
+              <input className="input" type="number" min="0" step="1" placeholder="Low stock alert at" value={form.min_quantity} onChange={(e) => setForm({ ...form, min_quantity: e.target.value })} / aria-label="Low stock alert at">
             </div>
             <button disabled={saving} onClick={saveProduct} className="mt-5 w-full h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 font-semibold flex items-center justify-center gap-2">
               <Save size={18} /> {saving ? "Saving..." : editingId ? "Save Product Changes" : "Save Product"}
             </button>
-          </div>
+          </section>
         </div>
       )}
 
