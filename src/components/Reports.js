@@ -197,7 +197,8 @@ export default function Reports({
 
   const comparisonLabel = (key) => {
     const change = performance?.changes?.[key];
-    if (change === undefined || change === null) return "";
+    if (change === undefined) return "";
+    if (change === null) return "No previous baseline";
     if (change === 0) return "No change vs previous period";
     return `${change > 0 ? "+" : ""}${change}% vs previous period`;
   };
