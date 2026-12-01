@@ -302,7 +302,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 
 ## Phase 12 — Desktop usability, accessibility, and UI consistency
 
-**Status: Completion in progress on the single consolidated PR from `feature/phase-12-complete`. PR #31 already merged the app-shell navigation foundation; this completion PR closes the remaining dialog, feedback, theme, and RTL/LTR scope before Phase 13 starts.**
+**Status: Merged to `main` through consolidated PR #32 on 2026-12-01.** The merge is complete. Post-merge CI exposed one moderate transitive Terser advisory; remediation is tracked in `docs/DEPENDENCY_AUDIT_REMEDIATION_2026-12-01.md` and must pass CI plus Windows packaging before the automated release gate is marked green.
 
 - [x] Consolidate mobile navigation ownership, accessible menu state, keyboard focus, Escape behavior, and skip-to-main-content.
 - [x] Add semantic dialogs and shared focus lifecycle to product, customer, supplier, user, installment, purchase, standard invoice, and thermal invoice workflows.
@@ -310,7 +310,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 - [x] Add accessible live-region announcements and named dismiss controls for toast feedback.
 - [x] Improve shared focus, invalid, disabled, reduced-motion, responsive dialog, and logical-direction styling.
 - [x] Add Electron regression tests for app-shell navigation, invoice dialog focus/keyboard lifecycle, and toast feedback.
-- [ ] Pass all required automated CI gates on the final consolidated PR head.
+- [x] Final PR-head checks passed before merge; post-merge CI detected a moderate Terser advisory and therefore skipped Windows packaging. Re-run all gates after remediation.
 - [ ] Record manual Windows display-scaling, keyboard-only, screen-reader, RTL/LTR, printer, and file-dialog verification.
 
 ### Carry-over gates
