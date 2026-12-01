@@ -175,6 +175,7 @@ async function run() {
 
   document.documentElement.dir = "rtl";
   await runCase("Dashboard hides top-product revenue for staff and drills inventory signals into Products", async () => {
+    document.documentElement.dir = "ltr";
     const originalGet = api.get;
     const payloads = {
       "/reports/stats": { data: { success: true, todayRevenue: 120, monthRevenue: 500, products: 1, stock: 8, activeInstallments: 0, lowStock: 1 } },
@@ -217,6 +218,7 @@ async function run() {
       });
     } finally {
       api.get = originalGet;
+      document.documentElement.dir = "rtl";
     }
   });
 
