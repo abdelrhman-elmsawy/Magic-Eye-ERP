@@ -1,0 +1,74 @@
+# Phase 11 — Security, data integrity, and operational recovery
+
+## Goal
+
+Reduce the remaining high-risk gaps identified by the repository's technical and security reviews without rewriting the ERP architecture or changing production data semantics.
+
+This phase is evidence-led. A finding is not a defect until the relevant route, caller, data contract, and existing protections have been traced. Do not remove or restrict a compatibility path merely because it looks unused; first establish all callers and stored-data dependencies.
+
+## Scope and workstreams
+
+### 1. Route and authorization assurance
+- Build a complete route inventory covering HTTP method, authentication, role/resource/page policy, branch context, data returned, and mutation side effects.
+- Verify direct API denial for unauthorized roles and cross-branch IDs, including less-used system, branch, user, and reporting routes.
+- Confirm that owner-wide operations are explicitly distinguished from branch-local operations.
+- Add regression tests for any confirmed authorization gap.
+
+### 2. File and static-content boundary
+- Trace every upload, logo, attachment, and static-file caller from UI to storage and retrieval.
+- Establish whether `/uploads` contains or is expected to contain user-controlled content; inspect filename generation, type/size validation, path containment, and authorization.
+- Do not change public/static compatibility until actual callers and existing stored paths are known.
+- Add traversal, content-type, access-control, and missing-file tests where applicable.
+
+### 3. Transaction and financial integrity
+- Map each sale, purchase, installment payment, reversal, customer-history, and branch-mapping mutation to its transaction boundary.
+- Inject failures at write boundaries and assert that inventory, balances, and source records either all commit or all roll back.
+- Preserve historical records when reversal cannot be proven safe; never infer missing legacy values.
+
+### 4. Backup, restore, and recovery
+- Verify online backup output, SQLite integrity, destination permissions, naming collisions, and behavior during active writes.
+- Inspect any restore workflow before changing it; restore must never overwrite the active database without a verified backup and explicit owner-controlled confirmation.
+- Exercise fresh install, upgrade-over-existing-data, restart, and backup recovery against disposable fixtures only.
+
+### 5. Logging and privacy
+- Trace request logs, activity logs, error logs, and audit records.
+- Keep query strings, credentials, tokens, customer financial details, and other unnecessary sensitive values out of access logs.
+- Confirm log event uniqueness, bounded fields, and correct branch/user attribution.
+
+### 6. Release and desktop verification
+- Keep automated CI, CodeQL, dependency audits, Electron interaction tests, and Windows packaging as merge gates.
+- Record manual Windows/Electron verification separately; a successful package build is not proof of a successful install, upgrade, print, backup, or restore.
+- Use a disposable installation and synthetic database. Never test destructive paths against a live user database.
+
+## Acceptance criteria
+
+- Every mounted API route is represented in the authorization inventory.
+- Confirmed high/critical security or data-integrity defects have regression tests and fixes.
+- No unverified behavior is represented as completed.
+- Backend tests, Electron interaction tests, production build, dependency audits, CodeQL, and Windows installer/portable packaging pass on the same PR head.
+- Documentation records findings, evidence, limitations, and remaining manual release checks.
+- No secrets, live databases, backups, generated installers, or user data are committed.
+
+## Out of scope unless evidence requires it
+
+- Replacing React, Express, Electron, SQLite, or the current modular-monolith architecture.
+- Rewriting all routes or styling for consistency alone.
+- Adding an installment due-date schedule without an approved business policy and migrated payment-event model.
+- Automatically mapping legacy records to branches or merging ambiguous customer/user identities.
+- Production release or destructive database operations without explicit owner approval.
+
+## Initial audit observations
+
+- The security review identifies route-by-route authorization, upload/static serving, transactional mutations, cookie/CSRF assumptions, logging, and seed/first-run lifecycle as open review areas.
+- The current server mounts `/uploads` as static content, while the route inventory inspected at phase start did not show an upload API route. This is an investigation item, not yet a confirmed exposure: all frontend references and persisted logo/attachment paths must be traced before changing it.
+- The dedicated `backend/middleware/logger.js` appears separate from the inline request logger in `backend/server.js`; usage must be established before modifying it.
+- Existing tests already cover key sale/purchase rollback, branch isolation, role access, backup integrity, and user identity cases. Phase 11 should extend these tests only where the route/data review identifies a real gap.
+
+## Progress
+
+- [x] Create isolated Phase 11 branch from the verified Phase 10 mainline commit.
+- [ ] Complete route and authorization inventory.
+- [ ] Complete upload/static-content call-chain review.
+- [ ] Complete transactional mutation matrix and gap tests.
+- [ ] Complete backup/recovery and logging/privacy review.
+- [ ] Implement confirmed fixes and verify all release gates.
