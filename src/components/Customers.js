@@ -49,7 +49,8 @@ export default function Customers({
   deleteCustomer,
   updateCustomer,
   linkCustomerHistory,
-  user
+  user,
+  initialSearch = ""
 }) {
   const isFullAdmin = isAdmin(user?.role);
   const adminAccess = isOperationsAdmin(user?.role);
@@ -61,7 +62,11 @@ const[
 search,
 setSearch
 ]=
-useState("");
+useState(initialSearch);
+
+useEffect(() => {
+  setSearch(initialSearch);
+}, [initialSearch]);
 
 const[
 page,
