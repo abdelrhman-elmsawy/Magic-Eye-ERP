@@ -116,6 +116,9 @@ jobs:
       - name: Install Windows dependencies from the committed lockfile
         run: npm ci
 
+      - name: Run frontend interaction tests in Electron
+        run: npm run test:frontend
+
       - name: Build Windows installer and portable package
         run: |
           npm run installer
