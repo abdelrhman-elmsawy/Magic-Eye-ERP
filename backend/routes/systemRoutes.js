@@ -107,6 +107,15 @@ function setSetting(
   );
 }
 
+function persistSettings(data) {
+  const save = db.transaction(() => {
+    Object.entries(data).forEach(([key, value]) => {
+      setSetting(key, value);
+    });
+  });
+  save.immediate();
+}
+
 const DEFAULTS = {
   company_name:
     "Magic Eye Store",
@@ -220,15 +229,7 @@ router.put(
             : clean(req.body.license_key)
       };
 
-      Object.entries(
-        data
-      ).forEach(
-        ([k, v]) =>
-          setSetting(
-            k,
-            v
-          )
-      );
+      persistSettings(data);
 
       addLog(
         req.user.id,
@@ -263,15 +264,7 @@ router.post(
   ownerOnly,
   (req, res) => {
     try {
-      Object.entries(
-        DEFAULTS
-      ).forEach(
-        ([k, v]) =>
-          setSetting(
-            k,
-            v
-          )
-      );
+      persistSettings(DEFAULTS);
 
       addLog(
         req.user.id,
@@ -341,11 +334,7 @@ router.get(
   ownerOnly,
   (req, res) => {
     try {
-      const dir =
-        path.join(
-          process.env.APP_DATA_DIR || path.join(__dirname, ".."),
-          "backups"
-        );
+      const dir = db.backupDirectory;
 
       if (
         !fs.existsSync(

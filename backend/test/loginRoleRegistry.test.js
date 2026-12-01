@@ -69,6 +69,30 @@ test("login preserves the supported database role in the user and JWT", async ()
   assert.equal(result.body.success, true);
   assert.equal(result.body.user.role, "cashier");
   assert.equal(typeof result.body.token, "string");
+
+  const cookie = result.response.headers.get("set-cookie") || "";
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /SameSite=Strict/i);
+
+  const user = db.get("SELECT id FROM users WHERE username=?", ["login_supported_role"]);
+  const audit = db.get(
+    "SELECT branch_id FROM logs WHERE user_id=? AND action='LOGIN' ORDER BY id DESC LIMIT 1",
+    [user.id]
+  );
+  assert.equal(audit.branch_id, 1);
+});
+
+test("known-account login failures are recorded in the account's branch audit", async () => {
+  const result = await login("login_supported_role", "IncorrectPassword123");
+  assert.equal(result.response.status, 401);
+
+  const user = db.get("SELECT id FROM users WHERE username=?", ["login_supported_role"]);
+  const audit = db.get(
+    "SELECT branch_id, details FROM logs WHERE user_id=? AND action='LOGIN_FAIL' ORDER BY id DESC LIMIT 1",
+    [user.id]
+  );
+  assert.equal(audit.branch_id, 1);
+  assert.equal(audit.details, "Wrong password");
 });
 
 test.after(async () => {

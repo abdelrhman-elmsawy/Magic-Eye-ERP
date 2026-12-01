@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 6 is being developed on `feature/phase-6-desktop-hardening`.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 is being developed on `feature/phase-11-security-data-integrity`.
 
 ## Delivery model
 
@@ -219,7 +219,7 @@ Each batch must document the user problem, overlap check, data/security impact, 
 
 ## Phase 10 — Operational intelligence and decision support
 
-**Batches 1 and 2 are merged to `main` through PRs #26 and #27. Batches 3 and 4 are implemented together on `feature/phase-10-operational-intelligence` and are being delivered in one consolidated PR #28. Phase 9 manual Windows/Electron verification remains open and is not closed by Phase 10.**
+**Complete — all four batches are merged to `main` through PRs #26, #27, and consolidated PR #28 on 2026-12-01. Backend tests, Electron interaction tests, production build, dependency audits, CodeQL, and Windows installer/portable packaging passed on the final PR #28 head. Phase 9 manual Windows/Electron verification remains open and is not closed by Phase 10.**
 
 ### Batch 1 — Inventory health intelligence
 
@@ -246,7 +246,7 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 3 — Collections and installment operations
 
-**Implemented on the consolidated Phase 10 branch; final CI and merge pending.**
+**Implemented and merged to `main` through PR #28 on 2026-12-01.**
 
 - [x] Add a read-only, branch-scoped collections summary using current installment contract records.
 - [x] Count total, reconciled active, reconciled settled, and inconsistent contracts; require cent-rounded `total = paid + remaining` reconciliation before active/settled classification.
@@ -259,7 +259,7 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 4 — Operational alerts and follow-through
 
-**Implemented on the consolidated Phase 10 branch; final CI and merge pending.**
+**Implemented and merged to `main` through PR #28 on 2026-12-01.**
 
 - [x] Add overstock and slow-moving alerts derived from the existing Inventory Health response.
 - [x] Withhold movement alerts if the inventory snapshot is stale or the source request fails; show a clear warning instead.
@@ -269,7 +269,7 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 - [x] Hide installment amounts and amount-derived severity from roles without financial-detail permission.
 - [x] Add Electron interaction coverage for fresh/stale inventory signals and non-financial installment alert masking.
 
-Phase 10 Batches 1 and 2 are merged and CI-verified on `main`; Batches 3 and 4 are implemented together in PR #28. The final consolidated PR must pass all CI, audit, CodeQL, and Windows packaging gates before merge.
+All Phase 10 batches are merged and CI-verified on `main`. The consolidated PR #28 passed backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging.
 
 ## Batch completion checklist
 
@@ -280,3 +280,21 @@ Phase 10 Batches 1 and 2 are merged and CI-verified on `main`; Batches 3 and 4 a
 - [ ] Data compatibility and rollback considered.
 - [ ] Diff reviewed for scope and regressions.
 - [ ] Documentation updated.
+
+
+## Phase 11 — Security, data integrity, and operational recovery
+
+**Status: Active — isolated branch `feature/phase-11-security-data-integrity`, created from the verified Phase 10 mainline commit.**
+
+Phase 11 closes the highest-risk follow-up items from the technical and security reviews through evidence-led inspection and targeted regression fixes. It does not authorize speculative rewrites or production data changes.
+
+- [ ] Build a complete inventory of mounted API routes, methods, authentication, role/resource/page policy, branch scope, returned data, and mutation side effects.
+- [ ] Trace every upload, logo, attachment, and static-file caller; verify path containment, type/size checks, and access policy before changing compatibility behavior.
+- [ ] Map sale, purchase, installment, customer-history, user-administration, and branch-mapping mutations to transaction boundaries; add injected-failure rollback tests for confirmed gaps.
+- [ ] Verify backup creation and recovery, SQLite integrity, destination permissions, fresh install, and update-over-existing-database behavior using disposable fixtures.
+- [ ] Review access/activity/error logging for duplicate events, spoofable attribution, sensitive values, and retention behavior.
+- [ ] Fix confirmed high/critical authorization, data-integrity, or privacy defects with focused regression coverage.
+- [ ] Pass backend tests, Electron interaction tests, frontend build, dependency audits, CodeQL, and Windows installer/portable packaging on the same PR head.
+- [ ] Keep manual Windows/Electron checks and owner-controlled legacy branch mapping as explicit release gates; never test destructive operations on live data.
+
+Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.md`.

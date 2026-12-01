@@ -44,6 +44,8 @@ const db =
     dbPath
   );
 
+const BACKUP_DIR = path.join(path.dirname(dbPath), "backups");
+
 /* ==========================================
    SQLITE SETTINGS
 ========================================== */
@@ -523,11 +525,7 @@ function createDefaultAdmin() {
 ========================================== */
 
 async function backup() {
-  const dir =
-    path.join(
-      path.dirname(dbPath),
-      "backups"
-    );
+  const dir = BACKUP_DIR;
 
   if (
     !fs.existsSync(
@@ -578,7 +576,7 @@ if (customerIdentityMigrationPending) {
   `).get().has_history;
 
   if (hasHistory) {
-    const backupDir = path.join(path.dirname(dbPath), "backups");
+    const backupDir = BACKUP_DIR;
     fs.mkdirSync(backupDir, { recursive: true });
     const backupName = `pre_customer_identity_${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
     const backupPath = path.join(backupDir, backupName);
@@ -647,6 +645,7 @@ module.exports = {
       ),
 
   backup,
+  backupDirectory: BACKUP_DIR,
 
   raw: db
 };
