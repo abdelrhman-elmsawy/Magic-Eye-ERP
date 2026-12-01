@@ -9,6 +9,7 @@ const auth =
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
+const { buildInventoryHealth } = require("../utils/inventoryHealth");
 
 /* ==========================================
    HELPERS
@@ -262,18 +263,28 @@ router.get(
   requireResource("dashboard"),
   (req, res) => {
     try {
-      const rows =
-        db.query(`
-          SELECT
-            product_name,
-            SUM(quantity) qty,
-            SUM(total) revenue
-          FROM sales
-          WHERE branch_id=?
-          GROUP BY product_name
-          ORDER BY qty DESC
-          LIMIT 10
-        `, [req.branchId]);
+      const rows = canViewFinancialDetails(req.user.role)
+        ? db.query(`
+            SELECT
+              product_name,
+              SUM(quantity) qty,
+              SUM(total) revenue
+            FROM sales
+            WHERE branch_id=?
+            GROUP BY product_name
+            ORDER BY qty DESC
+            LIMIT 10
+          `, [req.branchId])
+        : db.query(`
+            SELECT
+              product_name,
+              SUM(quantity) qty
+            FROM sales
+            WHERE branch_id=?
+            GROUP BY product_name
+            ORDER BY qty DESC
+            LIMIT 10
+          `, [req.branchId]);
 
       return res.json({
         success: true,
@@ -287,6 +298,81 @@ router.get(
           message:
             "Failed to load top products"
         });
+    }
+  }
+);
+
+/* ==========================================
+   INVENTORY HEALTH — READ-ONLY OPERATIONAL SIGNALS
+========================================== */
+
+router.get(
+  "/inventory-health",
+  auth,
+  branchContext,
+  requireResource("dashboard"),
+  (req, res) => {
+    try {
+      // Legacy sale rows without product_id are matched by exact case-insensitive
+      // product name within the same branch. Rows with a product_id never fall
+      // back to names, avoiding accidental cross-product attribution.
+      const rows = db.query(`
+        SELECT
+          p.id,
+          p.name,
+          p.barcode,
+          p.quantity,
+          p.min_quantity,
+          COALESCE(SUM(
+            CASE
+              WHEN date(s.created_at,'localtime')
+                BETWEEN date('now','localtime','-29 day') AND date('now','localtime')
+              THEN s.quantity ELSE 0
+            END
+          ), 0) AS sales_qty_30,
+          COALESCE(SUM(
+            CASE
+              WHEN date(s.created_at,'localtime')
+                BETWEEN date('now','localtime','-89 day') AND date('now','localtime')
+              THEN s.quantity ELSE 0
+            END
+          ), 0) AS sales_qty_90,
+          MAX(
+            CASE
+              WHEN date(s.created_at,'localtime') <= date('now','localtime')
+              THEN date(s.created_at,'localtime')
+              ELSE NULL
+            END
+          ) AS last_sold_date
+        FROM products p
+        LEFT JOIN sales s
+          ON s.branch_id = p.branch_id
+          AND (
+            s.product_id = p.id
+            OR (
+              s.product_id IS NULL
+              AND trim(s.product_name) COLLATE NOCASE = trim(p.name) COLLATE NOCASE
+            )
+          )
+        WHERE p.branch_id = ?
+        GROUP BY p.id
+        ORDER BY p.name COLLATE NOCASE
+      `, [req.branchId]);
+
+      const asOfDate = db.get(
+        "SELECT date('now','localtime') AS today"
+      )?.today;
+
+      return res.json({
+        success: true,
+        data: buildInventoryHealth(rows, asOfDate)
+      });
+    } catch (error) {
+      console.error("Inventory health query failed:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load inventory health"
+      });
     }
   }
 );
