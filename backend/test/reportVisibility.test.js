@@ -102,6 +102,18 @@ test("staff report chart omits profit while administrators retain it", async () 
   assert.equal(staffResult.body.data[0].revenue, 80);
 });
 
+test("top-products dashboard hides revenue from non-financial roles", async () => {
+  const adminResult = await get("/top-products", adminToken);
+  assert.equal(adminResult.response.status, 200);
+  assert.equal(adminResult.body.data[0].revenue, 80);
+
+  const staffResult = await get("/top-products", staffToken);
+  assert.equal(staffResult.response.status, 200);
+  assert.ok(staffResult.body.data.length > 0);
+  assert.equal(Object.hasOwn(staffResult.body.data[0], "revenue"), false);
+  assert.equal(staffResult.body.data[0].qty, 1);
+});
+
 test("sales chart excludes future-dated sales from the seven-day window", async () => {
   db.run(
     `INSERT INTO sales (product_name, customer_name, quantity, unit_price, total, profit, created_by, created_at, branch_id)

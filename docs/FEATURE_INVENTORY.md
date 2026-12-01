@@ -2,14 +2,14 @@
 
 ## Baseline
 
-Inventory derived from the route configuration, component/service names, backend route mounts, package scripts, and README at baseline commit `39a57511a6f30926249cea78edb2a7b4aee484b5`. This is a module inventory; detailed workflow acceptance criteria and role-by-role permissions remain to be mapped.
+The original module inventory was derived from baseline commit `39a57511a6f30926249cea78edb2a7b4aee484b5`. The entries below combine that baseline with verified mainline features merged through `f62384fcffb384cb5b5294ab1274bf46055762b1`. Phase 10 Batch 1 is proposed separately on `feature/phase-10-inventory-health` and is not merged.
 
 ## Implemented product areas
 
 | Area | Frontend evidence | Backend/API evidence |
 |---|---|---|
 | Authentication | `LoginPage`, auth boot in `App` | `authRoutes`, JWT auth middleware |
-| Dashboard | `Dashboard`, dashboard charts | `dashboardRoutes` |
+| Dashboard | `Dashboard`, dashboard charts, inventory-health counts/candidates and product drill-down (Phase 10 Batch 1 branch proposal; pending CI) | `dashboardRoutes`: branch-scoped stats/charts/top-products/low-stock; proposed read-only `/reports/inventory-health` endpoint on the Phase 10 branch |
 | Products & inventory | `Products`, barcode-related UI, stock actions | `productRoutes` |
 | Sales / POS | `Sales`, `InvoiceModal`, `ThermalInvoice` | `salesRoutes` |
 | Purchases | `Purchases` | `purchaseRoutes` |
@@ -24,7 +24,7 @@ Inventory derived from the route configuration, component/service names, backend
 | Selected exports | Select rows across pages in Products, Customers, and Suppliers; export only the selected basic columns to CSV | Permission-aware export control; no financial totals/cost fields, server writes, or database changes; selection resets on search/user/branch changes |
 | Alerts & notifications | Low-stock and pending-installment alerts with role-aware drill-down into the matching Products or Installments list; dismissals are isolated by user and branch | Derived from branch-scoped, resource-authorized product/installment data; no new API or financial fields added |
 | Settings | `SettingsPage`, theme/language controls | `systemRoutes` |
-| Branch metadata (incomplete) | Standalone `BranchSelector` persists a local display label | `users.branch_id` only; no branch registry or branch-scoped operational queries were found in the inspected route modules |
+| Branch ownership | MainLayout branch selector uses the server branch registry; owner/superadmin can switch active branches, local roles are bound to their assigned branch | `branches` registry, operational `branch_id` ownership, `branchContext`, branch-scoped route queries and mutations, cross-branch relationship guards, branch-room Socket.IO; legacy records remain owner-mapped rather than auto-assigned |
 | Live updates | `useSocketSync`, online-user UI | Socket.IO server and authenticated socket |
 | Export / printing | Excel/report export, invoice components | report and domain endpoints |
 | Desktop runtime | Electron splash, first-run flow, external-link policy | child-process backend and health endpoint |
@@ -53,3 +53,13 @@ Inventory derived from the route configuration, component/service names, backend
 ## Not assumed
 
 The presence of a screen or API route does not prove that every edge case is implemented correctly. The next phase must inspect each workflow's full frontend-to-backend path and verify it with tests before declaring it complete.
+
+
+## Current implementation notes — Phase 10 Batch 1 branch proposal
+
+- Inventory health reads existing products and sales data for the server-resolved branch only.
+- Signals: quantity <= 0 (zero/negative), positive quantity <= configured minimum (low), >60 days of cover at trailing 30-day sales rate (overstock), and last recorded sale >=30 days ago with positive stock (slow-moving).
+- Items without sales history are not classified as slow-moving.
+- Dashboard drill-down uses the existing Products text search; no stock changes, purchase orders, migrations, prices, costs, or profit fields are introduced.
+- The same branch also corrects Top Products revenue projection for non-financial dashboard roles.
+- This is an unmerged feature branch change pending its CI and review gates. See `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
