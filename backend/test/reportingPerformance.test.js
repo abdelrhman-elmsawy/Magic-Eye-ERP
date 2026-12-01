@@ -118,6 +118,7 @@ test("staff receives operational totals but no profit, purchase values, or produ
   assert.equal(Object.hasOwn(result.body.previous, "purchaseSpend"), false);
   assert.equal(Object.hasOwn(result.body.changes, "profit"), false);
   assert.equal(Object.hasOwn(result.body.topProducts[0], "revenue"), false);
+  assert.equal(Object.hasOwn(result.body.purchaseTrend[0], "spend"), false);
 });
 
 test("empty periods return zero totals and stable zero comparisons", async () => {
