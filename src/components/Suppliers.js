@@ -27,6 +27,7 @@ import { normalizePhone } from "../utils/phone"; // Centralized phone utility
 import { isOperationsAdmin, canViewFinancialDetails } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Centralized StatCard
 import PageHeader from "./ui/PageHeader";
+import SavedSearches from "./SavedSearches";
 
 export default function Suppliers({
   suppliers = [],
@@ -35,7 +36,8 @@ export default function Suppliers({
   updateSupplier,
   deleteSupplier,
   user,
-  initialSearch = ""
+  initialSearch = "",
+  branchId = null
 }) {
   // Keep the frontend action gate aligned with backend operations-admin access.
   const adminAccess = isOperationsAdmin(user?.role);
@@ -339,6 +341,15 @@ export default function Suppliers({
             className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
           />
         </div>
+
+        <SavedSearches
+          module="suppliers"
+          userId={user?.id}
+          branchId={branchId}
+          query={search}
+          onApply={(value) => { setSearch(value); setPage(1); }}
+          className="md:col-span-2"
+        />
 
         {adminAccess && (
           <button

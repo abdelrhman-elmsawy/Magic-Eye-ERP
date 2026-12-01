@@ -24,6 +24,7 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money"; // Import centralized money helper
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
+import SavedSearches from "./SavedSearches";
 import { getProductByBarcode } from "../services/productService";
 import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
 
@@ -58,7 +59,8 @@ export default function Products({
   updateProduct,
   deleteProduct,
   addStock,
-  setInvoice
+  setInvoice,
+  branchId = null
 }) {
   const role = String(user?.role || "staff").trim().toLowerCase();
   const isAdmin = isOperationsAdmin(role);
@@ -397,6 +399,15 @@ export default function Products({
             <Plus size={18} /> Add Product
           </button>
         )}
+
+        <SavedSearches
+          module="products"
+          userId={user?.id}
+          branchId={branchId}
+          query={search}
+          onApply={(value) => { setSearch(value); setPage(1); }}
+          className="md:col-span-2"
+        />
 
         {canSell && (
         <div className="md:col-span-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">

@@ -37,6 +37,7 @@ import {
 } from "../services/customerService";
 
 import PageHeader from "./ui/PageHeader";
+import SavedSearches from "./SavedSearches";
 
 /* =====================================
    COMPONENT
@@ -50,7 +51,8 @@ export default function Customers({
   updateCustomer,
   linkCustomerHistory,
   user,
-  initialSearch = ""
+  initialSearch = "",
+  branchId = null
 }) {
   const isFullAdmin = isAdmin(user?.role);
   const adminAccess = isOperationsAdmin(user?.role);
@@ -671,6 +673,15 @@ id
               className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
             />
           </div>
+
+          <SavedSearches
+            module="customers"
+            userId={user?.id}
+            branchId={branchId}
+            query={search}
+            onApply={(value) => { setSearch(value); setPage(1); }}
+            className="mt-3"
+          />
 
           <div className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-4 flex items-center gap-2 text-slate-400">
             <MessageCircle size={18} />
