@@ -10,13 +10,13 @@ Replace report-page calculations over the currently loaded/paginated transaction
 
 `GET /api/reports/sales-purchasing-performance?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`
 
-- Requires authentication, server-resolved branch context, and Dashboard resource access.
+- Requires authentication, server-resolved branch context, and Dashboard, Sales, and Purchases resource access.
 - Both date parameters must be supplied together. If omitted, the API defaults to the trailing 30 calendar days including the local current date.
 - Calendar dates are validated strictly; reversed, incomplete, malformed, and ranges longer than 366 days return HTTP 400.
 - The previous period is the same number of calendar days immediately before the selected period.
 - All sales and purchase queries filter by the server-resolved `branch_id` and compare local calendar dates using SQLite's existing `localtime` convention.
 - Returns current and previous sales/purchase counts and units, sales revenue, comparison percentages, daily sales and purchasing trends, and the five highest-volume products.
-- Financial-detail roles additionally receive profit, purchase spend, gross margin percentage, sales-less-purchases net flow, and product revenue. These fields are omitted—not merely hidden in the UI—for roles without financial-detail permission.
+- Financial-detail roles additionally receive profit, purchase spend, gross margin percentage, sales-less-purchases net flow, product revenue, and purchase-spend trend values. These fields are omitted—not merely hidden in the UI—for roles without financial-detail permission. Purchase trend units remain available to report-authorized roles.
 - A zero previous-period value yields a null percentage when the current value is non-zero, rather than an infinite or misleading percentage.
 
 ## Report page
