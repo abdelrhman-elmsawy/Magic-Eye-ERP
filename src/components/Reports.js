@@ -419,7 +419,7 @@ export default function Reports({
           <StatCard
             title="Net Flow"
             value={money(reportStats.net)}
-            sub={performance ? comparisonLabel("profit") : (reportStats.net >= 0 ? "Positive" : "Negative")}
+            sub={performance ? comparisonLabel("netAfterPurchases") : (reportStats.net >= 0 ? "Positive" : "Negative")}
             icon={reportStats.net >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />}
           />
         )}
@@ -550,6 +550,34 @@ export default function Reports({
         </div>
 
       </div>
+
+      {performance?.purchaseTrend?.length > 0 && (
+        <section className="app-surface app-section">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="font-semibold text-lg">Purchasing Trend</h2>
+              <p className="text-sm text-slate-400">Recorded purchase spend during the selected period</p>
+            </div>
+            <span className="text-sm text-indigo-300">{comparisonLabel("purchaseSpend")}</span>
+          </div>
+          <div className="h-48 flex items-end gap-3">
+            {performance.purchaseTrend.map((item) => {
+              const spend = num(item.spend);
+              const peak = Math.max(1, ...performance.purchaseTrend.map((entry) => num(entry.spend)));
+              return (
+                <div key={item.day} className="flex-1 flex flex-col justify-end items-center gap-2 min-w-0">
+                  <div
+                    className="w-full rounded-t-xl bg-amber-500/70"
+                    title={`${item.day}: ${money(spend)}`}
+                    style={{ height: `${spend > 0 ? Math.max(3, (spend / peak) * 100) : 0}%` }}
+                  />
+                  <span className="text-xs text-slate-400">{String(item.day).slice(5)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Table */}
 
