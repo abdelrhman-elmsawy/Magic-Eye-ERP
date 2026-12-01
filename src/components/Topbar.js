@@ -7,7 +7,6 @@ import {
 } from "react";
 
 import {
-  Search,
   Bell,
   Moon,
   Sun,
@@ -21,11 +20,10 @@ import {
   Sparkles,
   TrendingUp,
   Activity,
-  X,
   CheckCircle2,
-  ChevronRight
 } from "lucide-react";
 import { logoOrDefault } from "../utils/branding";
+import GlobalSearch from "./GlobalSearch";
 
 const Stat = memo(function Stat({
   icon,
@@ -96,7 +94,8 @@ export default function Topbar({
   language = "en",
   onProfile,
   onSecurity,
-  onPreferences
+  onPreferences,
+  onSelectSearchResult
 }) {
   const [company, setCompany] =
     useState(
@@ -105,9 +104,6 @@ export default function Topbar({
 
   const [logo, setLogo] =
     useState(logoOrDefault());
-
-  const [search, setSearch] =
-    useState("");
 
   const [showAlerts, setShowAlerts] =
     useState(false);
@@ -119,9 +115,6 @@ export default function Topbar({
     useRef(null);
 
   const userRef =
-    useRef(null);
-
-  const searchRef =
     useRef(null);
 
   /* ========================= */
@@ -171,14 +164,6 @@ export default function Topbar({
         );
       }
 
-      if (
-        searchRef.current &&
-        !searchRef.current.contains(
-          e.target
-        )
-      ) {
-        setSearch("");
-      }
     }
 
     function key(e) {
@@ -192,7 +177,6 @@ export default function Topbar({
         setShowUserMenu(
           false
         );
-        setSearch("");
       }
     }
 
@@ -274,42 +258,6 @@ export default function Topbar({
       ]
     );
 
-  const results =
-    useMemo(() => {
-      if (
-        !search.trim()
-      )
-        return [];
-
-      const q =
-        search.toLowerCase();
-
-      return products
-        .filter(
-          (x) =>
-            (
-              x.name || ""
-            )
-              .toLowerCase()
-              .includes(q) ||
-            (
-              x.sku || ""
-            )
-              .toLowerCase()
-              .includes(q) ||
-            (
-              x.barcode ||
-              ""
-            )
-              .toLowerCase()
-              .includes(q)
-        )
-        .slice(0, 6);
-    }, [
-      search,
-      products
-    ]);
-
   function money(v) {
     return (
       Number(
@@ -370,79 +318,12 @@ export default function Topbar({
 
           </div>
 
-          {/* SEARCH */}
+          {/* GLOBAL SEARCH */}
 
-          <div
-            ref={
-              searchRef
-            }
-            className="relative"
-          >
-            <Search
-              size={16}
-              className="absolute left-3 top-3.5 text-slate-400"
-            />
-
-            <input
-              value={search}
-              onChange={(e) =>
-                setSearch(
-                  e.target.value
-                )
-              }
-              placeholder="Search products..."
-              className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-10"
-            />
-
-            {search && (
-              <button
-                onClick={() =>
-                  setSearch("")
-                }
-                className="absolute right-3 top-3"
-              >
-                <X size={15} />
-              </button>
-            )}
-
-            {search &&
-              results.length >
-                0 && (
-                <div className="absolute z-50 top-12 left-0 right-0 rounded-2xl border border-white/10 bg-slate-900 p-2">
-
-                  {results.map(
-                    (
-                      item
-                    ) => (
-                      <button
-                        key={
-                          item.id
-                        }
-                        className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/5"
-                      >
-                        <div className="font-medium">
-                          {
-                            item.name
-                          }
-                        </div>
-
-                        <div className="text-xs text-slate-400 flex justify-between">
-                          <span>
-                            Qty:{" "}
-                            {
-                              item.quantity
-                            }
-                          </span>
-
-                          <ChevronRight size={14} />
-                        </div>
-                      </button>
-                    )
-                  )}
-
-                </div>
-              )}
-          </div>
+          <GlobalSearch
+            language={language}
+            onSelect={onSelectSearchResult}
+          />
 
           {/* RIGHT */}
 

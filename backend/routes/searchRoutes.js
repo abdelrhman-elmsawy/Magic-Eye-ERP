@@ -89,7 +89,6 @@ router.get(
           `,
           [
             req.branchId,
-            req.branchId,
             like(keyword),
             like(keyword),
             like(keyword),
@@ -160,6 +159,7 @@ router.get(
           LIMIT ?
           `,
           [
+            req.branchId,
             like(keyword),
             like(keyword),
             like(keyword),
@@ -286,6 +286,7 @@ router.get(
             customers: [],
             suppliers: [],
             sales: [],
+            purchases: [],
             installments: []
           }
         });
@@ -303,7 +304,7 @@ router.get(
       const allowed = (resource) => canAccessResource(req.user.role, resource);
       const data = {
         products: allowed("products") ? db.query(
-          `SELECT id,name,price,quantity FROM products WHERE branch_id=? AND (name LIKE ? OR barcode LIKE ?) LIMIT ?`,
+          `SELECT id,name,barcode,price,quantity FROM products WHERE branch_id=? AND (name LIKE ? OR barcode LIKE ?) LIMIT ?`,
           [req.branchId, q, q, limit]
         ) : [],
         customers: allowed("customers") ? db.query(
@@ -317,6 +318,11 @@ router.get(
         sales: allowed("sales") ? db.query(
           `SELECT id,product_name,customer_name,total,created_at FROM sales
            WHERE branch_id=? AND (product_name LIKE ? OR customer_name LIKE ?) ORDER BY id DESC LIMIT ?`,
+          [req.branchId, q, q, limit]
+        ) : [],
+        purchases: allowed("purchases") ? db.query(
+          `SELECT id,product_name,supplier_name,created_at FROM purchases
+           WHERE branch_id=? AND (product_name LIKE ? OR supplier_name LIKE ?) ORDER BY id DESC LIMIT ?`,
           [req.branchId, q, q, limit]
         ) : [],
         installments: allowed("installments") ? db.query(

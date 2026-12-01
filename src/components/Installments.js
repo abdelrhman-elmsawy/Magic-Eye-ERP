@@ -40,7 +40,8 @@ export default function Installments({
   addInstallment,
   payInstallment,
   deleteInstallment,
-  user
+  user,
+  initialSearch = ""
 }) {
   const adminAccess =
     isAdmin(
@@ -50,7 +51,11 @@ export default function Installments({
   const limit = 10;
 
   const [search, setSearch] =
-    useState("");
+    useState(initialSearch);
+
+  useEffect(() => {
+    setSearch(initialSearch);
+  }, [initialSearch]);
 
   const [page, setPage] =
     useState(1);

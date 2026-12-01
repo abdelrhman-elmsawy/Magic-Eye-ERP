@@ -1,7 +1,8 @@
 import {
   Routes,
   Route,
-  Navigate
+  Navigate,
+  useLocation
 } from "react-router-dom";
 
 import {
@@ -565,6 +566,11 @@ export default function AppRoutes({
   language,
   setLanguage
 }) {
+  const location = useLocation();
+  const initialSearch = typeof location.state?.globalSearchQuery === "string"
+    ? location.state.globalSearchQuery
+    : "";
+
   const home =
     getFirstAllowedPage(
       user?.role
@@ -613,6 +619,7 @@ export default function AppRoutes({
                         language,
                         setLanguage
                       )}
+                      initialSearch={initialSearch}
                     />
                   </Suspense>
                 </Protect>

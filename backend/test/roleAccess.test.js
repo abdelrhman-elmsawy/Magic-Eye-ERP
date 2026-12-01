@@ -233,15 +233,34 @@ test("global search only returns resources authorized for the current role", asy
   assert.ok(cashier.body.data.customers.length > 0);
   assert.ok(cashier.body.data.sales.length > 0);
   assert.deepEqual(cashier.body.data.suppliers, []);
+  assert.deepEqual(cashier.body.data.purchases, []);
   assert.deepEqual(cashier.body.data.installments, []);
 
   const storekeeper = await request("/search/all/Role", "storekeeper");
   assert.equal(storekeeper.response.status, 200);
   assert.ok(storekeeper.body.data.products.length > 0);
   assert.ok(storekeeper.body.data.suppliers.length > 0);
+  assert.ok(storekeeper.body.data.purchases.length > 0);
+  assert.ok(storekeeper.body.data.purchases.every((row) =>
+    !Object.hasOwn(row, "total") && !Object.hasOwn(row, "unit_price") && !Object.hasOwn(row, "cost_price")
+  ));
   assert.deepEqual(storekeeper.body.data.customers, []);
   assert.deepEqual(storekeeper.body.data.sales, []);
   assert.deepEqual(storekeeper.body.data.installments, []);
+});
+
+test("dedicated product, customer, and supplier search endpoints use branch and keyword bindings", async () => {
+  const products = await request("/search/products/Role%20Access", "cashier");
+  assert.equal(products.response.status, 200, JSON.stringify(products.body));
+  assert.ok(products.body.data.some((row) => Number(row.id) === Number(productId)));
+
+  const customers = await request("/search/customers/Role%20Access", "cashier");
+  assert.equal(customers.response.status, 200, JSON.stringify(customers.body));
+  assert.ok(customers.body.data.some((row) => Number(row.id) === Number(customerId)));
+
+  const suppliers = await request("/search/suppliers/Role%20Access", "storekeeper");
+  assert.equal(suppliers.response.status, 200, JSON.stringify(suppliers.body));
+  assert.ok(suppliers.body.data.some((row) => Number(row.id) === Number(supplierId)));
 });
 
 test("dashboard data is available to all roles but financial aggregates remain role-filtered", async () => {
