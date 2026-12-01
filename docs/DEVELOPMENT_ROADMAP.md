@@ -163,9 +163,11 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ## Phase 9 — Workflow productivity and saved views
 
-**Status: Active — Batch 1 implemented; awaiting PR review.**
+**Status: Active — Batch 1 merged; Batch 2 and Batch 3 are in review; desktop verification and frontend interaction coverage remain open.**
 
 ### Batch 1 — Saved searches for operational lists
+
+**Merged through PR #20 on 2026-12-01.**
 
 - [x] Add named saved searches to Products, Customers, and Suppliers using the existing text filters.
 - [x] Scope saved searches by authenticated user, module, and active branch.
@@ -174,13 +176,78 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 - [x] Add regression coverage for isolation, invalid storage, limits, duplicate-name updates, and deletion.
 - [ ] Verify save/apply/delete and branch/user switching in a real Windows/Electron session; verify Arabic RTL and English LTR.
 
-### Next candidates
+### Batch 2 — Permission-aware selected-record export
 
-- Safe, permission-aware bulk actions for large product/customer/supplier lists.
-- Better report presets and consistent export/print previews.
-- Frontend interaction/E2E test infrastructure for keyboard and desktop workflows.
+**Under review through PR #21.**
+
+- [x] Add explicit row selection and current-page selection in Products, Customers, and Suppliers.
+- [x] Export only selected rows to CSV; selection can span pages and resets when search, user, or active branch changes.
+- [x] Keep exports limited to non-financial fields shown in each list.
+- [x] Quote CSV cells and neutralize spreadsheet-formula prefixes in text values.
+- [x] Add Node regression tests for stable-ID selection, CSV escaping, formula safety, and numeric value preservation.
+- [ ] Verify selected-row export, pagination, role visibility, branch/user switching, and Arabic RTL/English LTR in a real Windows/Electron session.
+
+### Batch 3 — Report presets, real trends, and print/export quality
+
+**Implementation prepared on `feature/phase-9-reporting-quality`; PR review and CI pending.**
+
+- [x] Add Today, This Month, Last 7 Days, Last 30 Days, Custom Range, and All Time filters.
+- [x] Apply inclusive local-calendar date filtering to report sales and purchase inputs.
+- [x] Replace generated placeholder chart values with a seven-day trend calculated from actual sales.
+- [x] Export all filtered rows with UTF-8 BOM, CSV quoting, formula-prefix neutralization, and role-aware financial columns.
+- [x] Print all filtered sales rows with print-specific styling.
+- [x] Add Node regression tests for date ranges, trend aggregation, and CSV safety.
+- [ ] Verify report totals, date boundaries, role-specific exports, print preview, RTL/LTR, and Windows/Electron behavior.
+
+### Batch 4 — Frontend interaction and desktop regression coverage
+
+- [ ] Establish a maintained frontend interaction test runner compatible with the current Vite/React setup and committed lockfile.
+- [ ] Add interaction coverage for saved searches, bulk selection/export, report filters, keyboard navigation, and role-aware controls.
+- [ ] Add repeatable desktop smoke-test steps for branch/user switching and Arabic RTL/English LTR.
+- [ ] Keep end-to-end tests isolated from production databases and real user data.
+
+### Phase 9 exit criteria
+
+- [ ] PRs #21 and the reporting batch pass required CI and are merged through normal review.
+- [ ] Windows/Electron manual verification is recorded for all four batches.
+- [ ] Frontend interaction coverage exists for the critical workflows above.
+- [ ] No unresolved high-severity regression or role/branch data exposure remains.
 
 Each batch must document the user problem, overlap check, data/security impact, acceptance criteria, tests, and rollback considerations before implementation.
+
+## Phase 10 — Operational intelligence and decision support
+
+**Next phase — planned; start implementation after Phase 9 exit criteria are satisfied.**
+
+### Batch 1 — Inventory health intelligence
+
+- [ ] Define source-backed inventory KPIs from existing branch-scoped stock, sales, and purchase data.
+- [ ] Identify low-stock, zero-stock, overstock, and slow-moving candidates using explicit, explainable rules.
+- [ ] Add role-aware drill-down to the existing Products list; do not introduce automatic stock mutations.
+- [ ] Validate calculations against representative transaction fixtures and branch-isolation tests.
+
+### Batch 2 — Sales and purchasing performance
+
+- [ ] Add comparable period summaries using consistent local date boundaries.
+- [ ] Show transaction-backed sales, quantities, purchasing volume, and product movement.
+- [ ] Preserve financial visibility rules and branch ownership at every API and UI boundary.
+- [ ] Add regression tests for empty periods, date edges, rounding, and role projections.
+
+### Batch 3 — Collections and installment operations
+
+- [ ] Surface due, overdue, collected, and remaining installment amounts using the authoritative installment ledger.
+- [ ] Reconcile summary values against contract/payment records.
+- [ ] Provide authorized drill-down into the Installments module without changing payment state.
+- [ ] Add transaction and permission regression coverage.
+
+### Batch 4 — Operational alerts and follow-through
+
+- [ ] Convert validated inventory and collection signals into actionable, dismissible alerts.
+- [ ] Scope alert state by user and branch.
+- [ ] Ensure every alert opens an authorized, pre-filtered destination.
+- [ ] Verify alert lifecycle and stale-data handling.
+
+Phase 10 is a product backlog, not evidence that these features are already implemented. Each batch requires source-data validation before UI work.
 
 ## Batch completion checklist
 
