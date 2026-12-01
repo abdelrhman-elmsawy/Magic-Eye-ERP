@@ -58,7 +58,8 @@ const adminToken = createToken(admin.id);
 const ownerToken = createToken(ownerId);
 
 const app = express();
-app.use(express.json());
+// Match the production API's body limit so the route-level logo bound is exercised.
+app.use(express.json({ limit: "4mb" }));
 app.use("/api/system", require("../routes/systemRoutes"));
 
 let server;
