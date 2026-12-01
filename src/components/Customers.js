@@ -38,6 +38,9 @@ import {
 
 import PageHeader from "./ui/PageHeader";
 import SavedSearches from "./SavedSearches";
+import BulkSelectionToolbar from "./BulkSelectionToolbar";
+import { getSelectedRows } from "../../shared/bulkExport.mjs";
+import { exportRowsToCsv } from "../utils/exportSelectedRows";
 
 /* =====================================
    COMPONENT
@@ -54,9 +57,11 @@ export default function Customers({
   initialSearch = "",
   branchId = null
 }) {
+  const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   const isFullAdmin = isAdmin(user?.role);
   const adminAccess = isOperationsAdmin(user?.role);
   const canAddCustomer = canAccessResource(user?.role, "customers");
+  const canExportCustomers = canAccessResource(user?.role, "customers");
 
 const limit=10;
 
@@ -75,6 +80,7 @@ page,
 setPage
 ]=
 useState(1);
+const [selectedIds, setSelectedIds] = useState([]);
 
 const[
 open,
@@ -315,9 +321,13 @@ useEffect(()=>{
 setPage(
 1
 );
+setSelectedIds([]);
 
 },[
-search
+search,
+user?.id,
+user?.role,
+branchId
 ]);
 
 const pages=
@@ -360,6 +370,45 @@ page
 ]
 
 );
+
+const selectedRows = useMemo(
+  () => getSelectedRows(filtered, selectedIds),
+  [filtered, selectedIds]
+);
+const allVisibleSelected =
+  rows.length > 0 &&
+  rows.every((item) => selectedIds.includes(String(item.id)));
+
+function toggleRowSelection(id) {
+  const key = String(id);
+  setSelectedIds((current) =>
+    current.includes(key)
+      ? current.filter((value) => value !== key)
+      : [...current, key]
+  );
+}
+
+function toggleVisibleRows() {
+  const visibleIds = rows.map((item) => String(item.id));
+  const allSelected = visibleIds.length > 0 &&
+    visibleIds.every((id) => selectedIds.includes(id));
+  setSelectedIds((current) => {
+    const remaining = current.filter((id) => !visibleIds.includes(id));
+    return allSelected ? remaining : [...remaining, ...visibleIds];
+  });
+}
+
+function exportSelectedRows() {
+  const columns = [
+    { key: "name", label: "Customer" },
+    { key: "phone", label: "Phone" },
+    { key: "address", label: "Address" }
+  ];
+  const filename = `customers-selected-${new Date().toISOString().slice(0, 10)}.csv`;
+  if (exportRowsToCsv(filename, selectedRows, columns)) {
+    setSelectedIds([]);
+  }
+}
 
 /* =====================================
 FORM
@@ -692,6 +741,17 @@ id
 
       </div>
 
+      {canExportCustomers && (
+        <BulkSelectionToolbar
+          selectedCount={selectedRows.length}
+          visibleCount={rows.length}
+          allVisibleSelected={allVisibleSelected}
+          onToggleVisible={toggleVisibleRows}
+          onExport={exportSelectedRows}
+          onClear={() => setSelectedIds([])}
+        />
+      )}
+
       <div className="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
 
         <div className="overflow-auto">
@@ -700,6 +760,7 @@ id
 
             <thead className="bg-white/5 text-left">
               <tr>
+                {canExportCustomers && <th className="p-4">{isArabic ? "تحديد" : "Select"}</th>}
                 <th className="p-4">Name</th>
                 <th className="p-4">Phone</th>
                 <th className="p-4">Address</th>
@@ -714,7 +775,7 @@ id
               {!rows.length && (
                 <tr>
                   <td
-                    colSpan="6"
+                    colSpan={canExportCustomers ? "7" : "6"}
                     className="p-8 text-center text-slate-400"
                   >
                     No customers found
@@ -737,6 +798,16 @@ id
                       key={item.id}
                       className="border-t border-white/5"
                     >
+                      {canExportCustomers && (
+                        <td className="p-4">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(String(item.id))}
+                            onChange={() => toggleRowSelection(item.id)}
+                            aria-label={isArabic ? `تحديد العميل ${item.name}` : `Select customer ${item.name}`}
+                          />
+                        </td>
+                      )}
                       <td className="p-4 font-medium">
                         {item.name}
                       </td>

@@ -163,9 +163,11 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ## Phase 9 — Workflow productivity and saved views
 
-**Status: Active — Batch 1 implemented; awaiting PR review.**
+**Status: Active — Batch 1 merged through PR #20; Batch 2 under review.**
 
 ### Batch 1 — Saved searches for operational lists
+
+**Merged through PR #20 on 2026-12-01.** Manual Windows/Electron verification remains open.
 
 - [x] Add named saved searches to Products, Customers, and Suppliers using the existing text filters.
 - [x] Scope saved searches by authenticated user, module, and active branch.
@@ -174,9 +176,17 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 - [x] Add regression coverage for isolation, invalid storage, limits, duplicate-name updates, and deletion.
 - [ ] Verify save/apply/delete and branch/user switching in a real Windows/Electron session; verify Arabic RTL and English LTR.
 
+### Batch 2 — Permission-aware selected-record export
+
+- [x] Add explicit row selection and current-page selection in Products, Customers, and Suppliers.
+- [x] Export only selected rows to CSV; selection can span list pages but is cleared when search, user, or active branch changes.
+- [x] Keep exports limited to non-financial fields shown in each list; omit product cost, customer sales totals, and supplier purchase totals.
+- [x] Quote CSV cells and neutralize spreadsheet-formula prefixes in text values.
+- [x] Add Node regression tests for stable-ID selection, CSV escaping, formula safety, and numeric value preservation.
+- [ ] Verify selected-row export, pagination, role visibility, branch/user switching, and Arabic RTL/English LTR in a real Windows/Electron session.
+
 ### Next candidates
 
-- Safe, permission-aware bulk actions for large product/customer/supplier lists.
 - Better report presets and consistent export/print previews.
 - Frontend interaction/E2E test infrastructure for keyboard and desktop workflows.
 
