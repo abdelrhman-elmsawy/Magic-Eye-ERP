@@ -8,14 +8,35 @@
   <body>
     <div id="test-root"></div>
     <script type="module">
-      import("./main.jsx").catch((error) => {
+      function reportFailure(name, error) {
         const details = error?.stack || String(error);
-        document.body.textContent = "Frontend test bootstrap failed: " + details;
-        console.error("Frontend test bootstrap failed:", details);
+        const message = name + ": " + details;
+        document.body.textContent = "Frontend test bootstrap failed: " + message;
+        console.error("Frontend test bootstrap failed:", message);
         window.testBridge?.report([
-          { name: "Frontend test bootstrap", status: "failed", error: details }
+          { name: "Frontend test bootstrap", status: "failed", error: message }
         ]);
-      });
+      }
+
+      const moduleChecks = [
+        ["SavedSearches", () => import("/src/components/SavedSearches.js")],
+        ["BulkSelectionToolbar", () => import("/src/components/BulkSelectionToolbar.js")],
+        ["GlobalSearch", () => import("/src/components/GlobalSearch.js")],
+        ["Reports", () => import("/src/components/Reports.js")],
+        ["exportRowsToCsv", () => import("/src/utils/exportSelectedRows.js")]
+      ];
+
+      for (const [name, load] of moduleChecks) {
+        try {
+          await load();
+          console.log("Frontend test module loaded:", name);
+        } catch (error) {
+          reportFailure(name, error);
+          throw error;
+        }
+      }
+
+      import("./main.jsx").catch((error) => reportFailure("main.jsx", error));
     </script>
   </body>
 </html>
