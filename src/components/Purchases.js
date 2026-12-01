@@ -68,9 +68,13 @@ export default function Purchases({
   purchases = [],
   suppliers = [],
   addPurchase,
-  deletePurchase
+  deletePurchase,
+  initialSearch = ""
 }) {
-const [search, setSearch] = useState("");
+const [search, setSearch] = useState(initialSearch);
+useEffect(() => {
+  setSearch(initialSearch);
+}, [initialSearch]);
 const [filter, setFilter] = useState("all");
 const [page, setPage] = useState(1);
 const [open, setOpen] = useState(false);
