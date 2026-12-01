@@ -195,6 +195,7 @@ router.post(
           user.is_active
         ) === 0
       ) {
+        logActivity(user, "LOGIN_FAIL", "Account disabled", req.ip, user.branch_id);
         return res.status(403).json({
           success: false,
           message:
@@ -213,7 +214,8 @@ router.post(
           user,
           "LOGIN_FAIL",
           "Wrong password",
-          req.ip
+          req.ip,
+          user.branch_id
         );
 
         return res.status(401).json({
@@ -229,7 +231,8 @@ router.post(
           user,
           "LOGIN_FAIL",
           "Unsupported account role",
-          req.ip
+          req.ip,
+          user.branch_id
         );
 
         return res.status(403).json({
@@ -272,7 +275,8 @@ logActivity(
   authenticatedUser,
   "LOGIN",
   "Success",
-  req.ip
+  req.ip,
+  authenticatedUser.branch_id
 );
 
 return res.json({
@@ -450,7 +454,8 @@ router.post(
         user,
         "CHANGE_PASSWORD",
         "Success",
-        req.ip
+        req.ip,
+        user.branch_id
       );
 
       return res.json({
@@ -483,7 +488,8 @@ router.post(
       req.user,
       "LOGOUT",
       "Success",
-      req.ip
+      req.ip,
+      req.user.branch_id
     );
 
     res.clearCookie(
