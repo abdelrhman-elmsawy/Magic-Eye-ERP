@@ -17,8 +17,9 @@ Inventory derived from the route configuration, component/service names, backend
 | Suppliers | `Suppliers` | `supplierRoutes` |
 | Users & roles | `Users`, permission utilities | `userRoutes`, auth/authorization middleware |
 | Installments | `Installments` | `installmentRoutes` |
-| Reports | `Reports`, charts, export buttons | `dashboardRoutes` |
+| Reports | `Reports` with local date presets/custom range, source-backed seven-day sales trend, filtered sales table, print-all, and role-aware CSV export | Existing branch- and role-scoped report/dashboard data; no new API or database writes in Phase 9 Batch 3 |
 | Search | Keyboard-accessible global search in the topbar; searches products, customers, suppliers, sales, purchases, and installments, then opens and filters the matching module | Branch-scoped and role-filtered global search; dedicated product/customer/supplier endpoints; purchase search returns only non-financial identifying fields |
+| Report presets and exports | Date presets (today, month, last 7/30 days, custom, all time), actual-sales trend, full filtered CSV/print output; financial export fields remain role-gated | Client-side calculations over existing branch-scoped inputs; CSV formula neutralization; no new endpoint or database writes |
 | Saved searches | Named, reusable text searches in Products, Customers, and Suppliers; apply or remove from each list | Local-only persistence scoped by authenticated user, module, and active branch; stores names and query strings only; no API or database writes |
 | Selected exports | Select rows across pages in Products, Customers, and Suppliers; export only the selected basic columns to CSV | Permission-aware export control; no financial totals/cost fields, server writes, or database changes; selection resets on search/user/branch changes |
 | Alerts & notifications | Low-stock and pending-installment alerts with role-aware drill-down into the matching Products or Installments list; dismissals are isolated by user and branch | Derived from branch-scoped, resource-authorized product/installment data; no new API or financial fields added |
