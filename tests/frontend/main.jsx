@@ -126,6 +126,12 @@ async function run() {
       assert(dialog?.getAttribute("aria-labelledby"), "Thermal invoice dialog has no accessible name");
       const controls = [...dialog.querySelectorAll("button:not([disabled])")];
       assert(controls.length >= 2 && document.activeElement === controls[0], "Thermal dialog did not focus its first control");
+      controls[0].focus();
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true })));
+      assert(document.activeElement === controls[controls.length - 1], "Thermal Shift+Tab did not wrap within the dialog");
+      controls[controls.length - 1].focus();
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
+      assert(document.activeElement === controls[0], "Thermal Tab did not wrap within the dialog");
       await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
       assert(!host.querySelector('[role="dialog"]'), "Escape did not close the thermal invoice dialog");
       assert(document.activeElement === trigger, "Thermal dialog did not restore focus to its opener");

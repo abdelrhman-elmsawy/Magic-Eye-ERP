@@ -72,6 +72,7 @@ export default function InvoiceModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
         className="app-dialog-panel card glow w-full max-w-[620px] p-6 max-h-[95vh] overflow-y-auto"
         onClick={(e) =>
           e.stopPropagation()

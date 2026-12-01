@@ -337,7 +337,7 @@ export function ToastProvider({
     <ToastContext.Provider value={value}>
       {children}
 
-      <div className="app-toast-region fixed top-4 z-[9999] space-y-3" aria-label="Notifications">
+      <div className="app-toast-region fixed top-4 z-[9999] space-y-3" role="region" aria-label="Notifications">
 
         {toasts.map(
           (toast) => (
