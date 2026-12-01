@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { logoOrDefault } from "../utils/branding";
 import GlobalSearch from "./GlobalSearch";
+import { useNavigate } from "react-router-dom";
+import { canAccess } from "../utils/permissions";
+import { resolveAlertDestination } from "../../shared/alertNavigation.mjs";
 
 const Stat = memo(function Stat({
   icon,
@@ -97,6 +100,7 @@ export default function Topbar({
   onPreferences,
   onSelectSearchResult
 }) {
+  const navigate = useNavigate();
   const [company, setCompany] =
     useState(
       "Magic Eye Store"
@@ -237,19 +241,25 @@ export default function Topbar({
       () => [
         ...lowStock.map(
           (x) => ({
+            id: `stock-${x.id}`,
+            type: "stock",
             title:
               "Low Stock",
             text:
-              x.name
+              x.name,
+            searchQuery: x.name
           })
         ),
         ...activeInstallments
           .slice(0, 5)
           .map((x) => ({
+            id: `installment-${x.id}`,
+            type: "finance",
             title:
               "Pending Installment",
             text:
-              x.customer_name
+              x.customer_name,
+            searchQuery: x.customer_name
           }))
       ],
       [
@@ -277,6 +287,16 @@ export default function Topbar({
 
   const unread =
     alerts.length;
+
+  function openAlert(alert) {
+    const destination = resolveAlertDestination(alert);
+    if (!destination || !canAccess(user?.role, destination.route)) return;
+
+    navigate(`/${destination.route}`, {
+      state: { globalSearchQuery: destination.searchQuery }
+    });
+    setShowAlerts(false);
+  }
 
   return (
     <div className="app-topbar space-y-4 relative">
@@ -390,29 +410,31 @@ export default function Topbar({
                   <div className="space-y-2 max-h-80 overflow-auto">
 
                     {alerts.length ? (
-                      alerts.map(
-                        (
-                          a,
-                          i
-                        ) => (
+                      alerts.map((a, i) => {
+                        const destination = resolveAlertDestination(a);
+                        const canOpen = Boolean(
+                          destination && canAccess(user?.role, destination.route)
+                        );
+
+                        return (
                           <div
-                            key={i}
+                            key={a.id || i}
                             className="rounded-2xl bg-white/5 p-3"
                           >
-                            <div className="font-medium text-sm">
-                              {
-                                a.title
-                              }
-                            </div>
-
-                            <div className="text-xs text-slate-400 mt-1">
-                              {
-                                a.text
-                              }
-                            </div>
+                            <div className="font-medium text-sm">{a.title}</div>
+                            <div className="text-xs text-slate-400 mt-1">{a.text}</div>
+                            {canOpen && (
+                              <button
+                                type="button"
+                                onClick={() => openAlert(a)}
+                                className="mt-2 text-xs font-semibold text-indigo-300 hover:text-indigo-200"
+                              >
+                                {language === "ar" ? "فتح السجل" : "Open record"}
+                              </button>
+                            )}
                           </div>
-                        )
-                      )
+                        );
+                      })
                     ) : (
                       <div className="text-sm text-slate-400">
                         No alerts

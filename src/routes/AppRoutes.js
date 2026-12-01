@@ -441,13 +441,22 @@ const ROUTES = [
       AlertsPanel,
 
     props: (
-      stats
+      stats,
+      actions,
+      user,
+      setInvoice,
+      theme,
+      setTheme,
+      language
     ) => ({
       products:
         stats.products,
 
       installments:
-        stats.installments
+        stats.installments,
+
+      user,
+      language
     })
   },
 
@@ -557,6 +566,7 @@ function Protect({
 ===================================== */
 
 export default function AppRoutes({
+  branchId = null,
   user,
   stats,
   actions,
@@ -620,6 +630,7 @@ export default function AppRoutes({
                         setLanguage
                       )}
                       initialSearch={initialSearch}
+                      branchId={branchId}
                     />
                   </Suspense>
                 </Protect>

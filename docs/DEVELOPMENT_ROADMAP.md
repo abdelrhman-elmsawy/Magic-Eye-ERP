@@ -128,6 +128,15 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [ ] Verify keyboard, RTL/LTR, narrow-window, no-result, and error states through a real Electron/Windows interaction pass.
 - [ ] Add frontend interaction/E2E coverage; the repository currently has backend Node tests and a production build, but no established frontend interaction test runner.
 
+### Batch 2 — Actionable operational alerts
+
+- [x] Add an Open record action to stock and installment alerts in the Alerts Center.
+- [x] Make topbar low-stock and pending-installment notifications open the corresponding authorized module with its existing list filter prefilled.
+- [x] Keep drill-down actions hidden when the current role cannot access the destination page; resource access alone is not treated as page access.
+- [x] Scope dismissed-alert persistence by authenticated user and active branch to prevent cross-user/cross-branch dismissal collisions.
+- [x] Add deterministic tests for alert destinations and user/branch storage-key isolation.
+- [ ] Verify alert drill-down, dismissal persistence, role changes, and branch switching in a real Windows/Electron session.
+
 ### Next product-experience candidates
 
 - Saved filters and safe bulk actions for large product/customer/supplier lists.
