@@ -37,6 +37,7 @@ import {
 } from "../services/customerService";
 
 import PageHeader from "./ui/PageHeader";
+import SavedSearches from "./SavedSearches";
 
 /* =====================================
    COMPONENT
@@ -50,7 +51,8 @@ export default function Customers({
   updateCustomer,
   linkCustomerHistory,
   user,
-  initialSearch = ""
+  initialSearch = "",
+  branchId = null
 }) {
   const isFullAdmin = isAdmin(user?.role);
   const adminAccess = isOperationsAdmin(user?.role);
@@ -678,6 +680,15 @@ id
           </div>
 
         </div>
+
+        <SavedSearches
+          module="customers"
+          userId={user?.id}
+          branchId={branchId}
+          query={search}
+          onApply={(value) => { setSearch(value); setPage(1); }}
+          className="mt-3"
+        />
 
       </div>
 
