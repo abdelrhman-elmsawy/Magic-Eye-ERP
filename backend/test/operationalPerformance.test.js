@@ -224,7 +224,7 @@ test("owner-selected branch is isolated and local admin cannot override assigned
 test("collections reports current contract balances without inventing due dates or payment history", async () => {
   const admin = await get("/collections", "admin");
   assert.equal(admin.response.status, 200);
-  assert.deepEqual(admin.body.data.contracts, { total: 3, active: 2, settled: 1, inconsistent: 1 });
+  assert.deepEqual(admin.body.data.contracts, { total: 3, active: 1, settled: 1, inconsistent: 1 });
   assert.deepEqual(admin.body.data.balances, { paidToDate: 770, remainingBalance: 820 });
   assert.equal(admin.body.data.schedule.available, false);
   assert.equal(admin.body.data.schedule.dueAmount, null);
@@ -233,7 +233,7 @@ test("collections reports current contract balances without inventing due dates 
 
   const staff = await get("/collections", "staff");
   assert.equal(staff.response.status, 200);
-  assert.deepEqual(staff.body.data.contracts, { total: 3, active: 2, settled: 1, inconsistent: 1 });
+  assert.deepEqual(staff.body.data.contracts, { total: 3, active: 1, settled: 1, inconsistent: 1 });
   assert.equal(staff.body.data.balances, null);
 
   const cashier = await get("/collections", "cashier");

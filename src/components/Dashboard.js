@@ -422,7 +422,7 @@ export default function Dashboard({
                         <th>{isArabic ? "المنتج" : "Product"}</th>
                         <th>{isArabic ? "المباع" : "Sold"}</th>
                         <th>{isArabic ? "المشتَرى" : "Purchased"}</th>
-                        <th>{isArabic ? "صافي الداخل" : "Net inbound"}</th>
+                        <th>{isArabic ? "المشتَرى ناقص المباع" : "Purchased − sold"}</th>
                       </tr></thead>
                       <tbody>
                         {performance.productMovement.slice(0, 8).map((item) => (

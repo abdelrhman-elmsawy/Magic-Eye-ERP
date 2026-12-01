@@ -433,7 +433,14 @@ function readProductMovement(branchId, period, { salesAvailable, purchasesAvaila
   const byId = new Map(products.map((item) => [Number(item.id), {
     id: Number(item.id), name: item.name, salesUnits: 0, purchaseUnits: 0
   }]));
-  const byName = new Map(products.map((item) => [String(item.name || "").trim().toLocaleLowerCase(), Number(item.id)]));
+  // Legacy rows can only be mapped safely when a name identifies one product in this branch.
+  const byName = new Map();
+  for (const item of products) {
+    const key = String(item.name || "").trim().toLocaleLowerCase();
+    if (!key) continue;
+    if (byName.has(key)) byName.set(key, null);
+    else byName.set(key, Number(item.id));
+  }
 
   for (const row of sales) {
     const id = row.product_id !== null && row.product_id !== undefined
@@ -559,7 +566,11 @@ router.get(
       const totals = db.get(`
         SELECT
           COUNT(*) AS totalContracts,
-          SUM(CASE WHEN remaining > 0 THEN 1 ELSE 0 END) AS activeContracts,
+          SUM(CASE
+            WHEN remaining > 0
+              AND CAST(ROUND(total * 100) AS INTEGER) =
+                  CAST(ROUND(paid * 100) AS INTEGER) + CAST(ROUND(remaining * 100) AS INTEGER)
+            THEN 1 ELSE 0 END) AS activeContracts,
           SUM(CASE
             WHEN remaining=0
               AND CAST(ROUND(total * 100) AS INTEGER)=CAST(ROUND(paid * 100) AS INTEGER)
