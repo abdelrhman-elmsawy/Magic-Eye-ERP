@@ -250,6 +250,19 @@ async function run() {
       });
 
       api.get = async (url) => {
+        if (url === "/reports/inventory-health") return { data: { success: true, data: { asOfDate: today, items: [] } } };
+        throw new Error("Unexpected alerts request: " + url);
+      };
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(
+          <MemoryRouter><AlertsPanel products={[]} installments={[{ id: 88, customer_name: "Staff Collection Fixture", remaining: 50000 }]} user={{ id: 7, role: "staff" }} branchId={1} language="en" /></MemoryRouter>
+        ));
+        await waitFor(() => host.textContent.includes("Pending Installment"), "Pending installment alert did not render");
+        assert(host.textContent.includes("Open balance"), "Non-financial role did not receive a generic installment alert label");
+        assert(!host.textContent.includes("50,000"), "Installment alert leaked a financial amount to staff");
+      });
+
+      api.get = async (url) => {
         if (url === "/reports/inventory-health") return { data: { success: true, data: {
           asOfDate: "2000-01-01",
           items: [{ id: 43, name: "Stale Overstock Fixture", status: "overstock", stockCoverageDays: 99 }]

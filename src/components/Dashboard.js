@@ -502,6 +502,13 @@ export default function Dashboard({
                   {isArabic ? "إجماليات المبالغ مخفية وفق صلاحية الدور." : "Financial totals are hidden by the current role policy."}
                 </p>
               )}
+              {num(collections.contracts.inconsistent) > 0 && (
+                <p className="mt-3 text-sm text-amber-300">
+                  {isArabic
+                    ? `يوجد ${num(collections.contracts.inconsistent)} عقد بأرصدة غير متطابقة؛ لا تُحتسب ضمن العقود المسددة.`
+                    : `${num(collections.contracts.inconsistent)} contract(s) have inconsistent recorded balances and are not counted as settled.`}
+                </p>
+              )}
               <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
                 <p className="font-semibold">{isArabic ? "تواريخ الاستحقاق غير متاحة" : "Due-date schedule unavailable"}</p>
                 <p className="mt-1 text-slate-400">
