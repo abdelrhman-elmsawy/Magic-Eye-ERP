@@ -4,7 +4,8 @@ import {
   useMemo,
   useState,
   useCallback,
-  useEffect
+  useEffect,
+  useRef
 } from "react";
 
 import {
@@ -76,6 +77,7 @@ export default function MainLayout({
 
   const [menuOpen, setMenuOpen] =
     useState(false);
+  const menuButtonRef = useRef(null);
 
   const [invoice, setInvoice] =
     useState(null);
@@ -317,9 +319,8 @@ export default function MainLayout({
 
   const closeMenu =
     useCallback(() => {
-      setMenuOpen(
-        false
-      );
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
     }, []);
 
   /* =====================================
@@ -329,30 +330,19 @@ export default function MainLayout({
   return (
     <div className="app-shell min-h-screen flex overflow-hidden">
 
-      {/* MOBILE OVERLAY */}
-
-      {menuOpen && (
-        <div
-          onClick={
-            closeMenu
-          }
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
-        />
-      )}
+      <a className="app-skip-link" href="#main-content">
+        {language === "ar" ? "تخطي إلى المحتوى الرئيسي" : "Skip to main content"}
+      </a>
 
       {/* SIDEBAR */}
 
-      <aside
-        className={`app-sidebar-position fixed lg:static top-0 z-50 h-screen transition-transform duration-300 ${
-          menuOpen
-            ? "translate-x-0"
-            : "-translate-x-full lg:translate-x-0"
-        }`}
-      >
-        <Sidebar
+      <Sidebar
           user={user}
           language={language}
           logout={logout}
+          mobileOpen={menuOpen}
+          onMobileOpenChange={setMenuOpen}
+          onClose={closeMenu}
           page={page}
           setPage={(
             p
@@ -364,20 +354,22 @@ export default function MainLayout({
             closeMenu();
           }}
         />
-      </aside>
 
       {/* CONTENT */}
 
-      <main className="app-main flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6">
+      <main id="main-content" tabIndex={-1} aria-label={language === "ar" ? "المحتوى الرئيسي" : "Main content"} className="app-main flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6">
 
         {/* MOBILE TOPBAR */}
 
         <div className="flex items-center justify-between mb-4 lg:hidden">
 
           <button
-            onClick={
-              toggleMenu
-            }
+            ref={menuButtonRef}
+            type="button"
+            onClick={toggleMenu}
+            aria-label={language === "ar" ? (menuOpen ? "إغلاق القائمة" : "فتح القائمة") : (menuOpen ? "Close navigation" : "Open navigation")}
+            aria-expanded={menuOpen}
+            aria-controls="app-sidebar-nav"
             className="w-11 h-11 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center"
           >
             {menuOpen ? (
