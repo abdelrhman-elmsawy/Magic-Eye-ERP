@@ -29,7 +29,7 @@ Products with no sales history are not automatically labelled slow-moving: the a
 
 `GET /api/reports/inventory-health`
 
-Requires an authenticated user, valid server-resolved branch context, and the existing `dashboard` resource permission.
+Requires an authenticated user, valid server-resolved branch context, and both the existing `dashboard` and `products` resource permissions.
 
 Returns:
 - `asOfDate` and explicit `rules`
