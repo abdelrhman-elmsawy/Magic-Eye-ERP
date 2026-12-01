@@ -71,5 +71,24 @@ This phase is evidence-led. A finding is not a defect until the relevant route, 
 - [ ] Complete the exact per-route role/resource/page and cross-branch denial review.
 - [ ] Complete upload/static-content call-chain review.
 - [ ] Complete transactional mutation matrix and gap tests.
+- [x] Fix the confirmed backup-directory mismatch: backup creation and backup inventory now use one canonical directory derived from the actual SQLite database path; add a regression test with `APP_DATA_DIR` and `DB_FILE` intentionally separated.
+- [x] Make multi-key system settings updates and reset atomic using an immediate SQLite transaction; add injected-failure tests proving partial writes roll back.
 - [ ] Complete backup/recovery and logging/privacy review.
 - [ ] Implement confirmed fixes and verify all release gates.
+
+
+## Confirmed findings and fixes in progress
+
+### Backup inventory could inspect a different directory than backup creation
+
+The database backup helper writes to `path.dirname(dbPath)/backups`, while the owner-only backup inventory endpoint independently used `APP_DATA_DIR/backups`. Packaged Electron currently sets both paths under the same per-user data directory, but the backend explicitly supports an independently configured absolute `DB_FILE`; in that supported configuration a successful backup could be absent from the inventory.
+
+**Fix:** export the canonical backup directory from the database module and use it for both backup creation and inventory listing. The system branch test now deliberately separates `APP_DATA_DIR` from `DB_FILE` and asserts the created snapshot is listed.
+
+### System settings writes were not atomic
+
+The owner-only settings update and reset endpoints iterated over multiple key/value writes without a transaction. A database error partway through could leave a partially applied configuration while returning HTTP 500.
+
+**Fix:** persist the complete settings object in one immediate SQLite transaction. An injected SQLite trigger fails a middle write and verifies that both update and reset preserve the complete pre-request settings state.
+
+These fixes are committed on the Phase 11 branch; automated CI verification is pending.
