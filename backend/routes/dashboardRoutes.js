@@ -545,7 +545,15 @@ router.get(
         SELECT
           COUNT(*) AS totalContracts,
           SUM(CASE WHEN remaining > 0 THEN 1 ELSE 0 END) AS activeContracts,
-          SUM(CASE WHEN remaining <= 0 THEN 1 ELSE 0 END) AS settledContracts,
+          SUM(CASE
+            WHEN remaining=0
+              AND CAST(ROUND(total * 100) AS INTEGER)=CAST(ROUND(paid * 100) AS INTEGER)
+            THEN 1 ELSE 0 END) AS settledContracts,
+          SUM(CASE
+            WHEN remaining < 0
+              OR CAST(ROUND(total * 100) AS INTEGER) <>
+                 CAST(ROUND(paid * 100) AS INTEGER) + CAST(ROUND(remaining * 100) AS INTEGER)
+            THEN 1 ELSE 0 END) AS inconsistentContracts,
           COALESCE(SUM(CASE WHEN paid > 0 THEN paid ELSE 0 END), 0) AS paidToDate,
           COALESCE(SUM(CASE WHEN remaining > 0 THEN remaining ELSE 0 END), 0) AS remainingBalance
         FROM installments
@@ -561,7 +569,8 @@ router.get(
           contracts: {
             total: Number(totals.totalContracts) || 0,
             active: Number(totals.activeContracts) || 0,
-            settled: Number(totals.settledContracts) || 0
+            settled: Number(totals.settledContracts) || 0,
+            inconsistent: Number(totals.inconsistentContracts) || 0
           },
           balances: financialDetails ? {
             paidToDate: Math.round((Number(totals.paidToDate) || 0) * 100) / 100,

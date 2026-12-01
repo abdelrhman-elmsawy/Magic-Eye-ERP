@@ -307,8 +307,7 @@ export default function AlertsPanel({
                 "finance",
 
               level:
-                remain >
-                5000
+                canViewFinancialDetails(user?.role) && remain > 5000
                   ? "high"
                   : "medium",
 
