@@ -122,3 +122,25 @@ The UI drills into the existing Products list by product name; it does not add a
 - Execute the Phase 9 manual Windows/Electron regression checklist on a disposable installation.
 - Review first-run seed contents and update-over-existing-install behavior with a real packaged build.
 - Keep production legacy branch mapping owner-controlled and rehearse it only on a disposable copy with a verified backup.
+
+
+## Phase 10 — collections and operational alerts security review (PR #28; pending CI)
+
+### Collections endpoint
+
+- Proposed `GET /api/reports/collections` requires authentication, Dashboard resource authorization, and server-resolved branch context. The route returns an unavailable state when the user lacks Installments resource access.
+- The response projects monetary totals only when the shared financial-detail role policy allows it. Non-financial roles can receive contract counts but receive `balances: null`.
+- Contracts are not considered active or settled unless the cent-rounded balance identity holds and all amounts are present/non-negative. Null, negative, or mismatched rows are counted as inconsistent. Inconsistent rows are excluded from the reconciled paid/remaining sums.
+- The existing model has no due-date schedule or individual payment-event ledger. Due/overdue values and historical collection dates are intentionally unavailable, not guessed from contract duration.
+
+### Alerts Center
+
+- The Alerts Center requests inventory-health signals only for users with Dashboard and Products resource access.
+- Overstock/slow-moving alerts require a current-day snapshot; stale or failed source data is not presented as actionable current alerts.
+- Dismissal storage is scoped by authenticated user and active branch; alert identity includes evidence values so changed conditions can reappear.
+- Destination buttons reuse the existing permission-checked Products/Installments routes.
+- Installment alert amounts and amount-derived severity are not exposed to roles without financial-detail permission.
+
+### Final verification gate
+
+The complete PR #28 head must pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging before merge. Manual packaged Windows regression and Phase 9's existing desktop checklist remain separate open gates.

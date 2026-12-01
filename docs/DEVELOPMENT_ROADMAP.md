@@ -219,7 +219,7 @@ Each batch must document the user problem, overlap check, data/security impact, 
 
 ## Phase 10 — Operational intelligence and decision support
 
-**Phase 10 Batch 1 is merged to `main` through PR #26. Batch 2 is in progress on `feature/phase-10-sales-purchasing-performance`. Phase 9 manual Windows/Electron verification remains open; these non-destructive reporting changes do not mark Phase 9 complete.**
+**Batches 1 and 2 are merged to `main` through PRs #26 and #27. Batches 3 and 4 are implemented together on `feature/phase-10-operational-intelligence` and are being delivered in one consolidated PR #28. Phase 9 manual Windows/Electron verification remains open and is not closed by Phase 10.**
 
 ### Batch 1 — Inventory health intelligence
 
@@ -246,19 +246,30 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 3 — Collections and installment operations
 
-- [ ] Surface due, overdue, collected, and remaining installment amounts using the authoritative installment ledger.
-- [ ] Reconcile summary values against contract/payment records.
-- [ ] Provide authorized drill-down into the Installments module without changing payment state.
-- [ ] Add transaction and permission regression coverage.
+**Implemented on the consolidated Phase 10 branch; final CI and merge pending.**
+
+- [x] Add a read-only, branch-scoped collections summary using current installment contract records.
+- [x] Count total, reconciled active, reconciled settled, and inconsistent contracts; require cent-rounded `total = paid + remaining` reconciliation before active/settled classification.
+- [x] Exclude null, negative, and mismatched balances from reconciled paid/remaining monetary totals; count those contracts as inconsistent.
+- [x] Return paid-to-date and remaining totals only to roles permitted to view financial details.
+- [x] Provide authorized Dashboard navigation to the existing Installments module without changing contract or payment state.
+- [x] Explicitly report due-date scheduling and individual payment history as unavailable; no due/overdue dates or amounts are inferred from the `months` field.
+- [x] Add API tests for role/resource access, financial masking, branch selection/isolation, inconsistent and missing balances, and read-only behavior.
+- [ ] A true due/overdue schedule requires approved frequency and first-due-date policy, schedule rows, and an individual payment-event ledger. These data are not present in the existing schema and remain a separately scoped data-model change.
 
 ### Batch 4 — Operational alerts and follow-through
 
-- [ ] Convert validated inventory and collection signals into actionable, dismissible alerts.
-- [ ] Scope alert state by user and branch.
-- [ ] Ensure every alert opens an authorized, pre-filtered destination.
-- [ ] Verify alert lifecycle and stale-data handling.
+**Implemented on the consolidated Phase 10 branch; final CI and merge pending.**
 
-Phase 10 remains a staged product evolution. Batch 1 is merged and CI-verified. Batch 2 implementation is committed to its isolated branch but is not merged or CI-verified yet. Each batch requires source-data validation, permission tests, CI evidence, and documentation before merge.
+- [x] Add overstock and slow-moving alerts derived from the existing Inventory Health response.
+- [x] Withhold movement alerts if the inventory snapshot is stale or the source request fails; show a clear warning instead.
+- [x] Include the evidence value (days of cover or days since last sale) in alert content and dismissal identity.
+- [x] Keep dismissal state isolated by authenticated user and active branch.
+- [x] Reuse the existing permission-checked, pre-filtered Products and Installments destinations.
+- [x] Hide installment amounts and amount-derived severity from roles without financial-detail permission.
+- [x] Add Electron interaction coverage for fresh/stale inventory signals and non-financial installment alert masking.
+
+Phase 10 Batches 1 and 2 are merged and CI-verified on `main`; Batches 3 and 4 are implemented together in PR #28. The final consolidated PR must pass all CI, audit, CodeQL, and Windows packaging gates before merge.
 
 ## Batch completion checklist
 

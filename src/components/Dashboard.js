@@ -14,7 +14,7 @@ import {
 import api from "../api";
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
-import { canViewFinancialDetails } from "../utils/permissions";
+import { canViewFinancialDetails, canAccess } from "../utils/permissions";
 import { formatDate, todayDate } from "../utils/dates";
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
@@ -40,6 +40,8 @@ export default function Dashboard({
   const [lowStock, setLowStock] = useState(null);
   const [inventoryHealth, setInventoryHealth] = useState(null);
   const [inventoryHealthError, setInventoryHealthError] = useState(false);
+  const [collections, setCollections] = useState(null);
+  const [collectionsError, setCollectionsError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
 
   useEffect(() => {
@@ -50,6 +52,8 @@ export default function Dashboard({
     setLowStock(null);
     setInventoryHealth(null);
     setInventoryHealthError(false);
+    setCollections(null);
+    setCollectionsError(false);
 
     async function loadDashboardData() {
       const results = await Promise.allSettled([
@@ -57,7 +61,8 @@ export default function Dashboard({
         api.get("/reports/chart", { signal: controller.signal }),
         api.get("/reports/top-products", { signal: controller.signal }),
         api.get("/reports/low-stock", { signal: controller.signal }),
-        api.get("/reports/inventory-health", { signal: controller.signal })
+        api.get("/reports/inventory-health", { signal: controller.signal }),
+        api.get("/reports/collections", { signal: controller.signal })
       ]);
 
       if (controller.signal.aborted) return;
@@ -81,6 +86,12 @@ export default function Dashboard({
         else setInventoryHealthError(true);
       } else {
         setInventoryHealthError(true);
+      }
+
+      if (results[5].status === "fulfilled" && results[5].value?.data?.success) {
+        setCollections(results[5].value.data.data || null);
+      } else {
+        setCollectionsError(true);
       }
 
       setSummaryLoading(false);
@@ -332,6 +343,87 @@ export default function Dashboard({
             ? "القواعد: المخزون المنخفض عند بلوغ الحد الأدنى المحدد؛ المخزون الزائد عند تغطية تتجاوز 60 يومًا وفق مبيعات آخر 30 يومًا؛ وبطيء الحركة عند مرور 30 يومًا على آخر بيع. الأصناف بلا سجل بيع لا تُصنّف تلقائيًا."
             : "Rules: low stock means at/below the configured minimum; overstock means more than 60 days of cover at the trailing 30-day sales rate; slow-moving means no recorded sale for at least 30 days. Items with no sales history are not automatically classified."}
         </p>
+      </section>
+
+
+      <section className="app-surface app-section" aria-labelledby="collections-heading">
+        <div className="app-section-heading">
+          <div>
+            <h2 id="collections-heading" className="app-section-title">
+              {isArabic ? "ملخص التحصيل والأقساط" : "Collections & installments"}
+            </h2>
+            <p className="app-section-description">
+              {isArabic ? "لقطة من الأرصدة الحالية للعقود" : "Snapshot of current contract balances"}
+            </p>
+          </div>
+          {canAccess(user?.role, "installments") && (
+            <button
+              type="button"
+              onClick={() => navigate("/installments")}
+              className="text-sm font-semibold text-indigo-400 hover:text-indigo-300"
+            >
+              {isArabic ? "فتح الأقساط" : "Open installments"}
+            </button>
+          )}
+        </div>
+
+        {collectionsError ? (
+          <div className="app-empty-state" role="alert">
+            {isArabic ? "تعذر تحميل ملخص التحصيل." : "Collections summary could not be loaded."}
+          </div>
+        ) : !collections ? (
+          <div className="app-empty-state">{summaryLoading ? "Loading collections…" : "No collections summary."}</div>
+        ) : !collections.available ? (
+          <div className="app-empty-state">
+            {isArabic ? "هذا الملخص غير متاح لدور المستخدم الحالي." : collections.reason || "Installment access is not available for this role."}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: isArabic ? "العقود" : "Contracts", value: collections.contracts.total },
+                { label: isArabic ? "نشطة" : "Active", value: collections.contracts.active },
+                { label: isArabic ? "مسددة" : "Settled", value: collections.contracts.settled }
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <p className="text-xs text-slate-400">{item.label}</p>
+                  <p className="mt-1 text-xl font-bold app-number">{num(item.value).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+            {collections.balances ? (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-white/10 p-3">
+                  <p className="text-xs text-slate-400">{isArabic ? "إجمالي المدفوع بالعقود" : "Paid recorded on reconciled contracts"}</p>
+                  <p className="mt-1 font-bold app-number">{money(collections.balances.paidToDate)}</p>
+                </div>
+                <div className="rounded-xl border border-white/10 p-3">
+                  <p className="text-xs text-slate-400">{isArabic ? "الرصيد المتبقي" : "Remaining reconciled balance"}</p>
+                  <p className="mt-1 font-bold app-number">{money(collections.balances.remainingBalance)}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-400">
+                {isArabic ? "إجماليات المبالغ مخفية وفق صلاحية الدور." : "Financial totals are hidden by the current role policy."}
+              </p>
+            )}
+            {num(collections.contracts.inconsistent) > 0 && (
+              <p className="mt-3 text-sm text-amber-300">
+                {isArabic
+                  ? `يوجد ${num(collections.contracts.inconsistent)} عقد بأرصدة غير متطابقة؛ لا تُحتسب ضمن العقود المسددة.`
+                  : `${num(collections.contracts.inconsistent)} contract(s) have inconsistent recorded balances and are excluded from reconciled totals.`}
+              </p>
+            )}
+            <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
+              <p className="font-semibold">{isArabic ? "تواريخ الاستحقاق غير متاحة" : "Due-date schedule unavailable"}</p>
+              <p className="mt-1 text-slate-400">
+                {isArabic
+                  ? "النظام الحالي يحفظ رصيد العقد المجمع فقط، ولا يحفظ تواريخ استحقاق الأقساط أو سجل كل دفعة؛ لذلك لا يتم اختراع مبالغ مستحقة أو متأخرة."
+                  : collections.schedule.reason + " Due and overdue amounts are intentionally not estimated."}
+              </p>
+            </div>
+          </>
+        )}
       </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_0.9fr] gap-5">

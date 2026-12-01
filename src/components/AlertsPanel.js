@@ -19,7 +19,8 @@ import {
 
 import StatCard from "./ui/StatCard";
 import { useNavigate } from "react-router-dom";
-import { canAccess } from "../utils/permissions";
+import { canAccess, canAccessResource, canViewFinancialDetails } from "../utils/permissions";
+import api from "../api";
 import { resolveAlertDestination, alertDismissalStorageKey } from "../../shared/alertNavigation.mjs";
 
 /* =====================================
@@ -119,6 +120,49 @@ export default function AlertsPanel({
 
   const [search, setSearch] =
     useState("");
+
+  const [inventoryHealth, setInventoryHealth] = useState(null);
+  const [inventoryHealthError, setInventoryHealthError] = useState(false);
+  const [inventoryHealthLoading, setInventoryHealthLoading] = useState(false);
+
+  useEffect(() => {
+    if (!canAccessResource(user?.role, "dashboard") || !canAccessResource(user?.role, "products")) {
+      setInventoryHealth(null);
+      setInventoryHealthError(false);
+      setInventoryHealthLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setInventoryHealth(null);
+    setInventoryHealthError(false);
+    setInventoryHealthLoading(true);
+
+    api.get("/reports/inventory-health", { signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        const payload = response?.data?.data;
+        if (response?.data?.success && payload && typeof payload === "object") {
+          setInventoryHealth(payload);
+        } else {
+          setInventoryHealthError(true);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setInventoryHealthError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setInventoryHealthLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [user?.id, user?.role, branchId]);
+
+  const localToday = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  })();
+  const inventoryHealthFresh = inventoryHealth?.asOfDate === localToday;
 
   const [closedState, setClosedState] = useState(() => ({
     key: storageKey,
@@ -263,8 +307,7 @@ export default function AlertsPanel({
                 "finance",
 
               level:
-                remain >
-                5000
+                canViewFinancialDetails(user?.role) && remain > 5000
                   ? "high"
                   : "medium",
 
@@ -275,8 +318,9 @@ export default function AlertsPanel({
                 x.customer_name,
 
               value:
-                remain.toLocaleString() +
-                " EGP",
+                canViewFinancialDetails(user?.role)
+                  ? remain.toLocaleString() + " EGP"
+                  : (language === "ar" ? "رصيد قائم" : "Open balance"),
 
               icon:
                 "money",
@@ -287,6 +331,33 @@ export default function AlertsPanel({
           }
         }
       );
+
+
+      // Movement signals are actionable only while their source snapshot is current.
+      if (inventoryHealthFresh && Array.isArray(inventoryHealth?.items)) {
+        inventoryHealth.items.forEach((item) => {
+          if (item.status !== "overstock" && item.status !== "slow_moving") return;
+          const isOverstock = item.status === "overstock";
+          const evidence = isOverstock
+            ? Number(item.stockCoverageDays)
+            : Number(item.daysSinceLastSale);
+          const evidenceKey = Number.isFinite(evidence) ? String(evidence) : "unknown";
+          rows.push({
+            id: `inventory-${item.id}-${item.status}-${evidenceKey}`,
+            type: "stock",
+            level: isOverstock ? "medium" : "low",
+            title: isOverstock
+              ? (language === "ar" ? "مخزون زائد" : "Overstock")
+              : (language === "ar" ? "منتج بطيء الحركة" : "Slow-moving product"),
+            text: item.name,
+            value: isOverstock
+              ? (language === "ar" ? `تغطية مخزون ${evidence} يومًا` : `${evidence} days of stock cover`)
+              : (language === "ar" ? `آخر بيع منذ ${evidence} يومًا` : `Last sale ${evidence} days ago`),
+            icon: "low",
+            searchQuery: item.name
+          });
+        });
+      }
 
       rows.sort(
         (
@@ -314,7 +385,11 @@ export default function AlertsPanel({
       return rows;
     }, [
       products,
-      installments
+      installments,
+      inventoryHealth,
+      inventoryHealthFresh,
+      language,
+      user?.role
     ]);
 
   /* =====================================
@@ -445,6 +520,15 @@ export default function AlertsPanel({
           Live Monitoring
         </div>
       </div>
+
+
+      {(inventoryHealthError || (inventoryHealth && !inventoryHealthFresh)) && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200" role="status">
+          {language === "ar"
+            ? (inventoryHealthError ? "تعذر تحديث إشارات حركة المخزون؛ لا يتم اعتماد تنبيهات من مصدر فاشل." : "بيانات حركة المخزون ليست محدثة لليوم؛ تم إيقاف تنبيهاتها حتى تحديث المصدر.")
+            : (inventoryHealthError ? "Inventory movement signals could not be refreshed; failed-source alerts are withheld." : "Inventory movement data is not current for today. Its alerts are withheld until the source refreshes.")}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard // Using centralized StatCard
