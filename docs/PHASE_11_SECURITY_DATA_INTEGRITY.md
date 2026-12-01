@@ -73,6 +73,7 @@ This phase is evidence-led. A finding is not a defect until the relevant route, 
 - [ ] Complete transactional mutation matrix and gap tests.
 - [x] Fix the confirmed backup-directory mismatch: backup creation and backup inventory now use one canonical directory derived from the actual SQLite database path; add a regression test with `APP_DATA_DIR` and `DB_FILE` intentionally separated.
 - [x] Make multi-key system settings updates and reset atomic using an immediate SQLite transaction; add injected-failure tests proving partial writes roll back.
+- [x] Attribute known-account login success/failure, disabled-account, password-change, and logout events to the authenticated user's branch so the branch-scoped activity audit can display them; add tests for branch attribution and cookie security attributes.
 - [ ] Complete backup/recovery and logging/privacy review.
 - [ ] Implement confirmed fixes and verify all release gates.
 
@@ -92,3 +93,10 @@ The owner-only settings update and reset endpoints iterated over multiple key/va
 **Fix:** persist the complete settings object in one immediate SQLite transaction. An injected SQLite trigger fails a middle write and verifies that both update and reset preserve the complete pre-request settings state.
 
 These fixes are committed on the Phase 11 branch; automated CI verification is pending.
+
+
+### Authentication events were missing from branch-scoped activity history
+
+The authentication route called the shared activity logger without the user's branch ID for successful logins, known-user failures, password changes, and logout. The activity endpoint intentionally filters by `branch_id`, so those events were stored globally with no branch and omitted from the branch activity view.
+
+**Fix:** pass the database-backed user's branch ID to the logger for events where the account is known. Unknown/ambiguous usernames remain unassigned rather than guessing a branch. Regression tests assert that successful and failed known-account logins are attributed to the account's branch; the login test also guards the existing HttpOnly/SameSite=Strict cookie attributes.
