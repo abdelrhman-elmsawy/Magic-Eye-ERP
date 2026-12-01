@@ -227,3 +227,30 @@ PR #26 merged Inventory Health Intelligence to `main` from `feature/phase-10-inv
 - The dashboard adds count cards, a candidate list, and drill-down into the existing Products list by product name. No inventory mutation, reorder recommendation, price/cost exposure, or new database migration is introduced.
 - The review also found a pre-existing dashboard exposure: Top Products returned and rendered revenue for all dashboard roles. PR #26 changed the API projection and UI so revenue is included only for roles allowed to view financial details.
 - Backend unit/integration tests cover the rules, branch isolation, role access, read-only behavior, legacy name matching, and top-product revenue redaction. CI run `46700132041` passed backend tests, Electron frontend interaction tests, the frontend production build, root/backend dependency audit gates, and Windows installer/portable build and upload steps. CodeQL run `46700132052` passed.
+
+
+## Phase 10 — collections and operational alerts (PR #28; pending final CI)
+
+**Working branch:** `feature/phase-10-operational-intelligence`  
+**Merged Phase 10 work:** Batch 1 through PR #26; Batch 2 through PR #27.  
+**Status:** Batches 3 and 4 are consolidated in PR #28; final CI, CodeQL, Windows packaging, and merge are pending.
+
+### Collections API and reconciliation
+
+- Proposed `GET /api/reports/collections` requires authentication, Dashboard resource access, and server-resolved branch context. It returns `available:false` for users without Installments resource access.
+- Active and settled statuses require cent-rounded `total = paid + remaining`, with non-negative and non-null balance fields. Null, negative, or mismatched rows are classified as inconsistent rather than settled.
+- Paid-to-date and remaining monetary totals include reconciled contracts only and are returned only to roles allowed by `canViewFinancialDetails(role)`.
+- The current schema stores contract-level `total/paid/remaining/months` fields. It has no contractual due dates, periodic schedule rows, or individual payment events. Due/overdue totals and payment-history reconciliation are explicitly unavailable; null values are returned instead of invented estimates.
+
+### Alerts and follow-through
+
+- Alerts Center adds overstock/slow-moving signals only when the Inventory Health response's local `asOfDate` matches the current local date.
+- Failed or stale inventory-health data is withheld from current actionable alerts and shown as an explanatory warning.
+- Dismissal IDs include the measured evidence so a material change can re-surface a previously dismissed alert; storage remains isolated by user and branch.
+- Actions reuse the existing permission-checked Products and Installments destinations. Non-financial roles receive a generic installment balance label and no amount-derived severity.
+
+### Outstanding verification
+
+- Pass backend tests, Electron interaction tests, production frontend build, both dependency audit gates, CodeQL, and Windows installer/portable packaging on the latest PR #28 head.
+- Manually verify Dashboard collections, alert freshness/dismissal, and role/branch behavior in a packaged Windows installation.
+- Phase 9 manual Windows/Electron verification remains open and is not closed by this phase.
