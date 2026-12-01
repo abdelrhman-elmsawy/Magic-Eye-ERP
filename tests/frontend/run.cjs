@@ -52,6 +52,14 @@ function waitForServer(url, child, timeoutMs = 20000) {
 
 async function main() {
   apiServer = http.createServer((request, response) => {
+    response.setHeader("access-control-allow-origin", "*");
+    response.setHeader("access-control-allow-methods", "GET, OPTIONS");
+    response.setHeader("access-control-allow-headers", "Content-Type");
+    if (request.method === "OPTIONS") {
+      response.writeHead(204);
+      response.end();
+      return;
+    }
     if (request.url?.startsWith("/api/search/all/")) {
       response.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
       response.end(JSON.stringify({
