@@ -187,6 +187,33 @@ async function run() {
         asOfDate: "2026-12-01",
         summary: { totalProducts: 1, totalUnits: 4, zeroStockProducts: 0, lowStockProducts: 1, overstockProducts: 0, slowMovingProducts: 0 },
         items: [{ id: 7, name: "Inventory Drilldown Widget", quantity: 4, minQuantity: 5, unitsSold30: 2, status: "low_stock" }]
+      } } },
+      "/reports/performance": { data: { success: true, data: {
+        asOfDate: "2026-12-01",
+        days: 30,
+        current: {
+          startDate: "2026-11-02", endDate: "2026-12-01",
+          sales: { transactions: 3, units: 8, revenue: 240 },
+          purchases: null
+        },
+        previous: {
+          startDate: "2026-10-03", endDate: "2026-11-01",
+          sales: { transactions: 2, units: 5, revenue: 100 },
+          purchases: null
+        },
+        productMovement: [{ id: 7, name: "Inventory Drilldown Widget", salesUnits: 8, purchaseUnits: null, netUnits: null }]
+      } } },
+      "/reports/collections": { data: { success: true, data: {
+        available: true,
+        asOfDate: "2026-12-01",
+        contracts: { total: 3, active: 2, settled: 1, inconsistent: 0 },
+        balances: null,
+        schedule: {
+          available: false, dueAmount: null, overdueAmount: null,
+          reason: "Installment records do not store contractual due dates or period schedules."
+        },
+        paymentHistoryAvailable: false,
+        paymentHistoryReason: "The current data model stores aggregate paid and remaining balances on each contract, not individual payment events."
       } } }
     };
     api.get = async (url) => {
