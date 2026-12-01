@@ -7,6 +7,7 @@ import GlobalSearch from "../../src/components/GlobalSearch";
 import Reports from "../../src/components/Reports";
 import { exportRowsToCsv } from "../../src/utils/exportSelectedRows";
 import Dashboard from "../../src/components/Dashboard";
+import AlertsPanel from "../../src/components/AlertsPanel";
 import api from "../../src/api";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -186,18 +187,6 @@ async function run() {
         asOfDate: "2026-12-01",
         summary: { totalProducts: 1, totalUnits: 4, zeroStockProducts: 0, lowStockProducts: 1, overstockProducts: 0, slowMovingProducts: 0 },
         items: [{ id: 7, name: "Inventory Drilldown Widget", quantity: 4, minQuantity: 5, unitsSold30: 2, status: "low_stock" }]
-      } } },
-      "/reports/performance": { data: { success: true, data: {
-        asOfDate: "2026-12-01", days: 30,
-        current: { startDate: "2026-11-02", endDate: "2026-12-01", sales: { transactions: 3, units: 8, revenue: 240 }, purchases: null },
-        previous: { startDate: "2026-10-03", endDate: "2026-11-01", sales: { transactions: 2, units: 5, revenue: 100 }, purchases: null },
-        productMovement: [{ id: 7, name: "Inventory Drilldown Widget", salesUnits: 8, purchaseUnits: 4, netUnits: -4 }]
-      } } },
-      "/reports/collections": { data: { success: true, data: {
-        available: true, asOfDate: "2026-12-01",
-        contracts: { total: 3, active: 2, settled: 1 }, balances: null,
-        schedule: { available: false, dueAmount: null, overdueAmount: null, reason: "No contractual due-date schedule is stored." },
-        paymentHistoryAvailable: false
       } } }
     };
     api.get = async (url) => {
@@ -221,6 +210,9 @@ async function run() {
         await waitFor(() => host.textContent.includes("Top Widget"), "Dashboard top-products did not load");
         assert(!host.textContent.includes("987,654"), "Staff dashboard rendered top-product revenue");
         assert(host.textContent.includes("Inventory Drilldown Widget"), "Inventory health candidate did not render");
+        assert(host.textContent.includes("Sales & purchasing performance"), "Sales and purchasing performance section did not render");
+        assert(host.textContent.includes("Collections & installments"), "Collections summary section did not render");
+        assert(host.textContent.includes("Due-date schedule unavailable"), "Missing due-date limitation was not explained");
         const openButton = [...host.querySelectorAll("button")].find((item) => item.textContent.includes("Open product"));
         await click(openButton);
         await waitFor(
@@ -231,6 +223,48 @@ async function run() {
     } finally {
       api.get = originalGet;
       document.documentElement.dir = "rtl";
+    }
+  });
+
+
+  await runCase("Alerts Center adds fresh stock-movement signals and withholds stale inventory alerts", async () => {
+    const originalGet = api.get;
+    const today = todayKey();
+    try {
+      api.get = async (url) => {
+        if (url === "/reports/inventory-health") return { data: { success: true, data: {
+          asOfDate: today,
+          items: [
+            { id: 41, name: "Slow Movement Fixture", status: "slow_moving", daysSinceLastSale: 44 },
+            { id: 42, name: "Overstock Fixture", status: "overstock", stockCoverageDays: 91 }
+          ]
+        } } };
+        throw new Error("Unexpected alerts request: " + url);
+      };
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(
+          <MemoryRouter><AlertsPanel products={[]} installments={[]} user={{ id: 5, role: "manager" }} branchId={1} language="en" /></MemoryRouter>
+        ));
+        await waitFor(() => host.textContent.includes("Overstock Fixture"), "Fresh overstock alert did not render");
+        assert(host.textContent.includes("Slow Movement Fixture"), "Fresh slow-moving alert did not render");
+      });
+
+      api.get = async (url) => {
+        if (url === "/reports/inventory-health") return { data: { success: true, data: {
+          asOfDate: "2000-01-01",
+          items: [{ id: 43, name: "Stale Overstock Fixture", status: "overstock", stockCoverageDays: 99 }]
+        } } };
+        throw new Error("Unexpected alerts request: " + url);
+      };
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(
+          <MemoryRouter><AlertsPanel products={[]} installments={[]} user={{ id: 6, role: "manager" }} branchId={1} language="en" /></MemoryRouter>
+        ));
+        await waitFor(() => host.textContent.includes("not current for today"), "Stale inventory source warning did not render");
+        assert(!host.textContent.includes("Stale Overstock Fixture"), "Stale inventory signal was rendered as a current alert");
+      });
+    } finally {
+      api.get = originalGet;
     }
   });
 
