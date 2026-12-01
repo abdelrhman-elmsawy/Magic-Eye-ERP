@@ -1,6 +1,6 @@
 # Phase 10 — Batch 1: Inventory Health Intelligence
 
-**Status:** Implemented on `feature/phase-10-inventory-health`; not merged. Backend/frontend CI and review are pending.
+**Status:** Merged to `main` through PR #26 on 2026-12-01. CI run `46700132041` passed backend tests, Electron frontend interaction tests, production frontend build, root/backend dependency audit gates, and Windows installer/portable package build and upload steps. CodeQL run `46700132052` passed.
 
 ## User problem
 
@@ -60,13 +60,20 @@ During review, `GET /api/reports/top-products` was found to return `SUM(total) A
 
 ## Acceptance and merge gate
 
-- [ ] Run all backend tests successfully.
-- [ ] Run Electron frontend interaction tests successfully.
-- [ ] Build the production frontend successfully.
-- [ ] Pass both dependency audits and CodeQL.
-- [ ] Build and upload Windows installer and portable package.
-- [ ] Review branch/role data boundaries and the sales name-fallback query.
-- [ ] Update this document with actual CI run IDs and review outcome before merge.
+- [x] Run all backend tests successfully.
+- [x] Run Electron frontend interaction tests successfully.
+- [x] Build the production frontend successfully.
+- [x] Pass both dependency audits and CodeQL.
+- [x] Build and upload Windows installer and portable package (the CI build and upload steps completed successfully).
+- [x] Review branch/role data boundaries and the sales name-fallback query.
+- [x] Record CI run IDs and review outcome.
+
+**Verification evidence**
+
+- CI run: `46700132041` (run 328). Backend tests, frontend build, dependency audit gate, Electron interaction tests, Windows installer/portable package build, and upload steps all completed successfully.
+- CodeQL run: `46700132052` (run 171), completed successfully.
+- Data-boundary review: the endpoint requires authentication plus Dashboard and Products resource access; product and sales rows are constrained by the server-resolved branch; legacy name matching applies only to null `product_id` rows within the same branch; non-null IDs match by ID only. The API response contains no price, cost, or revenue fields and performs no writes.
+- GitHub review metadata: no formal review submissions or inline review threads were recorded. The implementation/data-boundary review above was performed as part of merge preparation; this does not represent an external reviewer approval.
 
 ## Known limitations
 
