@@ -20,6 +20,12 @@ import { money } from "../utils/money";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
 import PageHeader from "./ui/PageHeader";
 import { canViewFinancialDetails as roleCanViewFinancialDetails } from "../utils/permissions";
+import {
+  buildDailySalesTrend,
+  buildReportCsv,
+  filterRowsByDateRange,
+  getPresetDateRange
+} from "../../shared/reporting.mjs";
 
 export default function Reports({
   sales = [],
@@ -31,81 +37,22 @@ export default function Reports({
 }) {
   const role = String(user?.role || "").trim().toLowerCase();
   const canViewFinancialDetails = roleCanViewFinancialDetails(role);
-  const [range, setRange] =
-    useState("today");
+  const [range, setRange] = useState("today");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const selectedDateRange = range === "custom"
+    ? { startDate: customStart, endDate: customEnd }
+    : getPresetDateRange(range);
 
-  const today =
-    new Date()
-      .toISOString()
-      .slice(0, 10);
+  const salesRows = useMemo(
+    () => filterRowsByDateRange(sales, selectedDateRange.startDate, selectedDateRange.endDate),
+    [sales, selectedDateRange.startDate, selectedDateRange.endDate]
+  );
 
-  const month =
-    today.slice(0, 7);
-
-  // num and money functions are now imported
-
-  function inRange(date) {
-    const d =
-      String(
-        date || ""
-      );
-
-    if (
-      range ===
-      "today"
-    ) {
-      return (
-        d.slice(
-          0,
-          10
-        ) === today
-      );
-    }
-
-    if (
-      range ===
-      "month"
-    ) {
-      return (
-        d.slice(
-          0,
-          7
-        ) === month
-      );
-    }
-
-    return true;
-  }
-
-  const salesRows =
-    useMemo(
-      () =>
-        sales.filter(
-          (x) =>
-            inRange(
-              x.created_at
-            )
-        ),
-      [
-        sales,
-        range
-      ]
-    );
-
-  const purchaseRows =
-    useMemo(
-      () =>
-        purchases.filter(
-          (x) =>
-            inRange(
-              x.created_at
-            )
-        ),
-      [
-        purchases,
-        range
-      ]
-    );
+  const purchaseRows = useMemo(
+    () => filterRowsByDateRange(purchases, selectedDateRange.startDate, selectedDateRange.endDate),
+    [purchases, selectedDateRange.startDate, selectedDateRange.endDate]
+  );
 
   const stats =
     useMemo(() => {
@@ -246,90 +193,26 @@ export default function Reports({
         .slice(0, 5);
     }, [salesRows]);
 
-  const bars =
-    useMemo(() => {
-      const days = [
-        "Sat",
-        "Sun",
-        "Mon",
-        "Tue",
-        "Wed",
-        "Thu",
-        "Fri"
-      ];
-
-      return days.map(
-        (
-          day,
-          i
-        ) => ({
-          day,
-          value:
-            30 +
-            ((i + 1) *
-              9 %
-              60)
-        })
-      );
-    }, []);
+  const bars = buildDailySalesTrend(sales, 7);
+  const maxTrend = Math.max(1, ...bars.map((item) => item.total));
 
   function printNow() {
-    window.print();
+    if (typeof window !== "undefined") window.print();
   }
 
   function exportCSV() {
-    const headers = canViewFinancialDetails
-      ? ["Product", "Qty", "Total", "Profit"]
-      : ["Product", "Qty", "Total"];
-    const rows = [
-      headers,
-      ...salesRows.map((x) => {
-        const row = [x.product_name, x.quantity, x.total];
-        if (canViewFinancialDetails) row.push(x.profit);
-        return row;
-      })
-    ];
-
-    const csv =
-      rows
-        .map((r) =>
-          r
-            .map(
-              (v) =>
-                `"${String(
-                  v
-                ).replaceAll(
-                  `"`,
-                  `""`
-                )}"`
-            )
-            .join(",")
-        )
-        .join("\n");
-
-    const blob =
-      new Blob(
-        [csv],
-        {
-          type:
-            "text/csv"
-        }
-      );
-
-    const a =
-      document.createElement(
-        "a"
-      );
-
-    a.href =
-      URL.createObjectURL(
-        blob
-      );
-
-    a.download =
-      "reports.csv";
-
-    a.click();
+    if (typeof document === "undefined" || typeof URL === "undefined") return;
+    const csv = buildReportCsv(salesRows, canViewFinancialDetails);
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = "magic-eye-sales-report.csv";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   }
 
   return (
@@ -343,7 +226,11 @@ export default function Reports({
         actions={
           <span className="text-sm px-4 py-2 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2">
             <CalendarDays size={14} />
-            {range === "today" ? "Today" : range === "month" ? "This Month" : "All Time"}
+            {range === "today" ? "Today" :
+              range === "month" ? "This Month" :
+              range === "last7" ? "Last 7 Days" :
+              range === "last30" ? "Last 30 Days" :
+              range === "custom" ? "Custom Range" : "All Time"}
           </span>
         }
       />
@@ -352,7 +239,7 @@ export default function Reports({
 
       <div className="app-toolbar p-4 no-print">
 
-        <div className="grid md:grid-cols-3 gap-3">
+        <div className="grid md:grid-cols-5 gap-3">
 
           <select
             value={range}
@@ -368,14 +255,33 @@ export default function Reports({
               Today
             </option>
 
-            <option value="month">
-              This Month
-            </option>
-
-            <option value="all">
-              All Time
-            </option>
+            <option value="month">This Month</option>
+            <option value="last7">Last 7 Days</option>
+            <option value="last30">Last 30 Days</option>
+            <option value="custom">Custom Range</option>
+            <option value="all">All Time</option>
           </select>
+
+          {range === "custom" && (
+            <>
+              <input
+                type="date"
+                aria-label="Start date"
+                value={customStart}
+                max={customEnd || undefined}
+                onChange={(event) => setCustomStart(event.target.value)}
+                className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-3"
+              />
+              <input
+                type="date"
+                aria-label="End date"
+                value={customEnd}
+                min={customStart || undefined}
+                onChange={(event) => setCustomEnd(event.target.value)}
+                className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-3"
+              />
+            </>
+          )}
 
           <button
             onClick={
@@ -460,7 +366,7 @@ export default function Reports({
             </h2>
 
             <span className="text-sm text-emerald-400">
-              Live Growth
+              Last 7 Days
             </span>
 
           </div>
@@ -478,17 +384,12 @@ export default function Reports({
                 >
                   <div
                     className="w-full rounded-t-2xl bg-indigo-500/80"
-                    style={{
-                      height:
-                        item.value +
-                        "%"
-                    }}
+                    title={`${item.date}: ${money(item.total)}`}
+                    style={{ height: `${item.total > 0 ? Math.max(3, (item.total / maxTrend) * 100) : 0}%` }}
                   />
 
                   <span className="text-xs text-slate-400">
-                    {
-                      item.day
-                    }
+                    {item.date.slice(5)}
                   </span>
                 </div>
               )
@@ -586,7 +487,7 @@ export default function Reports({
           </h2>
 
           <span className="text-sm text-slate-400">
-            Top 10 Rows
+            All Rows
           </span>
 
         </div>
@@ -613,10 +514,6 @@ export default function Reports({
             <tbody>
 
               {salesRows
-                .slice(
-                  0,
-                  10
-                )
                 .map(
                   (
                     row,
@@ -719,10 +616,13 @@ export default function Reports({
 
       <style>
         {`
-          @media print{
-            .no-print{
-              display:none !important;
-            }
+          @page { size: landscape; margin: 12mm; }
+          @media print {
+            .no-print { display: none !important; }
+            .app-page { color: #111827 !important; background: #fff !important; }
+            .app-surface, .app-table-surface { break-inside: avoid; box-shadow: none !important; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border-bottom: 1px solid #d1d5db !important; color: #111827 !important; }
           }
         `}
       </style>
