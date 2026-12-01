@@ -9,7 +9,6 @@ export default defineConfig({
     exclude: []
   },
   optimizeDeps: {
-    noDiscovery: true,
     entries: ["tests/frontend/index.html"],
     esbuildOptions: {
       loader: { ".js": "jsx" }
