@@ -650,7 +650,7 @@ export default function Reports({
         <StatCard // Using centralized StatCard
           title="Units Sold"
           value={
-            stats.unitsSold
+            reportStats.unitsSold
           }
           icon={
             <Package size={20} />
