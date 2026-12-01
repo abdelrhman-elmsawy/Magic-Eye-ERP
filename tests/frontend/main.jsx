@@ -41,7 +41,7 @@ async function withRoot(callback) {
   document.body.appendChild(host);
   const root = createRoot(host);
   try {
-    await act(async () => callback(root, host));
+    await callback(root, host);
   } finally {
     await act(async () => root.unmount());
     host.remove();
