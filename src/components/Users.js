@@ -26,6 +26,7 @@ import { formatDate } from "../utils/dates"; // Import centralized formatDate
 import api from "../api";
 import { isAdmin, roleIds, ownerRoleIds, roleLabels } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 /* =====================================
 HELPERS
@@ -98,6 +99,7 @@ const[
 open,
 setOpen
 ]=useState(false);
+const { dialogRef, titleId } = useAccessibleDialog(open, () => setOpen(false));
 
 const[
 editMode,
@@ -686,7 +688,7 @@ UI
               )
             }
             className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4 outline-none"
-          />
+          aria-label="Search users..." />
         </div>
 
       </div>
@@ -901,6 +903,7 @@ UI
               />
             </div>
             <select
+              aria-label="Filter activity by action"
               value={activityAction}
               onChange={(event) => {
                 setActivityAction(event.target.value);
@@ -999,23 +1002,25 @@ UI
       {/* MODAL */}
 
       <div
+        aria-hidden={!open}
+        inert={open ? undefined : ""}
         className={`fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 transition-all duration-300 ${
           open
             ? "opacity-100 scale-100"
             : "opacity-0 scale-95 pointer-events-none"
         }`}
       >
-        <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+        <section ref={dialogRef} role={open ? "dialog" : undefined} aria-modal={open ? "true" : undefined} aria-labelledby={titleId} tabIndex={-1} className="app-dialog-panel w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
 
           <div className="flex items-center justify-between mb-5">
-            <h2 className="text-xl font-bold">
+            <h2 id={titleId} className="text-xl font-bold">
               {editMode ? "Edit User" : "Add User"}
             </h2>
 
             <button
-              onClick={() =>
-                setOpen(false)
-              }
+              type="button"
+              aria-label="Close user dialog"
+              onClick={() => setOpen(false)}
               className="p-2 rounded-xl bg-white/5"
             >
               <X size={18} />
@@ -1034,7 +1039,7 @@ UI
                   e.target.value
                 )
               }
-            />
+            aria-label="Username" />
 
             {!editMode && (
               <div className="relative">
@@ -1053,10 +1058,11 @@ UI
                       e.target.value
                     )
                   }
-                />
+                aria-label="Password" />
 
                 <button
                   type="button"
+                  aria-label={showPass ? "Hide password" : "Show password"}
                   onClick={() =>
                     setShowPass(
                       !showPass
@@ -1074,6 +1080,7 @@ UI
             )}
 
             <select
+              aria-label="User role"
               className="input"
               value={form.role}
               onChange={(e) =>
@@ -1106,7 +1113,7 @@ UI
 
           </div>
 
-        </div>
+        </section>
       </div>
     </div>
   );

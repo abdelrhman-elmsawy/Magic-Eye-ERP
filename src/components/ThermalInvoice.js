@@ -21,6 +21,7 @@ import {
 import { num } from "../utils/numbers";
 import { safeText } from "../utils/strings";
 import { logoOrDefault } from "../utils/branding";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 export default function ThermalInvoice({
   open,
@@ -29,6 +30,7 @@ export default function ThermalInvoice({
 }) {
   const [printing, setPrinting] =
     useState(false);
+  const { dialogRef, titleId } = useAccessibleDialog(Boolean(open && invoice), onClose);
 
   const source = invoice || {};
 
@@ -183,28 +185,6 @@ Date:${dateText}`,
      EVENTS
   =============================== */
 
-  useEffect(() => {
-    function key(e) {
-      if (
-        e.key ===
-        "Escape"
-      ) {
-        onClose?.();
-      }
-    }
-
-    window.addEventListener(
-      "keydown",
-      key
-    );
-
-    return () =>
-      window.removeEventListener(
-        "keydown",
-        key
-      );
-  }, [onClose]);
-
   if (!open || !invoice) return null;
 
   function printNow() {
@@ -225,22 +205,28 @@ Date:${dateText}`,
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-4"
+      className="app-dialog-backdrop fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-4"
     >
-      <div
+      <section
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) =>
           e.stopPropagation()
         }
-        className="w-full max-w-md rounded-3xl overflow-hidden border border-white/10 bg-slate-900"
+        className="app-dialog-panel w-full max-w-md rounded-3xl overflow-hidden border border-white/10 bg-slate-900"
       >
         {/* HEADER */}
 
         <div className="no-print p-3 border-b border-white/10 flex gap-3">
+          <h2 id={titleId} className="sr-only">Thermal invoice preview</h2>
 
           <button
-            onClick={
-              onClose
-            }
+            type="button"
+            aria-label="Close thermal invoice dialog"
+            onClick={onClose}
             className="flex-1 h-11 rounded-2xl bg-white/5"
           >
             <div className="flex items-center justify-center gap-2">
@@ -250,9 +236,9 @@ Date:${dateText}`,
           </button>
 
           <button
-            disabled={
-              printing
-            }
+            type="button"
+            aria-label={printing ? "Printing invoice" : "Print invoice"}
+            disabled={printing}
             onClick={
               printNow
             }
@@ -481,7 +467,7 @@ Date:${dateText}`,
 
         </div>
 
-      </div>
+      </section>
 
       <style>
         {`

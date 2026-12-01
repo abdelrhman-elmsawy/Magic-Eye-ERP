@@ -41,6 +41,7 @@ import SavedSearches from "./SavedSearches";
 import BulkSelectionToolbar from "./BulkSelectionToolbar";
 import { getSelectedRows } from "../../shared/bulkExport.mjs";
 import { exportRowsToCsv } from "../utils/exportSelectedRows";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 /* =====================================
    COMPONENT
@@ -623,6 +624,7 @@ id
                       </div>
                     </div>
                     <select
+                      aria-label="Choose customer history record"
                       className="input lg:max-w-xs"
                       value={selected}
                       disabled={candidates.length === 0}
@@ -720,7 +722,7 @@ id
               }
               placeholder="Search customers..."
               className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
-            />
+            aria-label="Search customers..." />
           </div>
 
           <div className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-4 flex items-center gap-2 text-slate-400">
@@ -968,21 +970,23 @@ function StatCard({
 
 
 function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose }) {
+  const close = () => { setOpen(false); onClose?.(); };
+  const { dialogRef, titleId } = useAccessibleDialog(open, close);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
 
-      <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="app-dialog-panel w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
 
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-xl font-bold">
+          <h2 id={titleId} className="text-xl font-bold">
             {editMode ? "Edit Customer" : "Add Customer"}
           </h2>
 
           <button
-            onClick={() => { setOpen(false); onClose?.(); }}
+            type="button" aria-label="Close customer dialog" onClick={close}
             className="p-2 rounded-xl bg-white/5"
           >
             <X size={18} />
@@ -1001,7 +1005,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
                 name: e.target.value
               })
             }
-          />
+          aria-label="Customer Name" />
 
           <input
             className="input"
@@ -1013,7 +1017,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
                 phone: e.target.value
               })
             }
-          />
+          aria-label="Phone" />
 
           <input
             className="input"
@@ -1025,7 +1029,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
                 address: e.target.value
               })
             }
-          />
+          aria-label="Address" />
 
           <button
             disabled={loading}
@@ -1037,7 +1041,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
 
         </div>
 
-      </div>
+      </section>
 
     </div>
   );

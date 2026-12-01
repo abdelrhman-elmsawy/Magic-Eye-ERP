@@ -25,6 +25,7 @@ import { normalizePhone } from "../utils/phone";
 import { isAdmin } from "../utils/permissions"; // Centralized isAdmin check
 import StatCard from "./ui/StatCard"; // Centralized StatCard
 import PageHeader from "./ui/PageHeader";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 /* =====================================
    HELPERS
@@ -62,6 +63,8 @@ export default function Installments({
 
   const [open, setOpen] =
     useState(false);
+  const closePlan = () => { setOpen(false); resetForm(); };
+  const { dialogRef, titleId } = useAccessibleDialog(open, closePlan);
 
   const [loading, setLoading] =
     useState(false);
@@ -435,7 +438,7 @@ months
                 )
               }
               className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4 outline-none"
-            />
+            aria-label="Search installment..." />
           </div>
 
           {adminAccess && (
@@ -670,16 +673,17 @@ months
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+        <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="app-dialog-panel w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold">Add Plan</h2>
-              <button onClick={() => { setOpen(false); resetForm(); }} className="p-2 rounded-xl bg-white/5" aria-label="Close">
+              <h2 id={titleId} className="text-xl font-bold">Add Plan</h2>
+              <button type="button" onClick={closePlan} className="p-2 rounded-xl bg-white/5" aria-label="Close installment dialog">
                 <X size={18} />
               </button>
             </div>
             <div className="grid gap-4">
               <select
+                aria-label="Existing customer (optional)"
                 className="input"
                 value={form.customer_id}
                 onChange={(e) => {
@@ -699,17 +703,17 @@ months
                   </option>
                 ))}
               </select>
-              <input className="input" placeholder="Customer Name" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_id: "", customer_name: e.target.value })} />
-              <input className="input" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, customer_id: "", phone: e.target.value })} />
-              <input className="input" placeholder="Product" value={form.product_name} onChange={(e) => setForm({ ...form, product_name: e.target.value })} />
-              <input className="input" inputMode="decimal" type="number" min="0" placeholder="Total Price" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
-              <input className="input" inputMode="decimal" type="number" min="0" placeholder="Paid" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} />
-              <input className="input" inputMode="numeric" type="number" min="1" step="1" placeholder="Months" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })} />
+              <input className="input" placeholder="Customer Name" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_id: "", customer_name: e.target.value })} aria-label="Customer Name" />
+              <input className="input" placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, customer_id: "", phone: e.target.value })} aria-label="Phone" />
+              <input className="input" placeholder="Product" value={form.product_name} onChange={(e) => setForm({ ...form, product_name: e.target.value })} aria-label="Product" />
+              <input className="input" inputMode="decimal" type="number" min="0" placeholder="Total Price" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} aria-label="Total Price" />
+              <input className="input" inputMode="decimal" type="number" min="0" placeholder="Paid" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} aria-label="Paid" />
+              <input className="input" inputMode="numeric" type="number" min="1" step="1" placeholder="Months" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })} aria-label="Months" />
               <button disabled={loading} onClick={save} className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70">
                 {loading ? "Saving..." : "Save Plan"}
               </button>
             </div>
-          </div>
+          </section>
         </div>
       )}
 

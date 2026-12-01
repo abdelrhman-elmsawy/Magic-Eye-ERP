@@ -337,21 +337,22 @@ export function ToastProvider({
     <ToastContext.Provider value={value}>
       {children}
 
-      <div className="fixed top-4 right-4 md:right-4 left-4 md:left-auto z-[9999] w-auto md:w-[360px] max-w-[calc(100vw-20px)] space-y-3">
+      <div className="app-toast-region fixed top-4 z-[9999] space-y-3" role="region" aria-label="Notifications">
 
         {toasts.map(
           (toast) => (
             <div
-              key={
-                toast.id
-              }
+              key={toast.id}
+              role={toast.type === "error" ? "alert" : "status"}
+              aria-live={toast.type === "error" ? "assertive" : "polite"}
+              aria-atomic="true"
               className={`rounded-3xl border shadow-2xl backdrop-blur-md px-4 py-4 animate-[toastIn_.25s_ease] ${getStyle(
                 toast.type
               )}`}
             >
               <div className="flex gap-3">
 
-                <div className="mt-0.5">
+                <div className="mt-0.5" aria-hidden="true">
                   {getIcon(
                     toast.type
                   )}
@@ -360,7 +361,7 @@ export function ToastProvider({
                 <div className="flex-1">
 
                   <div className="font-semibold text-sm flex items-center gap-2">
-                    <BellRing size={14} />
+                    <BellRing size={14} aria-hidden="true" />
 
                     {toast.title ||
                       getTitle(
@@ -389,6 +390,8 @@ export function ToastProvider({
                 </div>
 
                 <button
+                  type="button"
+                  aria-label="Dismiss notification"
                   onClick={() =>
                     removeToast(
                       toast.id
@@ -396,7 +399,7 @@ export function ToastProvider({
                   }
                   className="w-8 h-8 rounded-xl hover:bg-white/10 flex items-center justify-center"
                 >
-                  <X size={15} />
+                  <X size={15} aria-hidden="true" />
                 </button>
 
               </div>

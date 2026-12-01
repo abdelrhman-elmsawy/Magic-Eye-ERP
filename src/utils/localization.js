@@ -98,6 +98,25 @@ const AR = {
   "Barcode (scan or type)": "الباركود (امسح أو اكتب)", "Cost price": "سعر التكلفة", "Selling price": "سعر البيع",
   "Opening quantity": "الكمية الافتتاحية", "Low stock alert at": "تنبيه انخفاض المخزون عند",
   "Save Product": "حفظ المنتج", "Save Product Changes": "حفظ تعديلات المنتج",
+
+  "Close product dialog": "إغلاق نافذة المنتج",
+  "Close customer dialog": "إغلاق نافذة العميل",
+  "Close supplier dialog": "إغلاق نافذة المورد",
+  "Close user dialog": "إغلاق نافذة المستخدم",
+  "Close installment dialog": "إغلاق نافذة القسط",
+  "Close purchase dialog": "إغلاق نافذة الشراء",
+  "Close invoice dialog": "إغلاق نافذة الفاتورة",
+  "Close thermal invoice dialog": "إغلاق نافذة الفاتورة الحرارية",
+  "Thermal invoice preview": "معاينة الفاتورة الحرارية",
+  "Dismiss notification": "إغلاق الإشعار",
+  "Show password": "إظهار كلمة المرور",
+  "Hide password": "إخفاء كلمة المرور",
+  "Choose customer history record": "اختيار سجل العميل",
+  "Filter activity by action": "تصفية النشاط حسب الإجراء",
+  "User role": "دور المستخدم",
+  "Existing customer (optional)": "عميل موجود (اختياري)",
+  "Filter purchases": "تصفية المشتريات",
+  "Purchase supplier": "مورد المشتريات",
 };
 
 const originalText = new WeakMap();

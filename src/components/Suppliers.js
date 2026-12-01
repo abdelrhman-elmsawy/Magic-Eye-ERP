@@ -31,6 +31,7 @@ import SavedSearches from "./SavedSearches";
 import BulkSelectionToolbar from "./BulkSelectionToolbar";
 import { getSelectedRows } from "../../shared/bulkExport.mjs";
 import { exportRowsToCsv } from "../utils/exportSelectedRows";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 export default function Suppliers({
   suppliers = [],
@@ -385,7 +386,7 @@ export default function Suppliers({
               )
             }
             className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
-          />
+          aria-label="Search supplier..." />
         </div>
 
         {adminAccess && (
@@ -614,6 +615,8 @@ function SupplierModal({
   save,
   onClose
 }) {
+  function close() { setOpen(false); onClose?.(); }
+  const { dialogRef, titleId } = useAccessibleDialog(open, close);
   if (!open) return null;
 
   const updateField = (field) => (event) => {
@@ -621,32 +624,27 @@ function SupplierModal({
     setForm((current) => ({ ...current, [field]: value }));
   };
 
-  function close() {
-    setOpen(false);
-    onClose?.();
-  }
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
+    <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="app-dialog-panel w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-xl font-bold">
+          <h2 id={titleId} className="text-xl font-bold">
             {editMode ? "Edit Supplier" : "Add Supplier"}
           </h2>
-          <button onClick={close} className="p-2 rounded-xl bg-white/5" aria-label="Close">
+          <button type="button" onClick={close} className="p-2 rounded-xl bg-white/5" aria-label="Close supplier dialog">
             <X size={18} />
           </button>
         </div>
         <div className="grid gap-4">
-          <input className="input" placeholder="Supplier Name" value={form.name} onChange={updateField("name")} />
-          <input className="input" placeholder="Phone" value={form.phone} onChange={updateField("phone")} />
-          <input className="input" placeholder="Company" value={form.company} onChange={updateField("company")} />
-          <input className="input" placeholder="Address" value={form.address} onChange={updateField("address")} />
+          <input className="input" placeholder="Supplier Name" value={form.name} onChange={updateField("name")} aria-label="Supplier Name" />
+          <input className="input" placeholder="Phone" value={form.phone} onChange={updateField("phone")} aria-label="Phone" />
+          <input className="input" placeholder="Company" value={form.company} onChange={updateField("company")} aria-label="Company" />
+          <input className="input" placeholder="Address" value={form.address} onChange={updateField("address")} aria-label="Address" />
           <button disabled={loading} onClick={save} className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70">
             {loading ? "Saving..." : "Save Supplier"}
           </button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
