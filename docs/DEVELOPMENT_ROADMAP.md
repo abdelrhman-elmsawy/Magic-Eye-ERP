@@ -219,14 +219,23 @@ Each batch must document the user problem, overlap check, data/security impact, 
 
 ## Phase 10 — Operational intelligence and decision support
 
-**Next phase — planned; start implementation after Phase 9 exit criteria are satisfied.**
+**In progress on `feature/phase-10-inventory-health` (user-authorized isolated work). Phase 9 manual Windows/Electron verification remains open; starting this non-destructive read-only batch does not mark Phase 9 complete.**
 
 ### Batch 1 — Inventory health intelligence
 
-- [ ] Define source-backed inventory KPIs from existing branch-scoped stock, sales, and purchase data.
-- [ ] Identify low-stock, zero-stock, overstock, and slow-moving candidates using explicit, explainable rules.
-- [ ] Add role-aware drill-down to the existing Products list; do not introduce automatic stock mutations.
-- [ ] Validate calculations against representative transaction fixtures and branch-isolation tests.
+**Implementation started on `feature/phase-10-inventory-health`; CI and review pending.**
+
+- [x] Define source-backed product/unit counts and inventory attention counts from existing branch-scoped products and sales.
+- [x] Use explainable rules: zero/negative stock when quantity <= 0; low stock when positive quantity is at/below the configured minimum; overstock when trailing-30-day sales imply more than 60 days of stock cover; slow-moving when stock remains and the last recorded sale was at least 30 days ago.
+- [x] Do not label products with no sales history as slow-moving; existing data cannot distinguish new products from never-sold products.
+- [x] Add a read-only, authenticated, branch-scoped inventory-health endpoint and return no prices, costs, profits, or inventory valuation.
+- [x] Add Dashboard status counts, a flagged-product list, and drill-down to the existing Products list by product name.
+- [x] Keep stock, sales, purchases, and database schema unchanged; no automatic replenishment or stock mutation.
+- [x] Add pure-rule and API tests for date thresholds, legacy null-product-ID sales, role visibility, read-only behavior, and branch isolation.
+- [x] Fix the related Top Products revenue visibility issue: revenue is now projected only for roles allowed to view financial details, with frontend and API regression coverage.
+- [ ] Run and pass backend tests, Electron interaction tests, frontend build, CodeQL, and Windows installer/portable CI on this branch; review findings before merge.
+
+Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 2 — Sales and purchasing performance
 
@@ -249,7 +258,7 @@ Each batch must document the user problem, overlap check, data/security impact, 
 - [ ] Ensure every alert opens an authorized, pre-filtered destination.
 - [ ] Verify alert lifecycle and stale-data handling.
 
-Phase 10 is a product backlog, not evidence that these features are already implemented. Each batch requires source-data validation before UI work.
+Phase 10 remains a staged product evolution. The Batch 1 items above describe work on an unmerged feature branch; they are not a claim of merged or CI-verified functionality. Each batch requires source-data validation, permission tests, and documentation before merge.
 
 ## Batch completion checklist
 
