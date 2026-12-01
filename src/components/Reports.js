@@ -556,19 +556,19 @@ export default function Reports({
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="font-semibold text-lg">Purchasing Trend</h2>
-              <p className="text-sm text-slate-400">Recorded purchase spend during the selected period</p>
+              <p className="text-sm text-slate-400">{canViewFinancialDetails ? "Recorded purchase spend during the selected period" : "Purchased units during the selected period"}</p>
             </div>
             <span className="text-sm text-indigo-300">{comparisonLabel("purchaseSpend")}</span>
           </div>
           <div className="h-48 flex items-end gap-3">
             {performance.purchaseTrend.map((item) => {
-              const spend = num(item.spend);
-              const peak = Math.max(1, ...performance.purchaseTrend.map((entry) => num(entry.spend)));
+              const spend = canViewFinancialDetails ? num(item.spend) : num(item.units);
+              const peak = Math.max(1, ...performance.purchaseTrend.map((entry) => canViewFinancialDetails ? num(entry.spend) : num(entry.units)));
               return (
                 <div key={item.day} className="flex-1 flex flex-col justify-end items-center gap-2 min-w-0">
                   <div
                     className="w-full rounded-t-xl bg-amber-500/70"
-                    title={`${item.day}: ${money(spend)}`}
+                    title={canViewFinancialDetails ? `${item.day}: ${money(spend)}` : `${item.day}: ${spend} units`}
                     style={{ height: `${spend > 0 ? Math.max(3, (spend / peak) * 100) : 0}%` }}
                   />
                   <span className="text-xs text-slate-400">{String(item.day).slice(5)}</span>
