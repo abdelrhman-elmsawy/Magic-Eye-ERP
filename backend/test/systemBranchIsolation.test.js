@@ -142,6 +142,22 @@ test("settings update and reset roll back every key when one write fails", async
   );
 
   db.exec("DROP TRIGGER fail_test_settings_write");
+
+  const validLogo = "data:image/png;base64,aGVsbG8=";
+  const acceptedLogo = await request("/settings", ownerToken, "PUT", {
+    company_name: "Logo boundary test",
+    logo: validLogo
+  });
+  assert.equal(acceptedLogo.response.status, 200);
+  assert.equal(db.get("SELECT value FROM settings WHERE key='logo'").value, validLogo);
+
+  const oversizedLogo = await request("/settings", ownerToken, "PUT", {
+    company_name: "Must not be saved",
+    logo: "x".repeat(2_796_333)
+  });
+  assert.equal(oversizedLogo.response.status, 413);
+  assert.equal(db.get("SELECT value FROM settings WHERE key='logo'").value, validLogo);
+  assert.equal(db.get("SELECT value FROM settings WHERE key='company_name'").value, "Logo boundary test");
 });
 
 test("full database backups, backup inventory, and global system settings are owner-only", async () => {

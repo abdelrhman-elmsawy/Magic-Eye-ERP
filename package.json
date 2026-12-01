@@ -93,7 +93,6 @@
       "package.json",
       "!backend/.env",
       "!backend/database*",
-      "backend/database-seed.db",
       "!backend/backups/**/*",
       "!backend/logs/**/*",
       "!backend/uploads/**/*",
