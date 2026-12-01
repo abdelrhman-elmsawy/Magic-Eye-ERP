@@ -39,10 +39,17 @@ export default function Dashboard({
   const [topProducts, setTopProducts] = useState(null);
   const [lowStock, setLowStock] = useState(null);
   const [inventoryHealth, setInventoryHealth] = useState(null);
+  const [inventoryHealthError, setInventoryHealthError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
+    setSummaryLoading(true);
+    setSummary(null);
+    setTopProducts(null);
+    setLowStock(null);
+    setInventoryHealth(null);
+    setInventoryHealthError(false);
 
     async function loadDashboardData() {
       const results = await Promise.allSettled([
@@ -71,6 +78,9 @@ export default function Dashboard({
       if (results[4].status === "fulfilled") {
         const payload = results[4].value?.data?.data;
         if (payload && typeof payload === "object") setInventoryHealth(payload);
+        else setInventoryHealthError(true);
+      } else {
+        setInventoryHealthError(true);
       }
 
       setSummaryLoading(false);
@@ -257,7 +267,11 @@ export default function Dashboard({
           ))}
         </div>
 
-        {inventoryItems.length === 0 ? (
+        {inventoryHealthError ? (
+          <div className="app-empty-state" role="alert">
+            {isArabic ? "تعذر تحميل تحليل المخزون. حدّث الصفحة لإعادة المحاولة." : "Inventory analysis could not be loaded. Refresh the dashboard to retry."}
+          </div>
+        ) : inventoryItems.length === 0 ? (
           <div className="app-empty-state">
             {summaryLoading
               ? (isArabic ? "جارٍ تحليل حركة المخزون..." : "Analyzing inventory movement…")
