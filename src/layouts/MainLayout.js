@@ -297,6 +297,12 @@ export default function MainLayout({
      ACTIONS
   ===================================== */
 
+  const handleSearchSelect = useCallback((targetPage, searchQuery) => {
+    navigate(`/${targetPage}`, {
+      state: { globalSearchQuery: searchQuery }
+    });
+  }, [navigate]);
+
   const refreshNow =
     useCallback(() => {
       loadAll(true);
@@ -480,6 +486,7 @@ export default function MainLayout({
           setLanguage={
             setLanguage
           }
+          onSelectSearchResult={handleSearchSelect}
         />
 
         {/* CONTENT */}
