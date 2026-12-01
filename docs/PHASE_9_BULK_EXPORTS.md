@@ -6,7 +6,7 @@ Users handling larger Products, Customers, and Suppliers lists need a way to exp
 
 ## Behavior
 
-- Select individual rows or all rows on the current page.
+- Select individual rows or all rows on the current page, with Arabic RTL-aware labels.
 - Keep selections while moving between pages in the same list context.
 - Export only selected records to a UTF-8 CSV file with a BOM for spreadsheet compatibility.
 - Clear the selection manually or automatically when the search query, authenticated user, or active branch changes.
