@@ -113,16 +113,29 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 ## Phase 7 — Product experience and new capabilities
 
-**Priority: Medium**
+**Priority: Medium — active**
 
-Potential candidates to evaluate after workflow evidence:
-- Global command/search experience across the current domain modules.
-- Saved filters and bulk actions for large product/customer/supplier lists.
+### Batch 1 — Global search and navigation
+
+- [x] Replace the topbar's product-only local filter with debounced global API search.
+- [x] Search products, customers, suppliers, sales, purchases, and installments.
+- [x] Reuse server-side resource authorization and the authenticated branch context; do not broaden access through the search endpoint.
+- [x] Correct parameter binding in the dedicated product and customer search endpoints.
+- [x] Add purchase search with branch and role filtering while returning only identifying fields, not purchase amounts or cost fields.
+- [x] Navigate to the matching module and carry the search term into that module's existing list filter.
+- [x] Add Ctrl/Cmd+K focus, arrow-key navigation, Enter selection, Escape dismissal, and accessible combobox/listbox semantics.
+- [x] Add backend regression coverage for product/customer/supplier search, role filtering, and purchase-result field minimization.
+- [ ] Verify keyboard, RTL/LTR, narrow-window, no-result, and error states through a real Electron/Windows interaction pass.
+- [ ] Add frontend interaction/E2E coverage; the repository currently has backend Node tests and a production build, but no established frontend interaction test runner.
+
+### Next product-experience candidates
+
+- Saved filters and safe bulk actions for large product/customer/supplier lists.
 - Audit history for high-impact financial and administrative changes.
 - Operational alerts with actionable drill-downs.
 - Better report presets and consistent export/print previews.
 
-Each candidate requires a documented user problem, overlap check, data/security impact, acceptance criteria, and tests before implementation.
+Each next candidate requires a documented user problem, overlap check, data/security impact, acceptance criteria, and tests before implementation.
 
 ## Phase 8 — Release quality
 
