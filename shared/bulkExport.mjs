@@ -1,11 +1,11 @@
-const FORMULA_PREFIX = /^\\s*[=+\\-@]/;
+const FORMULA_PREFIX = /^\s*[=+\-@]/;
 
 function csvCell(value) {
   const raw = value === null || value === undefined ? "" : String(value);
   const safe = typeof value === "string" && FORMULA_PREFIX.test(raw)
-    ? `'${raw}`
+    ? "'" + raw
     : raw;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return '"' + safe.replace(/"/g, '""') + '"';
 }
 
 export function getSelectedRows(rows, selectedIds) {
