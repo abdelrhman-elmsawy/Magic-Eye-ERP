@@ -1,6 +1,6 @@
 # Phase 10 — Batch 2: Sales and Purchasing Performance
 
-**Status:** Implementation committed to `feature/phase-10-sales-purchasing-performance`; awaiting GitHub Actions verification and review. Not merged.
+**Status:** Merged to `main` through PR #27 on 2026-12-01. Backend tests, frontend interaction tests, production build, dependency audits, CodeQL, and Windows installer/portable CI passed before merge.
 
 ## Goal
 
@@ -46,10 +46,10 @@ Replace report-page calculations over the currently loaded/paginated transaction
 
 ## Acceptance gate
 
-- [ ] Backend test suite passes.
-- [ ] Electron frontend interaction tests pass.
-- [ ] Production frontend build passes.
-- [ ] Dependency audit and CodeQL gates pass.
-- [ ] Windows installer and portable build complete.
-- [ ] Review SQL branch scope, permission projections, date boundaries, and fallback behavior.
-- [ ] Review and merge PR only after CI evidence is green.
+- [x] Backend test suite passes.
+- [x] Electron frontend interaction tests pass.
+- [x] Production frontend build passes.
+- [x] Dependency audit and CodeQL gates pass.
+- [x] Windows installer and portable build complete.
+- [x] Review SQL branch scope, permission projections, date boundaries, and fallback behavior.
+- [x] Review and merge PR only after CI evidence is green.

@@ -219,7 +219,7 @@ Each batch must document the user problem, overlap check, data/security impact, 
 
 ## Phase 10 — Operational intelligence and decision support
 
-**Phase 10 Batch 1 is merged to `main` through PR #26. Batch 2 is in progress on `feature/phase-10-sales-purchasing-performance`. Phase 9 manual Windows/Electron verification remains open; these non-destructive reporting changes do not mark Phase 9 complete.**
+**Phase 10 inventory health and sales/purchasing performance are merged through PRs #26 and #27. Collections intelligence and actionable alerts are being completed together as one integrated Phase 10 delivery. Phase 9 manual Windows/Electron verification remains open; Phase 10 does not mark Phase 9 complete.**
 
 ### Batch 1 — Inventory health intelligence
 
@@ -246,19 +246,19 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 
 ### Batch 3 — Collections and installment operations
 
-- [ ] Surface due, overdue, collected, and remaining installment amounts using the authoritative installment ledger.
-- [ ] Reconcile summary values against contract/payment records.
-- [ ] Provide authorized drill-down into the Installments module without changing payment state.
-- [ ] Add transaction and permission regression coverage.
+- [x] Add a dated receipt ledger and exact-cent monthly due schedules; preserve existing paid totals as undated legacy opening credits without fabricating receipt dates.
+- [x] Reconcile due, overdue, dated collections, and remaining values against schedule, contract, and payment records.
+- [x] Provide receipt history and authorized drill-down into Installments without changing payment state.
+- [x] Add transaction, migration, branch-isolation, and permission regression coverage.
 
 ### Batch 4 — Operational alerts and follow-through
 
-- [ ] Convert validated inventory and collection signals into actionable, dismissible alerts.
-- [ ] Scope alert state by user and branch.
-- [ ] Ensure every alert opens an authorized, pre-filtered destination.
-- [ ] Verify alert lifecycle and stale-data handling.
+- [x] Convert validated inventory and collection signals into actionable, dismissible alerts.
+- [x] Scope alert state by user and branch.
+- [x] Ensure every alert opens an authorized, pre-filtered destination.
+- [x] Refresh collection signals from the branch-scoped API and handle unavailable/stale summary data without mutating records.
 
-Phase 10 remains a staged product evolution. Batch 1 is merged and CI-verified. Batch 2 implementation is committed to its isolated branch but is not merged or CI-verified yet. Each batch requires source-data validation, permission tests, CI evidence, and documentation before merge.
+Phase 10 is delivered as one integrated feature set, with prior inventory and sales/purchasing capabilities preserved. Collections and alert changes are submitted together in one final PR after source-data validation, permission tests, CI evidence, and documentation.
 
 ## Batch completion checklist
 

@@ -19,6 +19,7 @@ import {
   ChevronRight
 } from "lucide-react";
 
+import api from "../api";
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { normalizePhone } from "../utils/phone";
@@ -41,7 +42,8 @@ export default function Installments({
   payInstallment,
   deleteInstallment,
   user,
-  initialSearch = ""
+  initialSearch = "",
+  branchId = null
 }) {
   const adminAccess =
     isAdmin(
@@ -66,6 +68,21 @@ export default function Installments({
   const [loading, setLoading] =
     useState(false);
 
+  const [collectionSummary, setCollectionSummary] = useState(null);
+  const [historyContract, setHistoryContract] = useState(null);
+  const [historyRows, setHistoryRows] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setCollectionSummary(null);
+    if (!branchId) return () => controller.abort();
+    api.get("/installments/collections/summary", { signal: controller.signal })
+      .then((response) => setCollectionSummary(response?.data?.summary || null))
+      .catch(() => setCollectionSummary(null));
+    return () => controller.abort();
+  }, [branchId, user?.id, user?.role]);
+
   const [form, setForm] =
     useState({
       customer_id: "",
@@ -74,7 +91,8 @@ export default function Installments({
       product_name: "",
       total: "",
       paid: "",
-      months: ""
+      months: "",
+      first_due_date: ""
     });
 
   /* =====================================
@@ -292,7 +310,8 @@ months
       product_name: "",
       total: "",
       paid: "",
-      months: ""
+      months: "",
+      first_due_date: ""
     });
   }
 
@@ -340,6 +359,33 @@ months
 
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function showPaymentHistory(item) {
+    setHistoryContract(item);
+    setHistoryRows([]);
+    setHistoryLoading(true);
+    try {
+      const response = await api.get("/installments/" + encodeURIComponent(item.id) + "/payments");
+      setHistoryRows(Array.isArray(response?.data?.data) ? response.data.data : []);
+    } catch (error) {
+      alert(error?.response?.data?.message || "Unable to load payment history");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  async function configureSchedule(item) {
+    const firstDueDate = window.prompt("First due date (YYYY-MM-DD). Leave blank to start one month from today:", "");
+    if (firstDueDate === null) return;
+    try {
+      await api.post("/installments/" + encodeURIComponent(item.id) + "/schedule", {
+        ...(firstDueDate.trim() ? { firstDueDate: firstDueDate.trim() } : {})
+      });
+      alert("Installment schedule configured");
+    } catch (error) {
+      alert(error?.response?.data?.message || "Unable to configure schedule");
     }
   }
 
@@ -413,6 +459,19 @@ months
 
       </div>
 
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <StatCard title="Due now" value={collectionSummary ? money(collectionSummary.due) : "—"} icon={<Clock3 size={20} />} />
+        <StatCard title="Overdue" value={collectionSummary ? money(collectionSummary.overdue) : "—"} icon={<AlertTriangle size={20} />} />
+        <StatCard title="Collected this month" value={collectionSummary ? money(collectionSummary.collectedThisMonth) : "—"} icon={<Wallet size={20} />} />
+        <StatCard title="Needs schedule" value={collectionSummary ? money(collectionSummary.unscheduledRemaining) : "—"} icon={<AlertTriangle size={20} />} />
+      </div>
+
+      {Number(collectionSummary?.scheduleReconciliationIssues || 0) > 0 && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200" role="alert">
+          {collectionSummary.scheduleReconciliationIssues} contract schedule(s) do not reconcile with their current remaining balance. Review these records before relying on their due totals. Variance: {money(collectionSummary.scheduleBalanceVariance || 0)}.
+        </div>
+      )}
+
       <div className="app-toolbar p-4">
 
         <div className="grid md:grid-cols-2 gap-3">
@@ -467,6 +526,7 @@ months
                 <th className="p-4">Product</th>
                 <th className="p-4">Paid</th>
                 <th className="p-4">Remaining</th>
+                <th className="p-4">Due / Schedule</th>
                 <th className="p-4">Monthly</th>
                 <th className="p-4">Progress</th>
                 <th className="p-4">Actions</th>
@@ -514,8 +574,20 @@ months
                       </td>
 
                       <td className="p-4 font-semibold">
-                        {money(
-                          item.remaining
+                        {money(item.remaining)}
+                      </td>
+
+                      <td className="p-4 text-sm">
+                        {item.schedule_configured ? (
+                          <div>
+                            <div className={num(item.overdue_amount) > 0 ? "text-red-400 font-semibold" : "text-slate-200"}>
+                              {money(item.overdue_amount || 0)} overdue
+                            </div>
+                            <div className="text-xs text-slate-300">Due now: {money(item.due_amount || 0)}</div>
+                            <div className="text-xs text-slate-400">Next: {item.next_due_date || "—"}</div>
+                          </div>
+                        ) : (
+                          <span className="text-amber-400">Schedule not configured</span>
                         )}
                       </td>
 
@@ -567,6 +639,11 @@ months
                             <CheckCircle2 size={16} />
                           </button>
 
+                          <button type="button" title="Payment history" onClick={() => showPaymentHistory(item)} className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs">History</button>
+                          {!item.schedule_configured && adminAccess && (
+                            <button type="button" title="Configure due dates" onClick={() => configureSchedule(item)} className="p-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-xs">Schedule</button>
+                          )}
+
                           {item.phone && (
                             <a
                               href={`https://wa.me/${normalizePhone(item.phone)}`}
@@ -611,7 +688,7 @@ months
               {!rows.length && (
                 <tr>
                   <td
-                    colSpan="7"
+                    colSpan="8"
                     className="p-8 text-center text-slate-400"
                   >
                     No plans found
@@ -705,10 +782,38 @@ months
               <input className="input" inputMode="decimal" type="number" min="0" placeholder="Total Price" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} />
               <input className="input" inputMode="decimal" type="number" min="0" placeholder="Paid" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} />
               <input className="input" inputMode="numeric" type="number" min="1" step="1" placeholder="Months" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })} />
+              <label className="grid gap-1 text-sm text-slate-300">First payment due date (optional)<input className="input" type="date" value={form.first_due_date} onChange={(e) => setForm({ ...form, first_due_date: e.target.value })} /></label>
               <button disabled={loading} onClick={save} className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70">
                 {loading ? "Saving..." : "Save Plan"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {historyContract && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl max-h-[80vh] overflow-auto rounded-3xl border border-white/10 bg-slate-900 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-xl font-bold">Payment history</h2>
+                <p className="text-sm text-slate-400">{historyContract.customer_name} · {historyContract.product_name}</p>
+              </div>
+              <button type="button" onClick={() => setHistoryContract(null)} className="p-2 rounded-xl bg-white/5" aria-label="Close"><X size={18} /></button>
+            </div>
+            {historyLoading ? <p className="text-slate-400">Loading receipts…</p> : historyRows.length ? (
+              <div className="space-y-2">
+                {historyRows.map((payment) => (
+                  <div key={payment.id} className="flex items-center justify-between gap-4 rounded-xl bg-white/5 p-3">
+                    <div>
+                      <p className="font-medium">{payment.paymentType === "legacy_opening_balance" ? "Legacy opening balance" : payment.paymentType === "initial_payment" ? "Initial payment" : "Payment"}</p>
+                      <p className="text-xs text-slate-400">{payment.paymentDate || "Original payment date unavailable"}{payment.note ? " · " + payment.note : ""}</p>
+                    </div>
+                    <strong>{money(payment.amount)}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-slate-400">No receipts recorded.</p>}
           </div>
         </div>
       )}

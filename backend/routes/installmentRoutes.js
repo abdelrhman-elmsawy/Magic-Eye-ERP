@@ -17,6 +17,8 @@ const logActivity =
 
 const { applyInstallmentPayment } =
   require("../utils/installmentPayment");
+const { createInstallmentSchedule, recordPayment, addMonthsClamped } =
+  require("../utils/installmentCollections");
 const { toCents, fromCents } =
   require("../utils/money");
 const { getPagination } = require("../utils/pagination");
@@ -117,9 +119,13 @@ router.get(
       const { limit, page, offset } = getPagination(req.query);
 
       let sql = `
-        SELECT *
-        FROM installments
-        WHERE branch_id=?
+        SELECT i.*,
+          EXISTS(SELECT 1 FROM installment_schedule s WHERE s.installment_id=i.id) AS schedule_configured,
+          (SELECT MIN(s.due_date) FROM installment_schedule s WHERE s.installment_id=i.id AND s.amount>s.paid_amount) AS next_due_date,
+          ROUND(COALESCE((SELECT SUM(s.amount-s.paid_amount) FROM installment_schedule s WHERE s.installment_id=i.id AND s.due_date<=date('now','localtime')),0),2) AS due_amount,
+          ROUND(COALESCE((SELECT SUM(s.amount-s.paid_amount) FROM installment_schedule s WHERE s.installment_id=i.id AND s.due_date<date('now','localtime')),0),2) AS overdue_amount
+        FROM installments i
+        WHERE i.branch_id=?
       `;
 
       const params = [req.branchId];
@@ -189,9 +195,13 @@ router.get(
     try {
       const rows =
         db.query(`
-          SELECT *
-          FROM installments
-          WHERE branch_id=? AND remaining > 0
+          SELECT i.*,
+            EXISTS(SELECT 1 FROM installment_schedule s WHERE s.installment_id=i.id) AS schedule_configured,
+            (SELECT MIN(s.due_date) FROM installment_schedule s WHERE s.installment_id=i.id AND s.amount>s.paid_amount) AS next_due_date,
+            ROUND(COALESCE((SELECT SUM(s.amount-s.paid_amount) FROM installment_schedule s WHERE s.installment_id=i.id AND s.due_date<=date('now','localtime')),0),2) AS due_amount,
+            ROUND(COALESCE((SELECT SUM(s.amount-s.paid_amount) FROM installment_schedule s WHERE s.installment_id=i.id AND s.due_date<date('now','localtime')),0),2) AS overdue_amount
+          FROM installments i
+          WHERE i.branch_id=? AND i.remaining > 0
           ORDER BY id DESC
         `, [req.branchId]);
 
@@ -292,35 +302,32 @@ router.post(
       }
       const remainingCents = totalCents - paidCents;
 
-      const info =
-        db.transaction(() => db.run(
+      const today = db.get("SELECT date('now','localtime') AS today").today;
+      const firstDueDate = req.body.first_due_date || addMonthsClamped(today, 1);
+      const info = db.transaction(() => {
+        const inserted = db.run(
           `
           INSERT INTO installments
-          (
-            customer_id,
-            customer_name,
-            phone,
-            product_name,
-            total,
-            paid,
-            remaining,
-            months,
-            branch_id
-          )
-          VALUES (?,?,?,?,?,?,?,?,?)
+          (customer_id,customer_name,phone,product_name,total,paid,remaining,months,branch_id,first_due_date)
+          VALUES (?,?,?,?,?,?,?,?,?,?)
           `,
-          [
-            customerId,
-            customerName,
-            phone,
-            productName,
-            fromCents(totalCents),
-            fromCents(paidCents),
-            fromCents(remainingCents),
-            months,
-            req.branchId
-          ]
-        )).immediate();
+          [customerId,customerName,phone,productName,fromCents(totalCents),fromCents(paidCents),fromCents(remainingCents),months,req.branchId,firstDueDate]
+        );
+        const contract = getItem(Number(inserted.lastInsertRowid), req.branchId);
+        createInstallmentSchedule(db, contract, firstDueDate);
+        if (paidCents > 0) {
+          recordPayment(db, {
+            installmentId: contract.id,
+            branchId: req.branchId,
+            amount: fromCents(paidCents),
+            paymentDate: today,
+            paymentType: "initial_payment",
+            note: "Initial amount recorded when contract was created",
+            createdBy: req.user?.id || null
+          });
+        }
+        return inserted;
+      }).immediate();
 
       logActivity( // Use centralized logger
         req.user,
@@ -366,7 +373,8 @@ router.put(
         db.raw,
         req.params.id,
         req.body.amount,
-        req.branchId
+        req.branchId,
+        { createdBy: req.user?.id || null, note: req.body.note || null }
       );
 
       logActivity(
@@ -379,6 +387,8 @@ router.put(
       emit(req);
       return res.json({
         success: true,
+        paymentId: result.paymentId,
+        amount: result.amount,
         paid: result.paid,
         remaining: result.remaining,
         message: "Payment added successfully"
@@ -440,6 +450,14 @@ router.delete(
             }
           };
         }
+
+        // Remove schedule-only children for a contract that has never received a payment.
+        db.run(
+          "DELETE FROM installment_payment_allocations WHERE schedule_id IN (SELECT id FROM installment_schedule WHERE installment_id=? AND branch_id=?)",
+          [id, req.branchId]
+        );
+        db.run("DELETE FROM installment_schedule WHERE installment_id=? AND branch_id=?", [id, req.branchId]);
+        db.run("DELETE FROM installment_payments WHERE installment_id=? AND branch_id=?", [id, req.branchId]);
 
         const deletion = db.run(
           `

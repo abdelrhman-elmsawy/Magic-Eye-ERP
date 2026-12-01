@@ -8,7 +8,7 @@ function paymentError(message, status) {
   return error;
 }
 
-function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = null) {
+function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = null, metadata = {}) {
   const id = Number(installmentId);
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw paymentError("Invalid installment id", 400);
@@ -67,7 +67,9 @@ function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = 
       }
     } else {
       const months = Math.max(1, Math.trunc(Number(item.months) || 1));
-      amountCents = toCents((remainingCents / 100) / months);
+      const hasSchedule = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='installment_schedule'").get());
+      const nextDue = hasSchedule ? db.prepare("SELECT amount, paid_amount FROM installment_schedule WHERE installment_id=? AND CAST(ROUND(amount*100) AS INTEGER)>CAST(ROUND(paid_amount*100) AS INTEGER) ORDER BY due_date,sequence_no LIMIT 1").get(id) : null;
+      amountCents = nextDue ? Math.min(remainingCents,toCents(nextDue.amount)-toCents(nextDue.paid_amount)) : toCents((remainingCents / 100) / months);
     }
 
     if (amountCents <= 0) {
@@ -101,7 +103,21 @@ function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = 
     if (updated.changes !== 1) {
       throw paymentError("Installment balance changed. Refresh and try again.", 409);
     }
+    let paymentId = null;
+    const hasLedger = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='installment_payments'").get());
+    if (hasLedger) {
+      const paymentDate = metadata.paymentDate || db.prepare("SELECT date('now','localtime') AS today").get().today;
+      const scopedBranchId = Number.isSafeInteger(Number(branchId)) && Number(branchId) > 0 ? Number(branchId) : 1;
+      const info = db.prepare("INSERT INTO installment_payments (installment_id,branch_id,amount,payment_date,payment_type,note,created_by) VALUES (?,?,?,?,'payment',?,?)")
+        .run(id,scopedBranchId,fromCents(amountCents),paymentDate,metadata.note || null,metadata.createdBy || null);
+      paymentId = Number(info.lastInsertRowid);
+      const collections = require("./installmentCollections");
+      const scheduled = Boolean(db.prepare("SELECT 1 FROM installment_schedule WHERE installment_id=? LIMIT 1").get(id));
+      const unallocated = collections.allocatePayment(db,paymentId,id,amountCents);
+      if (scheduled && toCents(unallocated) > 0) throw paymentError("Payment exceeds the remaining scheduled amount. Reconcile the contract before recording it.",409);
+    }
     return {
+      paymentId,
       amount: fromCents(amountCents),
       paid: fromCents(nextPaidCents),
       remaining: fromCents(nextRemainingCents)

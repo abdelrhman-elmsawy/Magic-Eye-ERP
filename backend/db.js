@@ -20,6 +20,7 @@ const Database =
 const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
 const { migrateBranchFoundation } = require("./migrations/branchFoundation");
 const { migrateUsernames } = require("./migrations/usernames");
+const { migrateInstallmentCollections } = require("./migrations/installmentCollections");
 
 /* ==========================================
    CONFIG
@@ -590,6 +591,8 @@ if (customerIdentityMigrationPending) {
 migrateCustomerIdentity(db);
 // Add branch ownership columns and a registry without assigning legacy records.
 migrateBranchFoundation(db);
+// Preserve known paid balances without fabricating historical payment dates.
+migrateInstallmentCollections(db);
 
 // Enforce case-insensitive username identity while preserving any legacy collisions.
 const usernameMigration = migrateUsernames(db);

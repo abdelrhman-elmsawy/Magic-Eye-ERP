@@ -595,6 +595,12 @@ load(
   "./routes/installmentRoutes"
 );
 
+// Collections intelligence and immutable installment receipt history.
+load(
+  "/api/installments",
+  "./routes/installmentCollectionsRoutes"
+);
+
 load(
   "/api/reports",
   "./routes/dashboardRoutes"

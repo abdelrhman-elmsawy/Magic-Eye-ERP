@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import StatCard from "./ui/StatCard";
+import api from "../api";
 import { useNavigate } from "react-router-dom";
 import { canAccess } from "../utils/permissions";
 import { resolveAlertDestination, alertDismissalStorageKey } from "../../shared/alertNavigation.mjs";
@@ -119,6 +120,40 @@ export default function AlertsPanel({
 
   const [search, setSearch] =
     useState("");
+
+  const [collectionAlerts, setCollectionAlerts] = useState([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setCollectionAlerts([]);
+    if (!user?.id || !branchId) return () => controller.abort();
+    api.get("/installments/collections/summary", { signal: controller.signal })
+      .then((response) => {
+        if (!active) return;
+        const rows = Array.isArray(response?.data?.alerts) ? response.data.alerts : [];
+        setCollectionAlerts(rows.map((item) => {
+          const overdue = Number(item.overdueAmount || 0);
+          const dueSoon = Number(item.dueSoonAmount || 0);
+          const amount = overdue > 0 ? overdue : dueSoon;
+          const isOverdue = overdue > 0;
+          return {
+            id: "collection-" + item.id + "-" + (item.nextDueDate || "upcoming"),
+            type: "finance",
+            level: isOverdue ? "high" : "medium",
+            title: isOverdue ? "Overdue Installment" : "Installment Due Soon",
+            text: item.customer_name || "Customer",
+            value: amount.toLocaleString() + " EGP" + (item.nextDueDate ? " · " + item.nextDueDate : ""),
+            icon: "money",
+            searchQuery: item.customer_name || ""
+          };
+        }));
+      })
+      .catch((error) => {
+        if (active && error?.name !== "CanceledError") setCollectionAlerts([]);
+      });
+    return () => { active = false; controller.abort(); };
+  }, [user?.id, user?.role, branchId]);
 
   const [closedState, setClosedState] = useState(() => ({
     key: storageKey,
@@ -252,7 +287,7 @@ export default function AlertsPanel({
             );
 
           if (
-            remain > 0
+            remain > 0 && !x.schedule_configured
           ) {
             rows.push({
               id:
@@ -288,6 +323,8 @@ export default function AlertsPanel({
         }
       );
 
+      rows.push(...collectionAlerts);
+
       rows.sort(
         (
           a,
@@ -314,7 +351,8 @@ export default function AlertsPanel({
       return rows;
     }, [
       products,
-      installments
+      installments,
+      collectionAlerts
     ]);
 
   /* =====================================

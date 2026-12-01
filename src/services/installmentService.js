@@ -171,7 +171,9 @@ function payloadOf(
     note:
       clean(
         data.note
-      )
+      ),
+
+    ...(data.first_due_date ? { first_due_date: clean(data.first_due_date) } : {})
   };
 }
 
