@@ -6,7 +6,8 @@ const db =
 
 const auth =
   require("../middleware/auth");
-const { canViewFinancialDetails } = require("../utils/rolePolicy");
+const { canViewFinancialDetails, canAccessResource } = require("../utils/rolePolicy");
+const { resolveComparisonPeriods } = require("../utils/periodComparison");
 const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
 const { buildInventoryHealth } = require("../utils/inventoryHealth");
@@ -373,6 +374,213 @@ router.get(
       return res.status(500).json({
         success: false,
         message: "Failed to load inventory health"
+      });
+    }
+  }
+);
+
+
+/* ==========================================
+   PERIOD COMPARISON — SALES AND PURCHASING
+========================================== */
+
+function readTransactionTotals(table, branchId, period, includeAmount) {
+  const amountProjection = includeAmount ? ", COALESCE(SUM(total), 0) AS amount" : "";
+  // table is selected only from fixed internal route values, never from request input.
+  return db.get(`
+    SELECT
+      COUNT(*) AS transactions,
+      COALESCE(SUM(quantity), 0) AS units
+      ${amountProjection}
+    FROM ${table}
+    WHERE branch_id=?
+      AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
+  `, [branchId, period.startDate, period.endDate]);
+}
+
+function readProductMovement(branchId, period) {
+  const sales = db.query(`
+    SELECT product_id, trim(product_name) AS product_name, COALESCE(SUM(quantity),0) AS units
+    FROM sales
+    WHERE branch_id=?
+      AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
+    GROUP BY product_id, trim(product_name)
+  `, [branchId, period.startDate, period.endDate]);
+  const purchases = db.query(`
+    SELECT product_id, trim(product_name) AS product_name, COALESCE(SUM(quantity),0) AS units
+    FROM purchases
+    WHERE branch_id=?
+      AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
+    GROUP BY product_id, trim(product_name)
+  `, [branchId, period.startDate, period.endDate]);
+
+  const products = db.query(
+    "SELECT id, name FROM products WHERE branch_id=? ORDER BY name COLLATE NOCASE",
+    [branchId]
+  );
+  const byId = new Map(products.map((item) => [Number(item.id), {
+    id: Number(item.id),
+    name: item.name,
+    salesUnits: 0,
+    purchaseUnits: 0
+  }]));
+  const byName = new Map(products.map((item) => [String(item.name || "").trim().toLocaleLowerCase(), Number(item.id)]));
+
+  for (const row of sales) {
+    const id = row.product_id !== null && row.product_id !== undefined
+      ? Number(row.product_id)
+      : byName.get(String(row.product_name || "").trim().toLocaleLowerCase());
+    const target = byId.get(id);
+    if (target) target.salesUnits += Number(row.units) || 0;
+  }
+  for (const row of purchases) {
+    const id = row.product_id !== null && row.product_id !== undefined
+      ? Number(row.product_id)
+      : byName.get(String(row.product_name || "").trim().toLocaleLowerCase());
+    const target = byId.get(id);
+    if (target) target.purchaseUnits += Number(row.units) || 0;
+  }
+
+  return [...byId.values()]
+    .filter((item) => item.salesUnits > 0 || item.purchaseUnits > 0)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      salesUnits: Math.round(item.salesUnits * 1000) / 1000,
+      purchaseUnits: Math.round(item.purchaseUnits * 1000) / 1000,
+      netUnits: Math.round((item.purchaseUnits - item.salesUnits) * 1000) / 1000
+    }))
+    .sort((a, b) => (b.salesUnits + b.purchaseUnits) - (a.salesUnits + a.purchaseUnits))
+    .slice(0, 20);
+}
+
+router.get(
+  "/performance",
+  auth,
+  branchContext,
+  requireResource("dashboard"),
+  (req, res) => {
+    try {
+      const today = db.get("SELECT date('now','localtime') AS today")?.today;
+      const periods = resolveComparisonPeriods({
+        startDate: req.query.startDate,
+        endDate: req.query.endDate
+      }, today);
+
+      const role = req.user.role;
+      const salesAvailable = canAccessResource(role, "sales");
+      const purchasesAvailable = canAccessResource(role, "purchases");
+      const productsAvailable = canAccessResource(role, "products");
+      const financialDetails = canViewFinancialDetails(role);
+
+      function buildPeriod(period) {
+        const sales = salesAvailable
+          ? readTransactionTotals("sales", req.branchId, period, true)
+          : null;
+        const purchases = purchasesAvailable
+          ? readTransactionTotals("purchases", req.branchId, period, financialDetails)
+          : null;
+
+        return {
+          sales: sales ? {
+            transactions: Number(sales.transactions) || 0,
+            units: Number(sales.units) || 0,
+            revenue: Math.round((Number(sales.amount) || 0) * 100) / 100
+          } : null,
+          purchases: purchases ? {
+            transactions: Number(purchases.transactions) || 0,
+            units: Number(purchases.units) || 0,
+            total: financialDetails
+              ? Math.round((Number(purchases.amount) || 0) * 100) / 100
+              : null
+          } : null
+        };
+      }
+
+      const current = buildPeriod(periods.current);
+      const previous = buildPeriod(periods.previous);
+      const movement = productsAvailable
+        ? readProductMovement(req.branchId, periods.current)
+        : null;
+
+      return res.json({
+        success: true,
+        data: {
+          asOfDate: today,
+          days: periods.days,
+          current: { ...current, ...periods.current },
+          previous: { ...previous, ...periods.previous },
+          productMovement: movement
+        }
+      });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to load operational performance"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   COLLECTIONS — VERIFIED CONTRACT BALANCES
+========================================== */
+
+router.get(
+  "/collections",
+  auth,
+  branchContext,
+  requireResource("dashboard"),
+  (req, res) => {
+    try {
+      const role = req.user.role;
+      if (!canAccessResource(role, "installments")) {
+        return res.json({
+          success: true,
+          data: { available: false, reason: "This role does not have installment access." }
+        });
+      }
+
+      const totals = db.get(`
+        SELECT
+          COUNT(*) AS totalContracts,
+          SUM(CASE WHEN remaining > 0 THEN 1 ELSE 0 END) AS activeContracts,
+          SUM(CASE WHEN remaining <= 0 THEN 1 ELSE 0 END) AS settledContracts,
+          COALESCE(SUM(CASE WHEN paid > 0 THEN paid ELSE 0 END), 0) AS paidToDate,
+          COALESCE(SUM(CASE WHEN remaining > 0 THEN remaining ELSE 0 END), 0) AS remainingBalance
+        FROM installments
+        WHERE branch_id=?
+      `, [req.branchId]);
+      const financialDetails = canViewFinancialDetails(role);
+
+      return res.json({
+        success: true,
+        data: {
+          available: true,
+          asOfDate: db.get("SELECT date('now','localtime') AS today")?.today,
+          contracts: {
+            total: Number(totals.totalContracts) || 0,
+            active: Number(totals.activeContracts) || 0,
+            settled: Number(totals.settledContracts) || 0
+          },
+          balances: financialDetails ? {
+            paidToDate: Math.round((Number(totals.paidToDate) || 0) * 100) / 100,
+            remainingBalance: Math.round((Number(totals.remainingBalance) || 0) * 100) / 100
+          } : null,
+          schedule: {
+            available: false,
+            dueAmount: null,
+            overdueAmount: null,
+            reason: "Installment records do not store contractual due dates or period schedules."
+          },
+          paymentHistoryAvailable: false,
+          paymentHistoryReason: "The current data model stores aggregate paid and remaining balances on each contract, not individual payment events."
+        }
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load collections summary"
       });
     }
   }
