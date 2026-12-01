@@ -19,7 +19,7 @@ import {
   UserCircle2,
   Sparkles,
   TrendingUp,
-  Activity
+  Activity,
   CheckCircle2,
 } from "lucide-react";
 import { logoOrDefault } from "../utils/branding";
