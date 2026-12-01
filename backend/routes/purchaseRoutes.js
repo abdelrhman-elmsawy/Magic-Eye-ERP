@@ -381,7 +381,8 @@ router.post(
         req.user,
         "ADD_PURCHASE",
         `${result.product.name} x${quantity}`,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
       emit(req);
@@ -662,7 +663,7 @@ router.delete(
           message: result.error.message
         });
       }
-      logActivity(req.user, "DELETE_PURCHASE", "Purchase " + id + " - " + (result.productName || ""), req.ip);
+      logActivity(req.user, "DELETE_PURCHASE", "Purchase " + id + " - " + (result.productName || ""), req.ip, req.branchId);
       emit(req);
       return res.json({ success: true, message: "Purchase reversed successfully" });
     } catch (error) {

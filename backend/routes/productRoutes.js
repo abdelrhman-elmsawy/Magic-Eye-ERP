@@ -509,7 +509,8 @@ router.post(
         req.user,
         "ADD_PRODUCT",
         name,
-        req.ip
+        req.ip,
+        req.branchId
       );
 
       emit(req);
@@ -584,7 +585,7 @@ router.put(
 
       const updatedProduct = getProduct(id, req.branchId);
 
-      logActivity(req.user, "ADD_PRODUCT_STOCK", `${product.name} +${amount}`, req.ip);
+      logActivity(req.user, "ADD_PRODUCT_STOCK", `${product.name} +${amount}`, req.ip, req.branchId);
       emit(req);
 
       return res.json({
@@ -806,7 +807,8 @@ logActivity(
 req.user,
 "UPDATE_PRODUCT",
 name,
-req.ip
+req.ip,
+req.branchId
 );
 
 emit(req);
@@ -899,7 +901,7 @@ router.delete(
         });
       }
 
-      logActivity(req.user, "DELETE_PRODUCT", product.name, req.ip);
+      logActivity(req.user, "DELETE_PRODUCT", product.name, req.ip, req.branchId);
       emit(req);
 
       return res.json({

@@ -20,6 +20,7 @@ const fullAdmin =
   require("../middleware/fullAdmin");
 const branchContext = require("../middleware/branchContext");
 const { isOwnerRole } = require("../utils/rolePolicy");
+const { getPagination } = require("../utils/pagination");
 
 /* ==========================================
    HELPERS
@@ -470,6 +471,90 @@ router.get(
       memoryFree:
         os.freemem()
     });
+  }
+);
+
+/* ==========================================
+   BRANCH ACTIVITY AUDIT
+========================================== */
+
+// Historical records without branch_id are deliberately excluded. Their
+// ownership must never be guessed from a user's current branch assignment.
+router.get(
+  "/activity",
+  auth,
+  branchContext,
+  fullAdmin,
+  (req, res) => {
+    try {
+      const q = clean(req.query.q).slice(0, 100);
+      const action = clean(req.query.action).slice(0, 100);
+      const { page, limit, offset } = getPagination(req.query, {
+        defaultLimit: 10,
+        maxLimit: 50
+      });
+
+      const clauses = ["branch_id=?"];
+      const params = [req.branchId];
+
+      if (q) {
+        const term = `%${q}%`;
+        clauses.push("(COALESCE(username, '') LIKE ? OR COALESCE(action, '') LIKE ? OR COALESCE(details, '') LIKE ?)");
+        params.push(term, term, term);
+      }
+
+      if (action) {
+        clauses.push("action=?");
+        params.push(action);
+      }
+
+      const where = clauses.join(" AND ");
+      const total = Number(
+        db.get(
+          `SELECT COUNT(*) AS total FROM logs WHERE ${where}`,
+          params
+        )?.total || 0
+      );
+
+      const data = db.query(
+        `
+        SELECT id, user_id, username, action, details, created_at
+        FROM logs
+        WHERE ${where}
+        ORDER BY id DESC
+        LIMIT ? OFFSET ?
+        `,
+        [...params, limit, offset]
+      );
+
+      const actions = db.query(
+        `
+        SELECT DISTINCT action
+        FROM logs
+        WHERE branch_id=? AND action IS NOT NULL AND action<>''
+        ORDER BY action ASC
+        LIMIT 50
+        `,
+        [req.branchId]
+      ).map((row) => row.action);
+
+      return res.json({
+        success: true,
+        data,
+        filters: { actions },
+        pagination: {
+          page,
+          limit,
+          total
+        }
+      });
+    } catch (error) {
+      console.error("Load branch activity error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load activity history"
+      });
+    }
   }
 );
 
