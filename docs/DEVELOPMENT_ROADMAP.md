@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 is being developed on `feature/phase-11-security-data-integrity`.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 is being developed on `feature/phase-12-accessibility-ui-consistency`.
 
 ## Delivery model
 
@@ -298,3 +298,23 @@ Phase 11 closes the highest-risk follow-up items from the technical and security
 - [ ] Keep manual Windows/Electron checks and owner-controlled legacy branch mapping as explicit release gates; never test destructive operations on live data.
 
 Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.md`.
+
+
+## Phase 12 — Desktop usability, accessibility, and UI consistency
+
+**Status: Active — isolated branch `feature/phase-12-accessibility-ui-consistency`, based on the merged Phase 11 mainline.**
+
+Phase 12 improves daily desktop usability while preserving existing business rules, role policy, branch isolation, and the established product identity. Scope and acceptance criteria: `docs/PHASE_12_DESKTOP_USABILITY_ACCESSIBILITY.md`.
+
+### Batch 1 — App-shell accessibility and navigation ownership
+
+- [ ] Consolidate mobile sidebar state so MainLayout and Sidebar do not maintain competing drawer state/overlays.
+- [ ] Add accessible menu labels/state, Escape-to-close, and predictable focus behavior.
+- [ ] Add a skip-to-main-content link and a stable main landmark.
+- [ ] Extend Electron interaction coverage for menu open/close, Escape, navigation selection, and skip-link target.
+- [ ] Verify desktop navigation, Arabic RTL, English LTR, and narrow-window behavior.
+
+### Carry-over gates
+
+- Phase 11 manual Windows installation/upgrade, printer, file-dialog, backup/recovery, and remaining route/security reviews remain open and must not be represented as completed by Phase 12.
+- Phase 9 manual Windows/Electron verification remains open as recorded above.
