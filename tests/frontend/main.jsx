@@ -9,6 +9,7 @@ import { exportRowsToCsv } from "../../src/utils/exportSelectedRows";
 import Dashboard from "../../src/components/Dashboard";
 import AlertsPanel from "../../src/components/AlertsPanel";
 import Sidebar from "../../src/components/Sidebar";
+import SkipLink from "../../src/components/ui/SkipLink";
 import api from "../../src/api";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -69,6 +70,22 @@ async function typeInto(element, value) {
 }
 
 async function run() {
+  await runCase("Skip link targets the stable main-content landmark", async () => {
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(
+        <>
+          <SkipLink language="en" targetId="main-content" />
+          <main id="main-content" tabIndex={-1}>Main application content</main>
+        </>
+      ));
+      const link = host.querySelector('a.app-skip-link');
+      const target = host.querySelector("#main-content");
+      assert(link?.getAttribute("href") === "#main-content", "Skip link does not target the main landmark");
+      assert(target?.getAttribute("tabindex") === "-1", "Main landmark cannot receive programmatic focus");
+      assert(link.textContent.includes("Skip to main content"), "Skip link label is not available to keyboard and assistive-technology users");
+    });
+  });
+
   await runCase("Mobile navigation uses one controlled drawer, closes on Escape, and restores focus", async () => {
     function SidebarHarness() {
       const [open, setOpen] = React.useState(false);
