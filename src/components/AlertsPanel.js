@@ -18,13 +18,13 @@ import {
 } from "lucide-react";
 
 import StatCard from "./ui/StatCard";
+import { useNavigate } from "react-router-dom";
+import { canAccess } from "../utils/permissions";
+import { resolveAlertDestination, alertDismissalStorageKey } from "../../shared/alertNavigation.mjs";
 
 /* =====================================
    CONFIG
 ===================================== */
-
-const STORAGE_KEY =
-  "magic-eye-closed-alerts";
 
 /* =====================================
    HELPERS
@@ -89,53 +89,61 @@ function colorOf(level) {
 
 
 /* =====================================
+   STORAGE
+===================================== */
+
+function readClosedAlerts(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/* =====================================
    COMPONENT
 ===================================== */
 
 export default function AlertsPanel({
   products = [],
-  installments = []
+  installments = [],
+  user,
+  branchId = null,
+  language = "en"
 }) {
+  const navigate = useNavigate();
+  const storageKey = alertDismissalStorageKey(user?.id, branchId);
   const [type, setType] =
     useState("all");
 
   const [search, setSearch] =
     useState("");
 
-  const [closed, setClosed] =
-    useState(() => []);
+  const [closedState, setClosedState] = useState(() => ({
+    key: storageKey,
+    ids: readClosedAlerts(storageKey)
+  }));
+  const closed = closedState.key === storageKey ? closedState.ids : [];
 
   /* =====================================
      LOCAL STORAGE
   ===================================== */
 
   useEffect(() => {
-    try {
-      const saved =
-        localStorage.getItem(
-          STORAGE_KEY
-        );
-
-      if (saved) {
-        setClosed(
-          JSON.parse(
-            saved
-          )
-        );
-      }
-    } catch {}
-  }, []);
+    if (closedState.key === storageKey) return;
+    setClosedState({
+      key: storageKey,
+      ids: readClosedAlerts(storageKey)
+    });
+  }, [storageKey, closedState.key]);
 
   useEffect(() => {
+    if (closedState.key !== storageKey) return;
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(
-          closed
-        )
-      );
+      localStorage.setItem(storageKey, JSON.stringify(closedState.ids));
     } catch {}
-  }, [closed]);
+  }, [closedState, storageKey]);
 
   /* =====================================
      OPTIMIZED LOOKUP
@@ -196,7 +204,10 @@ export default function AlertsPanel({
                 "Qty: 0",
 
               icon:
-                "out"
+                "out",
+
+              searchQuery:
+                p.name
             });
           } else if (
             qty <= min
@@ -223,7 +234,10 @@ export default function AlertsPanel({
                 qty,
 
               icon:
-                "low"
+                "low",
+
+              searchQuery:
+                p.name
             });
           }
         }
@@ -265,7 +279,10 @@ export default function AlertsPanel({
                 " EGP",
 
               icon:
-                "money"
+                "money",
+
+              searchQuery:
+                x.customer_name
             });
           }
         }
@@ -384,19 +401,24 @@ export default function AlertsPanel({
   ===================================== */
 
   function dismiss(id) {
-    setClosed(
-      (prev) =>
-        prev.includes(id)
-          ? prev
-          : [
-              ...prev,
-              id
-            ]
-    );
+    setClosedState((previous) => {
+      const current = previous.key === storageKey ? previous.ids : [];
+      if (current.includes(id)) return previous;
+      return { key: storageKey, ids: [...current, id] };
+    });
   }
 
   function resetClosed() {
-    setClosed([]);
+    setClosedState({ key: storageKey, ids: [] });
+  }
+
+  function openRelatedRecord(alert) {
+    const destination = resolveAlertDestination(alert);
+    if (!destination || !canAccess(user?.role, destination.route)) return;
+
+    navigate(`/${destination.route}`, {
+      state: { globalSearchQuery: destination.searchQuery }
+    });
   }
 
   /* =====================================
@@ -532,6 +554,10 @@ export default function AlertsPanel({
               colorOf(
                 a.level
               );
+            const destination = resolveAlertDestination(a);
+            const canOpen = Boolean(
+              destination && canAccess(user?.role, destination.route)
+            );
 
             return (
               <div
@@ -569,19 +595,25 @@ export default function AlertsPanel({
                     </div>
                   </div>
 
-                  <button
-                    onClick={() =>
-                      dismiss(
-                        a.id
-                      )
-                    }
-                    className="h-10 px-4 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center gap-2"
-                  >
-                    <X
-                      size={16}
-                    />
-                    Dismiss
-                  </button>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    {canOpen && (
+                      <button
+                        type="button"
+                        onClick={() => openRelatedRecord(a)}
+                        className="h-10 px-4 rounded-2xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/20 text-sm font-medium"
+                      >
+                        {language === "ar" ? "فتح السجل" : "Open record"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => dismiss(a.id)}
+                      className="h-10 px-4 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center gap-2"
+                    >
+                      <X size={16} />
+                      {language === "ar" ? "إخفاء" : "Dismiss"}
+                    </button>
+                  </div>
                 </div>
               </div>
             );

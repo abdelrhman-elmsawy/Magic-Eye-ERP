@@ -529,6 +529,7 @@ export default function MainLayout({
                 }
               >
                 <AppRoutes
+                  branchId={selectedBranchId}
                   user={user}
                   stats={stats}
                   actions={actions}
