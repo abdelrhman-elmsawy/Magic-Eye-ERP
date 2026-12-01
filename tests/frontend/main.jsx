@@ -162,7 +162,10 @@ async function run() {
       await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
       await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
       assert(selected && selected[0] === "customers" && selected[1] === "key" && selected[2] === 22, "Keyboard selection did not open the active result");
+      await typeInto(input, "key");
+      await waitFor(() => host.querySelectorAll('[role="option"]').length === 2, "Search results did not reopen for Escape verification");
       await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      assert(!host.querySelector('[role="listbox"]'), "Escape did not dismiss the search results");
     });
   });
 
