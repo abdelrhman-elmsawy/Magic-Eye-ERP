@@ -284,7 +284,7 @@ All Phase 10 batches are merged and CI-verified on `main`. The consolidated PR #
 
 ## Phase 11 — Security, data integrity, and operational recovery
 
-**Status: Active — isolated branch `feature/phase-11-security-data-integrity`, created from the verified Phase 10 mainline commit.**
+**Status: Merged through PR #30 on 2026-12-01. Automated tests, build, audits, CodeQL, Electron interaction tests, and Windows packaging passed. Remaining manual release and detailed route/security reviews are explicitly open in the Phase 11 documents.**
 
 Phase 11 closes the highest-risk follow-up items from the technical and security reviews through evidence-led inspection and targeted regression fixes. It does not authorize speculative rewrites or production data changes.
 
