@@ -5,6 +5,7 @@ import SavedSearches from "../../src/components/SavedSearches";
 import BulkSelectionToolbar from "../../src/components/BulkSelectionToolbar";
 import GlobalSearch from "../../src/components/GlobalSearch";
 import Reports from "../../src/components/Reports";
+import { exportRowsToCsv } from "../../src/utils/exportSelectedRows";
 
 const results = [];
 
@@ -94,6 +95,36 @@ async function run() {
       await click([...host.querySelectorAll("button")].find((item) => item.textContent.includes("Clear selection")));
       assert(toggled === 1 && exported === 1 && cleared === 1, "Toolbar actions did not invoke their callbacks exactly once");
     });
+  });
+
+  await runCase("Selected CSV export downloads only supplied rows with UTF-8 BOM and safe formula text", async () => {
+    let capturedBlob = null;
+    let downloadName = "";
+    const originalCreate = URL.createObjectURL;
+    const originalClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => {
+      capturedBlob = blob;
+      return "blob:frontend-test";
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      downloadName = this.download;
+    };
+    try {
+      const success = exportRowsToCsv(
+        "selected-records.csv",
+        [{ id: 2, name: "=HYPERLINK(\"x\")", phone: "0100" }],
+        [{ key: "name", label: "Name" }, { key: "phone", label: "Phone" }]
+      );
+      assert(success, "CSV export helper reported failure for valid selected rows");
+      assert(downloadName === "selected-records.csv", "CSV export used an unexpected filename");
+      const content = await capturedBlob.text();
+      assert(content.startsWith("\\uFEFF"), "CSV export is missing its UTF-8 BOM");
+      assert(content.includes("'=HYPERLINK"), "CSV export did not neutralize formula-like text");
+      assert(content.includes('"0100"'), "CSV export omitted the selected record's phone value");
+    } finally {
+      URL.createObjectURL = originalCreate;
+      HTMLAnchorElement.prototype.click = originalClick;
+    }
   });
 
   await runCase("Reports custom date filters update visible rows and hide staff profit", async () => {
