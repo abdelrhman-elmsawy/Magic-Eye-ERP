@@ -27,6 +27,9 @@ import PageHeader from "./ui/PageHeader";
 import SavedSearches from "./SavedSearches";
 import { getProductByBarcode } from "../services/productService";
 import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
+import BulkSelectionToolbar from "./BulkSelectionToolbar";
+import { getSelectedRows } from "../../shared/bulkExport.mjs";
+import { exportRowsToCsv } from "../utils/exportSelectedRows";
 
 /* =====================================
    HELPERS
@@ -66,10 +69,12 @@ export default function Products({
   const isAdmin = isOperationsAdmin(role);
   const canViewCosts = canViewFinancialDetails(role);
   const canSell = canAccessResource(role, "sales");
+  const canExport = canAccessResource(role, "products");
   const isStaff = ["staff", "cashier"].includes(role);
 
   const [page, setPage] =
     useState(1);
+  const [selectedIds, setSelectedIds] = useState([]);
 
   const [quickQty, setQuickQty] =
     useState({});
@@ -119,7 +124,8 @@ export default function Products({
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+    setSelectedIds([]);
+  }, [search, user?.id, user?.role, branchId]);
 
   const pages =
     Math.max(
@@ -136,6 +142,46 @@ export default function Products({
         limit,
       page * limit
     );
+
+  const selectedRows = useMemo(
+    () => getSelectedRows(filtered, selectedIds),
+    [filtered, selectedIds]
+  );
+  const allVisibleSelected =
+    rows.length > 0 &&
+    rows.every((item) => selectedIds.includes(String(item.id)));
+
+  function toggleRowSelection(id) {
+    const key = String(id);
+    setSelectedIds((current) =>
+      current.includes(key)
+        ? current.filter((value) => value !== key)
+        : [...current, key]
+    );
+  }
+
+  function toggleVisibleRows() {
+    const visibleIds = rows.map((item) => String(item.id));
+    const allSelected = visibleIds.length > 0 &&
+      visibleIds.every((id) => selectedIds.includes(id));
+    setSelectedIds((current) => {
+      const remaining = current.filter((id) => !visibleIds.includes(id));
+      return allSelected ? remaining : [...remaining, ...visibleIds];
+    });
+  }
+
+  function exportSelectedRows() {
+    const columns = [
+      { key: "name", label: "Product" },
+      { key: "barcode", label: "Barcode" },
+      { key: "price", label: "Price" },
+      { key: "quantity", label: "Quantity" }
+    ];
+    const filename = `products-selected-${new Date().toISOString().slice(0, 10)}.csv`;
+    if (exportRowsToCsv(filename, selectedRows, columns)) {
+      setSelectedIds([]);
+    }
+  }
 
   const stats =
     useMemo(() => {
@@ -446,6 +492,17 @@ export default function Products({
 
       </div>
 
+      {canExport && (
+        <BulkSelectionToolbar
+          selectedCount={selectedRows.length}
+          visibleCount={rows.length}
+          allVisibleSelected={allVisibleSelected}
+          onToggleVisible={toggleVisibleRows}
+          onExport={exportSelectedRows}
+          onClear={() => setSelectedIds([])}
+        />
+      )}
+
       {/* TABLE */}
 
       <div className="app-table-surface">
@@ -456,6 +513,7 @@ export default function Products({
 
             <thead className="bg-white/5 text-left">
               <tr>
+                {canExport && <th className="p-4">Select</th>}
                 <th className="p-4">Name</th>
                 <th className="p-4">Barcode</th>
                 {canViewCosts && <th className="p-4">Cost</th>}
@@ -476,6 +534,16 @@ export default function Products({
                     }
                     className="border-t border-white/5"
                   >
+                    {canExport && (
+                      <td className="p-4">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(String(item.id))}
+                          onChange={() => toggleRowSelection(item.id)}
+                          aria-label={`Select product ${item.name}`}
+                        />
+                      </td>
+                    )}
                     <td className="p-4 font-medium">
                       {item.name}
                     </td>

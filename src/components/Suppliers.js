@@ -24,10 +24,13 @@ import {
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { normalizePhone } from "../utils/phone"; // Centralized phone utility
-import { isOperationsAdmin, canViewFinancialDetails } from "../utils/permissions";
+import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Centralized StatCard
 import PageHeader from "./ui/PageHeader";
 import SavedSearches from "./SavedSearches";
+import BulkSelectionToolbar from "./BulkSelectionToolbar";
+import { getSelectedRows } from "../../shared/bulkExport.mjs";
+import { exportRowsToCsv } from "../utils/exportSelectedRows";
 
 export default function Suppliers({
   suppliers = [],
@@ -42,6 +45,7 @@ export default function Suppliers({
   // Keep the frontend action gate aligned with backend operations-admin access.
   const adminAccess = isOperationsAdmin(user?.role);
   const canViewFinancial = canViewFinancialDetails(user?.role);
+  const canExportSuppliers = canAccessResource(user?.role, "suppliers");
 
   const [search, setSearch] =
     useState(initialSearch);
@@ -52,6 +56,7 @@ export default function Suppliers({
 
   const [page, setPage] =
     useState(1);
+  const [selectedIds, setSelectedIds] = useState([]);
 
   const [open, setOpen] =
     useState(false);
@@ -117,7 +122,8 @@ export default function Suppliers({
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+    setSelectedIds([]);
+  }, [search, user?.id, user?.role, branchId]);
 
   const pages =
     Math.max(
@@ -140,6 +146,45 @@ export default function Suppliers({
         limit,
       page * limit
     );
+
+  const selectedRows = useMemo(
+    () => getSelectedRows(filtered, selectedIds),
+    [filtered, selectedIds]
+  );
+  const allVisibleSelected =
+    rows.length > 0 &&
+    rows.every((item) => selectedIds.includes(String(item.id)));
+
+  function toggleRowSelection(id) {
+    const key = String(id);
+    setSelectedIds((current) =>
+      current.includes(key)
+        ? current.filter((value) => value !== key)
+        : [...current, key]
+    );
+  }
+
+  function toggleVisibleRows() {
+    const visibleIds = rows.map((item) => String(item.id));
+    const allSelected = visibleIds.length > 0 &&
+      visibleIds.every((id) => selectedIds.includes(id));
+    setSelectedIds((current) => {
+      const remaining = current.filter((id) => !visibleIds.includes(id));
+      return allSelected ? remaining : [...remaining, ...visibleIds];
+    });
+  }
+
+  function exportSelectedRows() {
+    const columns = [
+      { key: "name", label: "Supplier" },
+      { key: "phone", label: "Phone" },
+      { key: "company", label: "Company" }
+    ];
+    const filename = `suppliers-selected-${new Date().toISOString().slice(0, 10)}.csv`;
+    if (exportRowsToCsv(filename, selectedRows, columns)) {
+      setSelectedIds([]);
+    }
+  }
 
   /* ===============================
      STATS
@@ -363,12 +408,24 @@ export default function Suppliers({
 
       </div>
 
+      {canExportSuppliers && (
+        <BulkSelectionToolbar
+          selectedCount={selectedRows.length}
+          visibleCount={rows.length}
+          allVisibleSelected={allVisibleSelected}
+          onToggleVisible={toggleVisibleRows}
+          onExport={exportSelectedRows}
+          onClear={() => setSelectedIds([])}
+        />
+      )}
+
       <div className="app-table-surface">
         <div className="overflow-auto">
         <table className="app-data-table min-w-[1100px]">
 
           <thead className="bg-white/5 text-left">
             <tr>
+              {canExportSuppliers && <th className="p-4">Select</th>}
               <th className="p-4">Name</th>
               <th className="p-4">Phone</th>
               <th className="p-4">Company</th>
@@ -397,6 +454,16 @@ export default function Suppliers({
                     key={item.id}
                     className="border-t border-white/5"
                   >
+                    {canExportSuppliers && (
+                      <td className="p-4">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(String(item.id))}
+                          onChange={() => toggleRowSelection(item.id)}
+                          aria-label={`Select supplier ${item.name}`}
+                        />
+                      </td>
+                    )}
                     <td className="p-4 font-medium">
                       {item.name}
                     </td>
@@ -475,7 +542,7 @@ export default function Suppliers({
             {!rows.length && (
               <tr>
                 <td
-                  colSpan="6"
+                  colSpan={5 + (canViewFinancial ? 1 : 0) + (canExportSuppliers ? 1 : 0)}
                   className="p-8 text-center text-slate-400"
                 >
                   No suppliers found
