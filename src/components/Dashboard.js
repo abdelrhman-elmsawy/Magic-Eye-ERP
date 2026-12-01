@@ -428,9 +428,9 @@ export default function Dashboard({
                         {performance.productMovement.slice(0, 8).map((item) => (
                           <tr key={item.id}>
                             <td className="font-semibold">{item.name}</td>
-                            <td className="app-number">{num(item.salesUnits)}</td>
-                            <td className="app-number">{num(item.purchaseUnits)}</td>
-                            <td className="app-number">{num(item.netUnits)}</td>
+                            <td className="app-number">{item.salesUnits === null ? "—" : num(item.salesUnits)}</td>
+                            <td className="app-number">{item.purchaseUnits === null ? "—" : num(item.purchaseUnits)}</td>
+                            <td className="app-number">{item.netUnits === null ? "—" : num(item.netUnits)}</td>
                           </tr>
                         ))}
                       </tbody>

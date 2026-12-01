@@ -455,11 +455,17 @@ function readProductMovement(branchId, period, { salesAvailable, purchasesAvaila
     .map((item) => ({
       id: item.id,
       name: item.name,
-      salesUnits: Math.round(item.salesUnits * 1000) / 1000,
-      purchaseUnits: Math.round(item.purchaseUnits * 1000) / 1000,
-      netUnits: Math.round((item.purchaseUnits - item.salesUnits) * 1000) / 1000
+      salesUnits: salesAvailable ? Math.round(item.salesUnits * 1000) / 1000 : null,
+      purchaseUnits: purchasesAvailable ? Math.round(item.purchaseUnits * 1000) / 1000 : null,
+      netUnits: salesAvailable && purchasesAvailable
+        ? Math.round((item.purchaseUnits - item.salesUnits) * 1000) / 1000
+        : null
     }))
-    .sort((a, b) => (b.salesUnits + b.purchaseUnits) - (a.salesUnits + a.purchaseUnits))
+    .sort((a, b) => (
+      (Number(b.salesUnits) || 0) + (Number(b.purchaseUnits) || 0)
+    ) - (
+      (Number(a.salesUnits) || 0) + (Number(a.purchaseUnits) || 0)
+    ))
     .slice(0, 20);
 }
 
