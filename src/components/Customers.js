@@ -624,6 +624,7 @@ id
                       </div>
                     </div>
                     <select
+                      aria-label="Choose customer history record"
                       className="input lg:max-w-xs"
                       value={selected}
                       disabled={candidates.length === 0}
@@ -721,7 +722,7 @@ id
               }
               placeholder="Search customers..."
               className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
-            / aria-label="Search customers...">
+            aria-label="Search customers..." />
           </div>
 
           <div className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-4 flex items-center gap-2 text-slate-400">
@@ -1004,7 +1005,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
                 name: e.target.value
               })
             }
-          / aria-label="Customer Name">
+          aria-label="Customer Name" />
 
           <input
             className="input"
@@ -1016,7 +1017,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
                 phone: e.target.value
               })
             }
-          / aria-label="Phone">
+          aria-label="Phone" />
 
           <input
             className="input"
@@ -1028,7 +1029,7 @@ function Modal({ open, setOpen, editMode, form, setForm, loading, save, onClose 
                 address: e.target.value
               })
             }
-          / aria-label="Address">
+          aria-label="Address" />
 
           <button
             disabled={loading}

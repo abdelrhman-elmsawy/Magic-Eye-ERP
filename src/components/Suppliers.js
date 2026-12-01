@@ -386,7 +386,7 @@ export default function Suppliers({
               )
             }
             className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
-          / aria-label="Search supplier...">
+          aria-label="Search supplier..." />
         </div>
 
         {adminAccess && (
@@ -636,10 +636,10 @@ function SupplierModal({
           </button>
         </div>
         <div className="grid gap-4">
-          <input className="input" placeholder="Supplier Name" value={form.name} onChange={updateField("name")} / aria-label="Supplier Name">
-          <input className="input" placeholder="Phone" value={form.phone} onChange={updateField("phone")} / aria-label="Phone">
-          <input className="input" placeholder="Company" value={form.company} onChange={updateField("company")} / aria-label="Company">
-          <input className="input" placeholder="Address" value={form.address} onChange={updateField("address")} / aria-label="Address">
+          <input className="input" placeholder="Supplier Name" value={form.name} onChange={updateField("name")} aria-label="Supplier Name" />
+          <input className="input" placeholder="Phone" value={form.phone} onChange={updateField("phone")} aria-label="Phone" />
+          <input className="input" placeholder="Company" value={form.company} onChange={updateField("company")} aria-label="Company" />
+          <input className="input" placeholder="Address" value={form.address} onChange={updateField("address")} aria-label="Address" />
           <button disabled={loading} onClick={save} className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-70">
             {loading ? "Saving..." : "Save Supplier"}
           </button>
