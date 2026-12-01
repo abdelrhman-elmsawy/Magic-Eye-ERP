@@ -163,7 +163,7 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ## Phase 9 — Workflow productivity and saved views
 
-**Status: Active — Batches 1 and 2 merged; Batch 3 implemented in the reporting-quality branch; desktop verification and frontend interaction coverage remain open.**
+**Status: Active — Batches 1–3 merged through PRs #20, #21, and #23; Batch 4, desktop verification, and final security/regression review remain open.**
 
 ### Batch 1 — Saved searches for operational lists
 
@@ -189,7 +189,7 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ### Batch 3 — Report presets, real trends, and print/export quality
 
-**Implementation prepared on `feature/phase-9-reporting-rebased`; CI validation and merge pending.**
+**Merged through PR #23 on 2026-12-01 after backend tests, frontend build, dependency audit, Windows packaging, and CodeQL succeeded.**
 
 - [x] Add Today, This Month, Last 7 Days, Last 30 Days, Custom Range, and All Time filters.
 - [x] Apply inclusive local-calendar date filtering to report sales and purchase inputs.
@@ -208,7 +208,7 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ### Phase 9 exit criteria
 
-- [ ] PR #21 and the reporting batch pass required CI and are merged through normal review.
+- [x] PR #21 and reporting PR #23 passed required CI and were merged through normal review on 2026-12-01.
 - [ ] Windows/Electron manual verification is recorded for all four batches.
 - [ ] Frontend interaction coverage exists for the critical workflows above.
 - [ ] No unresolved high-severity regression or role/branch data exposure remains.
