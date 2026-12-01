@@ -8,12 +8,6 @@ export default defineConfig({
     include: /src[\\/].*\.js$/,
     exclude: []
   },
-  optimizeDeps: {
-    entries: ["tests/frontend/index.html"],
-    esbuildOptions: {
-      loader: { ".js": "jsx" }
-    }
-  },
   base: "./",
   build: {
     outDir: "build",
