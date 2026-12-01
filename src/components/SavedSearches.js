@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookmarkPlus, Trash2, X } from "lucide-react";
+import { BookmarkPlus, X } from "lucide-react";
 import {
   getSavedSearchStorageKey,
   parseSavedSearches,
@@ -130,7 +130,7 @@ export default function SavedSearches({
   }
 
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <div role="group" aria-label={isArabic ? "عمليات البحث المحفوظة" : "Saved searches"} className={`flex flex-wrap items-center gap-2 ${className}`}>
       {!editorOpen && queryText && (
         <button
           type="button"
