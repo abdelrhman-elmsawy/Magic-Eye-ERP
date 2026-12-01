@@ -157,9 +157,9 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 - [x] Review and merge Phase 5 after CI and security checks.
 - [x] Add branch-scoped activity and audit history with full-admin authorization, safe branch ownership, bounded search/pagination, and IP omission through PR #19.
 - [x] Verify the post-PR #19 `main` commit: backend tests, frontend build, dependency audits, Windows installer/portable packaging, and CodeQL all completed successfully.
+- [ ] Verify the activity-audit panel on Windows/Electron for owner branch switching, local-admin branch isolation, and Arabic RTL/English LTR.
 - [ ] Rehearse legacy-data mapping on a disposable copy of the actual installed database before production rollout.
 - [ ] Complete the owner-approved production release gate; do not release without explicit approval.
-- [ ] Release only after explicit owner approval.
 
 ## Phase 9 — Workflow productivity and saved views
 
