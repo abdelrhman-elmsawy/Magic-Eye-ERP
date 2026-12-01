@@ -398,31 +398,28 @@ function readTransactionTotals(table, branchId, period, includeAmount) {
   `, [branchId, period.startDate, period.endDate]);
 }
 
-function readProductMovement(branchId, period) {
-  const sales = db.query(`
+function readProductMovement(branchId, period, { salesAvailable, purchasesAvailable }) {
+  const sales = salesAvailable ? db.query(`
     SELECT product_id, trim(product_name) AS product_name, COALESCE(SUM(quantity),0) AS units
     FROM sales
     WHERE branch_id=?
       AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
     GROUP BY product_id, trim(product_name)
-  `, [branchId, period.startDate, period.endDate]);
-  const purchases = db.query(`
+  `, [branchId, period.startDate, period.endDate]) : [];
+  const purchases = purchasesAvailable ? db.query(`
     SELECT product_id, trim(product_name) AS product_name, COALESCE(SUM(quantity),0) AS units
     FROM purchases
     WHERE branch_id=?
       AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
     GROUP BY product_id, trim(product_name)
-  `, [branchId, period.startDate, period.endDate]);
+  `, [branchId, period.startDate, period.endDate]) : [];
 
   const products = db.query(
     "SELECT id, name FROM products WHERE branch_id=? ORDER BY name COLLATE NOCASE",
     [branchId]
   );
   const byId = new Map(products.map((item) => [Number(item.id), {
-    id: Number(item.id),
-    name: item.name,
-    salesUnits: 0,
-    purchaseUnits: 0
+    id: Number(item.id), name: item.name, salesUnits: 0, purchaseUnits: 0
   }]));
   const byName = new Map(products.map((item) => [String(item.name || "").trim().toLocaleLowerCase(), Number(item.id)]));
 
@@ -500,7 +497,7 @@ router.get(
       const current = buildPeriod(periods.current);
       const previous = buildPeriod(periods.previous);
       const movement = productsAvailable
-        ? readProductMovement(req.branchId, periods.current)
+        ? readProductMovement(req.branchId, periods.current, { salesAvailable, purchasesAvailable })
         : null;
 
       return res.json({

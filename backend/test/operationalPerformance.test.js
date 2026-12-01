@@ -174,6 +174,8 @@ test("resource and financial projections are enforced independently", async () =
   assert.equal(staff.response.status, 200);
   assert.equal(staff.body.data.current.sales.revenue, 200);
   assert.equal(staff.body.data.current.purchases, null);
+  assert.equal(staff.body.data.productMovement[0].salesUnits, 2);
+  assert.equal(staff.body.data.productMovement[0].purchaseUnits, 0);
 
   const storekeeper = await get("/performance?startDate=" + today + "&endDate=" + today, "storekeeper");
   assert.equal(storekeeper.response.status, 200);
@@ -181,6 +183,7 @@ test("resource and financial projections are enforced independently", async () =
   assert.deepEqual(storekeeper.body.data.current.purchases, {
     transactions: 1, units: 5, total: null
   });
+  assert.equal(storekeeper.body.data.productMovement[0].salesUnits, 0);
   assert.equal(storekeeper.body.data.productMovement[0].purchaseUnits, 5);
 });
 

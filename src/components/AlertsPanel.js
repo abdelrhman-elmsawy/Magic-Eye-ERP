@@ -126,7 +126,7 @@ export default function AlertsPanel({
   const [inventoryHealthLoading, setInventoryHealthLoading] = useState(false);
 
   useEffect(() => {
-    if (!canAccessResource(user?.role, "products")) {
+    if (!canAccessResource(user?.role, "dashboard") || !canAccessResource(user?.role, "products")) {
       setInventoryHealth(null);
       setInventoryHealthError(false);
       setInventoryHealthLoading(false);
