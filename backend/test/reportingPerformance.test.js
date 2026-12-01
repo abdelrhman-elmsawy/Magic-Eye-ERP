@@ -16,8 +16,8 @@ process.env.NODE_ENV = "test";
 const db = require("../db");
 const admin = db.get("SELECT id FROM users WHERE username=?", [process.env.ADMIN_USER]);
 const staffId = db.run(
-  "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, 'staff', 1, 1)",
-  ["performance-staff", "not-used"]
+  "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, 'accountant', 1, 1)",
+  ["performance-accountant", "not-used"]
 ).lastInsertRowid;
 
 function tokenFor(userId) {
@@ -107,7 +107,7 @@ test("performance API compares equal-length periods and stays within the resolve
   assert.equal(result.body.topProducts[0].name, "Current product");
 });
 
-test("staff receives operational totals but no profit, purchase values, or product revenue", async () => {
+test("non-financial accountant receives operational totals but no profit, purchase values, or product revenue", async () => {
   const result = await get("startDate=2026-11-01&endDate=2026-11-02", staffToken);
   assert.equal(result.response.status, 200);
   assert.equal(result.body.current.revenue, 100);
