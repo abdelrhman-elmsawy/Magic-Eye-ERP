@@ -27,8 +27,9 @@ The resolver and external-host policy are covered by Node's built-in test runner
 
 - Add a bounded backend supervisor with restart delays of 1s, 2s, and 5s; retry attempts stop after the configured budget.
 - Reset the retry budget only after the backend health endpoint confirms recovery.
+- Keep startup health polling alive through transient connection failures while the supervisor performs its bounded restart attempts.
 - Shut down with SIGTERM, wait up to 5 seconds, then send SIGKILL and wait a final bounded interval.
-- Cover unexpected exit, non-overlapping restart, retry exhaustion, graceful shutdown, and forced termination with deterministic Node tests.
+- Cover startup health recovery, bounded health-check exhaustion, unexpected exit, non-overlapping restart, retry exhaustion, graceful shutdown, and forced termination with deterministic Node tests.
 
 ## Remaining Phase 6 work
 
