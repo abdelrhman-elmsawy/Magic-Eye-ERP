@@ -117,8 +117,9 @@ async function run() {
       );
       assert(success, "CSV export helper reported failure for valid selected rows");
       assert(downloadName === "selected-records.csv", "CSV export used an unexpected filename");
-      const content = await capturedBlob.text();
-      assert(content.startsWith("\uFEFF"), "CSV export is missing its UTF-8 BOM");
+      const bytes = new Uint8Array(await capturedBlob.arrayBuffer());
+      assert(bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf, "CSV export is missing its UTF-8 BOM");
+      const content = new TextDecoder().decode(bytes.subarray(3));
       assert(content.includes("'=HYPERLINK"), "CSV export did not neutralize formula-like text");
       assert(content.includes('"0100"'), "CSV export omitted the selected record's phone value");
     } finally {
