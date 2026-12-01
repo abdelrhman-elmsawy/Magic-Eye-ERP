@@ -258,7 +258,7 @@ router.get(
         `
         SELECT
           date(created_at, 'localtime') AS day,
-          COALESCE(SUM(total), 0) AS spend,
+          ${financial ? "COALESCE(SUM(total), 0) AS spend," : ""}
           COALESCE(SUM(quantity), 0) AS units
         FROM purchases
         WHERE branch_id = ?
