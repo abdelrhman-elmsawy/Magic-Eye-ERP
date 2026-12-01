@@ -26,17 +26,23 @@ function val(
 }
 
 function dashboardStatsForRole(data, role) {
-  if (canViewFinancialDetails(role)) return data;
+  const salesAvailable = canAccessResource(role, "sales");
+  if (canViewFinancialDetails(role) && salesAvailable) return data;
 
   const safe = { ...data };
-  [
-    "purchases",
-    "inventoryValue",
-    "profit",
-    "todayProfit",
-    "monthProfit",
-    "netProfit"
-  ].forEach((field) => delete safe[field]);
+  if (!canViewFinancialDetails(role)) {
+    [
+      "purchases",
+      "inventoryValue",
+      "profit",
+      "todayProfit",
+      "monthProfit",
+      "netProfit"
+    ].forEach((field) => delete safe[field]);
+  }
+  if (!salesAvailable) {
+    ["revenue", "todayRevenue", "monthRevenue"].forEach((field) => delete safe[field]);
+  }
 
   return safe;
 }
@@ -218,6 +224,9 @@ router.get(
   requireResource("dashboard"),
   (req, res) => {
     try {
+      if (!canAccessResource(req.user.role, "sales")) {
+        return res.json({ success: true, data: [] });
+      }
       const rows =
         db.query(`
           SELECT
@@ -264,6 +273,9 @@ router.get(
   requireResource("dashboard"),
   (req, res) => {
     try {
+      if (!canAccessResource(req.user.role, "sales")) {
+        return res.json({ success: true, data: [] });
+      }
       const rows = canViewFinancialDetails(req.user.role)
         ? db.query(`
             SELECT

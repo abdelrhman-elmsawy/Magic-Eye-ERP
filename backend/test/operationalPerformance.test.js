@@ -187,6 +187,21 @@ test("resource and financial projections are enforced independently", async () =
   assert.equal(storekeeper.body.data.productMovement[0].purchaseUnits, 5);
 });
 
+test("dashboard hides sales summaries from roles without Sales resource access", async () => {
+  const stats = await get("/stats", "storekeeper");
+  assert.equal(stats.response.status, 200);
+  assert.equal(Object.hasOwn(stats.body, "revenue"), false);
+  assert.equal(Object.hasOwn(stats.body, "todayRevenue"), false);
+  assert.equal(Object.hasOwn(stats.body, "monthRevenue"), false);
+
+  const chart = await get("/chart", "storekeeper");
+  assert.equal(chart.response.status, 200);
+  assert.deepEqual(chart.body.data, []);
+
+  const topProducts = await get("/top-products", "storekeeper");
+  assert.equal(topProducts.response.status, 200);
+  assert.deepEqual(topProducts.body.data, []);
+});
 test("owner-selected branch is isolated and local admin cannot override assigned branch", async () => {
   const selected = await get("/performance?startDate=" + today + "&endDate=" + today, "owner", 2);
   assert.equal(selected.response.status, 200);
