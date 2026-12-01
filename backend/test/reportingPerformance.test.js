@@ -15,6 +15,8 @@ process.env.NODE_ENV = "test";
 
 const db = require("../db");
 const admin = db.get("SELECT id FROM users WHERE username=?", [process.env.ADMIN_USER]);
+db.run("INSERT INTO branches (id, code, name, is_active, is_default) VALUES (2, ?, ?, 1, 0)", ["TEST-2", "Test Branch"]);
+
 const staffId = db.run(
   "INSERT INTO users (username, password, role, branch_id, is_active) VALUES (?, ?, 'accountant', 1, 1)",
   ["performance-accountant", "not-used"]
