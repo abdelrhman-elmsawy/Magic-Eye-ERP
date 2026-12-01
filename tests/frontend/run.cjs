@@ -62,7 +62,7 @@ async function main() {
       return;
     }
     if (request.url?.startsWith("/api/search/all/")) {
-      response.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
+      response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({
         success: true,
         data: {
