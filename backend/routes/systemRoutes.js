@@ -341,11 +341,7 @@ router.get(
   ownerOnly,
   (req, res) => {
     try {
-      const dir =
-        path.join(
-          process.env.APP_DATA_DIR || path.join(__dirname, ".."),
-          "backups"
-        );
+      const dir = db.backupDirectory;
 
       if (
         !fs.existsSync(
