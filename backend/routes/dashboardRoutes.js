@@ -311,6 +311,7 @@ router.get(
   auth,
   branchContext,
   requireResource("dashboard"),
+  requireResource("products"),
   (req, res) => {
     try {
       // Legacy sale rows without product_id are matched by exact case-insensitive
