@@ -40,8 +40,6 @@ export default function Dashboard({
   const [lowStock, setLowStock] = useState(null);
   const [inventoryHealth, setInventoryHealth] = useState(null);
   const [inventoryHealthError, setInventoryHealthError] = useState(false);
-  const [performance, setPerformance] = useState(null);
-  const [performanceError, setPerformanceError] = useState(false);
   const [collections, setCollections] = useState(null);
   const [collectionsError, setCollectionsError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
@@ -54,8 +52,6 @@ export default function Dashboard({
     setLowStock(null);
     setInventoryHealth(null);
     setInventoryHealthError(false);
-    setPerformance(null);
-    setPerformanceError(false);
     setCollections(null);
     setCollectionsError(false);
 
@@ -66,7 +62,6 @@ export default function Dashboard({
         api.get("/reports/top-products", { signal: controller.signal }),
         api.get("/reports/low-stock", { signal: controller.signal }),
         api.get("/reports/inventory-health", { signal: controller.signal }),
-        api.get("/reports/performance", { signal: controller.signal }),
         api.get("/reports/collections", { signal: controller.signal })
       ]);
 
@@ -94,13 +89,7 @@ export default function Dashboard({
       }
 
       if (results[5].status === "fulfilled" && results[5].value?.data?.success) {
-        setPerformance(results[5].value.data.data || null);
-      } else {
-        setPerformanceError(true);
-      }
-
-      if (results[6].status === "fulfilled" && results[6].value?.data?.success) {
-        setCollections(results[6].value.data.data || null);
+        setCollections(results[5].value.data.data || null);
       } else {
         setCollectionsError(true);
       }
@@ -357,170 +346,85 @@ export default function Dashboard({
       </section>
 
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        <section className="app-surface app-section" aria-labelledby="performance-heading">
-          <div className="app-section-heading">
-            <div>
-              <h2 id="performance-heading" className="app-section-title">
-                {isArabic ? "أداء المبيعات والمشتريات" : "Sales & purchasing performance"}
-              </h2>
-              <p className="app-section-description">
-                {performance
-                  ? (isArabic
-                    ? `الفترة ${performance.current.startDate} إلى ${performance.current.endDate} مقارنة بالفترة السابقة بنفس المدة`
-                    : `${performance.current.startDate} – ${performance.current.endDate} compared with the previous ${performance.days}-day period`)
-                  : (isArabic ? "مقارنة الفترات من بيانات المعاملات المسجلة" : "Period comparison from recorded transactions")}
-              </p>
-            </div>
+      <section className="app-surface app-section" aria-labelledby="collections-heading">
+        <div className="app-section-heading">
+          <div>
+            <h2 id="collections-heading" className="app-section-title">
+              {isArabic ? "ملخص التحصيل والأقساط" : "Collections & installments"}
+            </h2>
+            <p className="app-section-description">
+              {isArabic ? "لقطة من الأرصدة الحالية للعقود" : "Snapshot of current contract balances"}
+            </p>
           </div>
-          {performanceError ? (
-            <div className="app-empty-state" role="alert">
-              {isArabic ? "تعذر تحميل مقارنة الأداء." : "Performance comparison could not be loaded."}
-            </div>
-          ) : !performance ? (
-            <div className="app-empty-state">{summaryLoading ? "Loading performance…" : "No performance data."}</div>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                  <p className="text-xs text-slate-400">{isArabic ? "المبيعات — الفترة الحالية" : "Sales · current period"}</p>
-                  {performance.current.sales ? (
-                    <>
-                      <p className="mt-2 text-xl font-bold app-number">{money(performance.current.sales.revenue)}</p>
-                      <p className="text-xs text-slate-400">{num(performance.current.sales.transactions)} {isArabic ? "معاملة" : "transactions"} · {num(performance.current.sales.units)} {isArabic ? "وحدة" : "units"}</p>
-                      <p className="mt-2 text-xs text-slate-400">{isArabic ? "السابق" : "Previous"}: {money(performance.previous.sales?.revenue)}</p>
-                    </>
-                  ) : <p className="mt-2 text-sm text-slate-400">{isArabic ? "غير متاح حسب الصلاحية" : "Not available for this role"}</p>}
-                </div>
-                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                  <p className="text-xs text-slate-400">{isArabic ? "المشتريات — الفترة الحالية" : "Purchases · current period"}</p>
-                  {performance.current.purchases ? (
-                    <>
-                      <p className="mt-2 text-xl font-bold app-number">
-                        {performance.current.purchases.total === null
-                          ? (isArabic ? "القيمة محجوبة" : "Value restricted")
-                          : money(performance.current.purchases.total)}
-                      </p>
-                      <p className="text-xs text-slate-400">{num(performance.current.purchases.transactions)} {isArabic ? "معاملة" : "transactions"} · {num(performance.current.purchases.units)} {isArabic ? "وحدة" : "units"}</p>
-                      <p className="mt-2 text-xs text-slate-400">
-                        {isArabic ? "السابق" : "Previous"}: {performance.previous.purchases?.total === null ? (isArabic ? "محجوب" : "Restricted") : money(performance.previous.purchases?.total)}
-                      </p>
-                    </>
-                  ) : <p className="mt-2 text-sm text-slate-400">{isArabic ? "غير متاح حسب الصلاحية" : "Not available for this role"}</p>}
-                </div>
-              </div>
-              <div>
-                <h3 className="mb-2 text-sm font-semibold">{isArabic ? "حركة المنتجات في الفترة الحالية" : "Product movement · current period"}</h3>
-                {!Array.isArray(performance.productMovement) ? (
-                  <p className="text-sm text-slate-400">{isArabic ? "بيانات المنتجات غير متاحة." : "Product movement is not available for this role."}</p>
-                ) : performance.productMovement.length === 0 ? (
-                  <p className="app-empty-state">{isArabic ? "لا توجد حركة مسجلة في هذه الفترة." : "No product movement recorded in this period."}</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="app-data-table min-w-[420px]">
-                      <thead><tr>
-                        <th>{isArabic ? "المنتج" : "Product"}</th>
-                        <th>{isArabic ? "المباع" : "Sold"}</th>
-                        <th>{isArabic ? "المشتَرى" : "Purchased"}</th>
-                        <th>{isArabic ? "المشتَرى ناقص المباع" : "Purchased − sold"}</th>
-                      </tr></thead>
-                      <tbody>
-                        {performance.productMovement.slice(0, 8).map((item) => (
-                          <tr key={item.id}>
-                            <td className="font-semibold">{item.name}</td>
-                            <td className="app-number">{item.salesUnits === null ? "—" : num(item.salesUnits)}</td>
-                            <td className="app-number">{item.purchaseUnits === null ? "—" : num(item.purchaseUnits)}</td>
-                            <td className="app-number">{item.netUnits === null ? "—" : num(item.netUnits)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
+          {canAccess(user?.role, "installments") && (
+            <button
+              type="button"
+              onClick={() => navigate("/installments")}
+              className="text-sm font-semibold text-indigo-400 hover:text-indigo-300"
+            >
+              {isArabic ? "فتح الأقساط" : "Open installments"}
+            </button>
           )}
-        </section>
+        </div>
 
-        <section className="app-surface app-section" aria-labelledby="collections-heading">
-          <div className="app-section-heading">
-            <div>
-              <h2 id="collections-heading" className="app-section-title">
-                {isArabic ? "ملخص التحصيل والأقساط" : "Collections & installments"}
-              </h2>
-              <p className="app-section-description">
-                {isArabic ? "لقطة من الأرصدة الحالية للعقود" : "Snapshot of current contract balances"}
+        {collectionsError ? (
+          <div className="app-empty-state" role="alert">
+            {isArabic ? "تعذر تحميل ملخص التحصيل." : "Collections summary could not be loaded."}
+          </div>
+        ) : !collections ? (
+          <div className="app-empty-state">{summaryLoading ? "Loading collections…" : "No collections summary."}</div>
+        ) : !collections.available ? (
+          <div className="app-empty-state">
+            {isArabic ? "هذا الملخص غير متاح لدور المستخدم الحالي." : collections.reason || "Installment access is not available for this role."}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: isArabic ? "العقود" : "Contracts", value: collections.contracts.total },
+                { label: isArabic ? "نشطة" : "Active", value: collections.contracts.active },
+                { label: isArabic ? "مسددة" : "Settled", value: collections.contracts.settled }
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <p className="text-xs text-slate-400">{item.label}</p>
+                  <p className="mt-1 text-xl font-bold app-number">{num(item.value).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+            {collections.balances ? (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-white/10 p-3">
+                  <p className="text-xs text-slate-400">{isArabic ? "إجمالي المدفوع بالعقود" : "Paid recorded on reconciled contracts"}</p>
+                  <p className="mt-1 font-bold app-number">{money(collections.balances.paidToDate)}</p>
+                </div>
+                <div className="rounded-xl border border-white/10 p-3">
+                  <p className="text-xs text-slate-400">{isArabic ? "الرصيد المتبقي" : "Remaining reconciled balance"}</p>
+                  <p className="mt-1 font-bold app-number">{money(collections.balances.remainingBalance)}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-400">
+                {isArabic ? "إجماليات المبالغ مخفية وفق صلاحية الدور." : "Financial totals are hidden by the current role policy."}
+              </p>
+            )}
+            {num(collections.contracts.inconsistent) > 0 && (
+              <p className="mt-3 text-sm text-amber-300">
+                {isArabic
+                  ? `يوجد ${num(collections.contracts.inconsistent)} عقد بأرصدة غير متطابقة؛ لا تُحتسب ضمن العقود المسددة.`
+                  : `${num(collections.contracts.inconsistent)} contract(s) have inconsistent recorded balances and are excluded from reconciled totals.`}
+              </p>
+            )}
+            <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
+              <p className="font-semibold">{isArabic ? "تواريخ الاستحقاق غير متاحة" : "Due-date schedule unavailable"}</p>
+              <p className="mt-1 text-slate-400">
+                {isArabic
+                  ? "النظام الحالي يحفظ رصيد العقد المجمع فقط، ولا يحفظ تواريخ استحقاق الأقساط أو سجل كل دفعة؛ لذلك لا يتم اختراع مبالغ مستحقة أو متأخرة."
+                  : collections.schedule.reason + " Due and overdue amounts are intentionally not estimated."}
               </p>
             </div>
-            {canAccess(user?.role, "installments") && (
-              <button
-                type="button"
-                onClick={() => navigate("/installments")}
-                className="text-sm font-semibold text-indigo-400 hover:text-indigo-300"
-              >
-                {isArabic ? "فتح الأقساط" : "Open installments"}
-              </button>
-            )}
-          </div>
-          {collectionsError ? (
-            <div className="app-empty-state" role="alert">
-              {isArabic ? "تعذر تحميل ملخص التحصيل." : "Collections summary could not be loaded."}
-            </div>
-          ) : !collections ? (
-            <div className="app-empty-state">{summaryLoading ? "Loading collections…" : "No collections summary."}</div>
-          ) : !collections.available ? (
-            <div className="app-empty-state">
-              {isArabic ? "هذا الملخص غير متاح لدور المستخدم الحالي." : collections.reason || "Installment access is not available for this role."}
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: isArabic ? "العقود" : "Contracts", value: collections.contracts.total },
-                  { label: isArabic ? "نشطة" : "Active", value: collections.contracts.active },
-                  { label: isArabic ? "مسددة" : "Settled", value: collections.contracts.settled }
-                ].map((item) => (
-                  <div key={item.label} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-xs text-slate-400">{item.label}</p>
-                    <p className="mt-1 text-xl font-bold app-number">{num(item.value).toLocaleString()}</p>
-                  </div>
-                ))}
-              </div>
-              {collections.balances ? (
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-white/10 p-3">
-                    <p className="text-xs text-slate-400">{isArabic ? "إجمالي المدفوع بالعقود" : "Paid recorded on contracts"}</p>
-                    <p className="mt-1 font-bold app-number">{money(collections.balances.paidToDate)}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 p-3">
-                    <p className="text-xs text-slate-400">{isArabic ? "الرصيد المتبقي" : "Remaining balance"}</p>
-                    <p className="mt-1 font-bold app-number">{money(collections.balances.remainingBalance)}</p>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-3 text-sm text-slate-400">
-                  {isArabic ? "إجماليات المبالغ مخفية وفق صلاحية الدور." : "Financial totals are hidden by the current role policy."}
-                </p>
-              )}
-              {num(collections.contracts.inconsistent) > 0 && (
-                <p className="mt-3 text-sm text-amber-300">
-                  {isArabic
-                    ? `يوجد ${num(collections.contracts.inconsistent)} عقد بأرصدة غير متطابقة؛ لا تُحتسب ضمن العقود المسددة.`
-                    : `${num(collections.contracts.inconsistent)} contract(s) have inconsistent recorded balances and are not counted as settled.`}
-                </p>
-              )}
-              <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
-                <p className="font-semibold">{isArabic ? "تواريخ الاستحقاق غير متاحة" : "Due-date schedule unavailable"}</p>
-                <p className="mt-1 text-slate-400">
-                  {isArabic
-                    ? "النظام الحالي يحفظ رصيد العقد المجمع فقط، ولا يحفظ تواريخ استحقاق الأقساط أو سجل كل دفعة؛ لذلك لا يتم اختراع مبالغ مستحقة أو متأخرة."
-                    : collections.schedule.reason + " Due and overdue amounts are intentionally not estimated."}
-                </p>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+          </>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_0.9fr] gap-5">
         <section className="app-surface app-section">

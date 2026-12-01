@@ -188,21 +188,6 @@ async function run() {
         summary: { totalProducts: 1, totalUnits: 4, zeroStockProducts: 0, lowStockProducts: 1, overstockProducts: 0, slowMovingProducts: 0 },
         items: [{ id: 7, name: "Inventory Drilldown Widget", quantity: 4, minQuantity: 5, unitsSold30: 2, status: "low_stock" }]
       } } },
-      "/reports/performance": { data: { success: true, data: {
-        asOfDate: "2026-12-01",
-        days: 30,
-        current: {
-          startDate: "2026-11-02", endDate: "2026-12-01",
-          sales: { transactions: 3, units: 8, revenue: 240 },
-          purchases: null
-        },
-        previous: {
-          startDate: "2026-10-03", endDate: "2026-11-01",
-          sales: { transactions: 2, units: 5, revenue: 100 },
-          purchases: null
-        },
-        productMovement: [{ id: 7, name: "Inventory Drilldown Widget", salesUnits: 8, purchaseUnits: null, netUnits: null }]
-      } } },
       "/reports/collections": { data: { success: true, data: {
         available: true,
         asOfDate: "2026-12-01",
@@ -237,7 +222,6 @@ async function run() {
         await waitFor(() => host.textContent.includes("Top Widget"), "Dashboard top-products did not load");
         assert(!host.textContent.includes("987,654"), "Staff dashboard rendered top-product revenue");
         assert(host.textContent.includes("Inventory Drilldown Widget"), "Inventory health candidate did not render");
-        assert(host.textContent.includes("Sales & purchasing performance"), "Sales and purchasing performance section did not render");
         assert(host.textContent.includes("Collections & installments"), "Collections summary section did not render");
         assert(host.textContent.includes("Due-date schedule unavailable"), "Missing due-date limitation was not explained");
         const openButton = [...host.querySelectorAll("button")].find((item) => item.textContent.includes("Open product"));

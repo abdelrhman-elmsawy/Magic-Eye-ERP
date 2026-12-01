@@ -7,10 +7,10 @@ const db =
 const auth =
   require("../middleware/auth");
 const { canViewFinancialDetails, canAccessResource } = require("../utils/rolePolicy");
-const { resolveComparisonPeriods } = require("../utils/periodComparison");
 const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
 const { buildInventoryHealth } = require("../utils/inventoryHealth");
+const { resolvePerformanceRange, percentageChange } = require("../utils/reportingPerformance");
 
 /* ==========================================
    HELPERS
@@ -26,23 +26,17 @@ function val(
 }
 
 function dashboardStatsForRole(data, role) {
-  const salesAvailable = canAccessResource(role, "sales");
-  if (canViewFinancialDetails(role) && salesAvailable) return data;
+  if (canViewFinancialDetails(role)) return data;
 
   const safe = { ...data };
-  if (!canViewFinancialDetails(role)) {
-    [
-      "purchases",
-      "inventoryValue",
-      "profit",
-      "todayProfit",
-      "monthProfit",
-      "netProfit"
-    ].forEach((field) => delete safe[field]);
-  }
-  if (!salesAvailable) {
-    ["revenue", "todayRevenue", "monthRevenue"].forEach((field) => delete safe[field]);
-  }
+  [
+    "purchases",
+    "inventoryValue",
+    "profit",
+    "todayProfit",
+    "monthProfit",
+    "netProfit"
+  ].forEach((field) => delete safe[field]);
 
   return safe;
 }
@@ -213,6 +207,142 @@ router.get(
 );
 
 /* ==========================================
+   SALES & PURCHASING PERFORMANCE
+========================================== */
+
+router.get(
+  "/sales-purchasing-performance",
+  auth,
+  branchContext,
+  requireResource("dashboard"),
+  requireResource("sales"),
+  requireResource("purchases"),
+  (req, res) => {
+    try {
+      const range = resolvePerformanceRange(req.query);
+      const financial = canViewFinancialDetails(req.user.role);
+
+      const aggregate = (table, startDate, endDate) => db.get(
+        `
+        SELECT
+          COUNT(*) AS transactionCount,
+          COALESCE(SUM(quantity), 0) AS units,
+          COALESCE(SUM(total), 0) AS amount,
+          ${table === "sales" ? "COALESCE(SUM(profit), 0)" : "0"} AS profit
+        FROM ${table}
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        `,
+        [req.branchId, startDate, endDate]
+      );
+
+      const currentSales = aggregate("sales", range.startDate, range.endDate);
+      const previousSales = aggregate("sales", range.previousStartDate, range.previousEndDate);
+      const currentPurchases = aggregate("purchases", range.startDate, range.endDate);
+      const previousPurchases = aggregate("purchases", range.previousStartDate, range.previousEndDate);
+
+      const trend = db.query(
+        `
+        SELECT
+          date(created_at, 'localtime') AS day,
+          COALESCE(SUM(total), 0) AS revenue,
+          COALESCE(SUM(quantity), 0) AS units
+        FROM sales
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        GROUP BY date(created_at, 'localtime')
+        ORDER BY day ASC
+        `,
+        [req.branchId, range.startDate, range.endDate]
+      );
+
+      const purchaseTrend = db.query(
+        `
+        SELECT
+          date(created_at, 'localtime') AS day,
+          ${financial ? "COALESCE(SUM(total), 0) AS spend," : ""}
+          COALESCE(SUM(quantity), 0) AS units
+        FROM purchases
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        GROUP BY date(created_at, 'localtime')
+        ORDER BY day ASC
+        `,
+        [req.branchId, range.startDate, range.endDate]
+      );
+
+      const topProducts = db.query(
+        `
+        SELECT
+          product_name AS name,
+          COALESCE(SUM(quantity), 0) AS unitsSold
+          ${financial ? ", COALESCE(SUM(total), 0) AS revenue" : ""}
+        FROM sales
+        WHERE branch_id = ?
+          AND date(created_at, 'localtime') BETWEEN date(?) AND date(?)
+        GROUP BY product_name
+        ORDER BY unitsSold DESC, name COLLATE NOCASE ASC
+        LIMIT 5
+        `,
+        [req.branchId, range.startDate, range.endDate]
+      );
+
+      const current = {
+        salesCount: Number(currentSales.transactionCount) || 0,
+        revenue: Number(currentSales.amount) || 0,
+        unitsSold: Number(currentSales.units) || 0,
+        purchasesCount: Number(currentPurchases.transactionCount) || 0,
+        unitsPurchased: Number(currentPurchases.units) || 0,
+        ...(financial ? {
+          profit: Number(currentSales.profit) || 0,
+          purchaseSpend: Number(currentPurchases.amount) || 0,
+          marginPercent: Number(currentSales.amount) > 0
+            ? Number(((Number(currentSales.profit) / Number(currentSales.amount)) * 100).toFixed(1))
+            : 0,
+          netAfterPurchases: (Number(currentSales.amount) || 0) - (Number(currentPurchases.amount) || 0)
+        } : {})
+      };
+
+      const previous = {
+        salesCount: Number(previousSales.transactionCount) || 0,
+        revenue: Number(previousSales.amount) || 0,
+        unitsSold: Number(previousSales.units) || 0,
+        purchasesCount: Number(previousPurchases.transactionCount) || 0,
+        unitsPurchased: Number(previousPurchases.units) || 0,
+        ...(financial ? {
+          profit: Number(previousSales.profit) || 0,
+          purchaseSpend: Number(previousPurchases.amount) || 0,
+          netAfterPurchases: (Number(previousSales.amount) || 0) - (Number(previousPurchases.amount) || 0)
+        } : {})
+      };
+
+      const compareKeys = ["salesCount", "revenue", "unitsSold", "purchasesCount", "unitsPurchased"];
+      if (financial) compareKeys.push("profit", "purchaseSpend", "netAfterPurchases");
+
+      const changes = Object.fromEntries(
+        compareKeys.map((key) => [key, percentageChange(current[key], previous[key])])
+      );
+
+      return res.json({
+        success: true,
+        range,
+        current,
+        previous,
+        changes,
+        trend,
+        purchaseTrend,
+        topProducts
+      });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to load sales and purchasing performance"
+      });
+    }
+  }
+);
+
+/* ==========================================
    SALES CHART (LAST 7 DAYS)
 ========================================== */
 
@@ -224,9 +354,6 @@ router.get(
   requireResource("dashboard"),
   (req, res) => {
     try {
-      if (!canAccessResource(req.user.role, "sales")) {
-        return res.json({ success: true, data: [] });
-      }
       const rows =
         db.query(`
           SELECT
@@ -273,9 +400,6 @@ router.get(
   requireResource("dashboard"),
   (req, res) => {
     try {
-      if (!canAccessResource(req.user.role, "sales")) {
-        return res.json({ success: true, data: [] });
-      }
       const rows = canViewFinancialDetails(req.user.role)
         ? db.query(`
             SELECT
@@ -393,158 +517,6 @@ router.get(
 
 
 /* ==========================================
-   PERIOD COMPARISON — SALES AND PURCHASING
-========================================== */
-
-function readTransactionTotals(table, branchId, period, includeAmount) {
-  const amountProjection = includeAmount ? ", COALESCE(SUM(total), 0) AS amount" : "";
-  // table is selected only from fixed internal route values, never from request input.
-  return db.get(`
-    SELECT
-      COUNT(*) AS transactions,
-      COALESCE(SUM(quantity), 0) AS units
-      ${amountProjection}
-    FROM ${table}
-    WHERE branch_id=?
-      AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
-  `, [branchId, period.startDate, period.endDate]);
-}
-
-function readProductMovement(branchId, period, { salesAvailable, purchasesAvailable }) {
-  const sales = salesAvailable ? db.query(`
-    SELECT product_id, trim(product_name) AS product_name, COALESCE(SUM(quantity),0) AS units
-    FROM sales
-    WHERE branch_id=?
-      AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
-    GROUP BY product_id, trim(product_name)
-  `, [branchId, period.startDate, period.endDate]) : [];
-  const purchases = purchasesAvailable ? db.query(`
-    SELECT product_id, trim(product_name) AS product_name, COALESCE(SUM(quantity),0) AS units
-    FROM purchases
-    WHERE branch_id=?
-      AND date(created_at,'localtime') BETWEEN date(?) AND date(?)
-    GROUP BY product_id, trim(product_name)
-  `, [branchId, period.startDate, period.endDate]) : [];
-
-  const products = db.query(
-    "SELECT id, name FROM products WHERE branch_id=? ORDER BY name COLLATE NOCASE",
-    [branchId]
-  );
-  const byId = new Map(products.map((item) => [Number(item.id), {
-    id: Number(item.id), name: item.name, salesUnits: 0, purchaseUnits: 0
-  }]));
-  // Legacy rows can only be mapped safely when a name identifies one product in this branch.
-  const byName = new Map();
-  for (const item of products) {
-    const key = String(item.name || "").trim().toLocaleLowerCase();
-    if (!key) continue;
-    if (byName.has(key)) byName.set(key, null);
-    else byName.set(key, Number(item.id));
-  }
-
-  for (const row of sales) {
-    const id = row.product_id !== null && row.product_id !== undefined
-      ? Number(row.product_id)
-      : byName.get(String(row.product_name || "").trim().toLocaleLowerCase());
-    const target = byId.get(id);
-    if (target) target.salesUnits += Number(row.units) || 0;
-  }
-  for (const row of purchases) {
-    const id = row.product_id !== null && row.product_id !== undefined
-      ? Number(row.product_id)
-      : byName.get(String(row.product_name || "").trim().toLocaleLowerCase());
-    const target = byId.get(id);
-    if (target) target.purchaseUnits += Number(row.units) || 0;
-  }
-
-  return [...byId.values()]
-    .filter((item) => item.salesUnits > 0 || item.purchaseUnits > 0)
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      salesUnits: salesAvailable ? Math.round(item.salesUnits * 1000) / 1000 : null,
-      purchaseUnits: purchasesAvailable ? Math.round(item.purchaseUnits * 1000) / 1000 : null,
-      netUnits: salesAvailable && purchasesAvailable
-        ? Math.round((item.purchaseUnits - item.salesUnits) * 1000) / 1000
-        : null
-    }))
-    .sort((a, b) => (
-      (Number(b.salesUnits) || 0) + (Number(b.purchaseUnits) || 0)
-    ) - (
-      (Number(a.salesUnits) || 0) + (Number(a.purchaseUnits) || 0)
-    ))
-    .slice(0, 20);
-}
-
-router.get(
-  "/performance",
-  auth,
-  branchContext,
-  requireResource("dashboard"),
-  (req, res) => {
-    try {
-      const today = db.get("SELECT date('now','localtime') AS today")?.today;
-      const periods = resolveComparisonPeriods({
-        startDate: req.query.startDate,
-        endDate: req.query.endDate
-      }, today);
-
-      const role = req.user.role;
-      const salesAvailable = canAccessResource(role, "sales");
-      const purchasesAvailable = canAccessResource(role, "purchases");
-      const productsAvailable = canAccessResource(role, "products");
-      const financialDetails = canViewFinancialDetails(role);
-
-      function buildPeriod(period) {
-        const sales = salesAvailable
-          ? readTransactionTotals("sales", req.branchId, period, true)
-          : null;
-        const purchases = purchasesAvailable
-          ? readTransactionTotals("purchases", req.branchId, period, financialDetails)
-          : null;
-
-        return {
-          sales: sales ? {
-            transactions: Number(sales.transactions) || 0,
-            units: Number(sales.units) || 0,
-            revenue: Math.round((Number(sales.amount) || 0) * 100) / 100
-          } : null,
-          purchases: purchases ? {
-            transactions: Number(purchases.transactions) || 0,
-            units: Number(purchases.units) || 0,
-            total: financialDetails
-              ? Math.round((Number(purchases.amount) || 0) * 100) / 100
-              : null
-          } : null
-        };
-      }
-
-      const current = buildPeriod(periods.current);
-      const previous = buildPeriod(periods.previous);
-      const movement = productsAvailable
-        ? readProductMovement(req.branchId, periods.current, { salesAvailable, purchasesAvailable })
-        : null;
-
-      return res.json({
-        success: true,
-        data: {
-          asOfDate: today,
-          days: periods.days,
-          current: { ...current, ...periods.current },
-          previous: { ...previous, ...periods.previous },
-          productMovement: movement
-        }
-      });
-    } catch (error) {
-      return res.status(error.status || 500).json({
-        success: false,
-        message: error.status ? error.message : "Failed to load operational performance"
-      });
-    }
-  }
-);
-
-/* ==========================================
    COLLECTIONS — VERIFIED CONTRACT BALANCES
 ========================================== */
 
@@ -559,34 +531,37 @@ router.get(
       if (!canAccessResource(role, "installments")) {
         return res.json({
           success: true,
-          data: { available: false, reason: "This role does not have installment access." }
+          data: {
+            available: false,
+            reason: "This role does not have installment access."
+          }
         });
       }
 
+      const validBalance = `
+        remaining >= 0
+        AND CAST(ROUND(total * 100) AS INTEGER) =
+            CAST(ROUND(paid * 100) AS INTEGER) +
+            CAST(ROUND(remaining * 100) AS INTEGER)
+      `;
       const totals = db.get(`
         SELECT
           COUNT(*) AS totalContracts,
-          SUM(CASE
-            WHEN remaining > 0
-              AND CAST(ROUND(total * 100) AS INTEGER) =
-                  CAST(ROUND(paid * 100) AS INTEGER) + CAST(ROUND(remaining * 100) AS INTEGER)
-            THEN 1 ELSE 0 END) AS activeContracts,
-          SUM(CASE
-            WHEN remaining=0
-              AND CAST(ROUND(total * 100) AS INTEGER)=CAST(ROUND(paid * 100) AS INTEGER)
-            THEN 1 ELSE 0 END) AS settledContracts,
+          SUM(CASE WHEN remaining > 0 AND ${validBalance} THEN 1 ELSE 0 END) AS activeContracts,
+          SUM(CASE WHEN remaining = 0 AND ${validBalance} THEN 1 ELSE 0 END) AS settledContracts,
           SUM(CASE
             WHEN remaining < 0
               OR CAST(ROUND(total * 100) AS INTEGER) <>
                  CAST(ROUND(paid * 100) AS INTEGER) + CAST(ROUND(remaining * 100) AS INTEGER)
-            THEN 1 ELSE 0 END) AS inconsistentContracts,
-          COALESCE(SUM(CASE WHEN paid > 0 THEN paid ELSE 0 END), 0) AS paidToDate,
-          COALESCE(SUM(CASE WHEN remaining > 0 THEN remaining ELSE 0 END), 0) AS remainingBalance
+            THEN 1 ELSE 0
+          END) AS inconsistentContracts,
+          COALESCE(SUM(CASE WHEN ${validBalance} THEN paid ELSE 0 END), 0) AS paidToDate,
+          COALESCE(SUM(CASE WHEN ${validBalance} THEN remaining ELSE 0 END), 0) AS remainingBalance
         FROM installments
         WHERE branch_id=?
       `, [req.branchId]);
-      const financialDetails = canViewFinancialDetails(role);
 
+      const financialDetails = canViewFinancialDetails(role);
       return res.json({
         success: true,
         data: {

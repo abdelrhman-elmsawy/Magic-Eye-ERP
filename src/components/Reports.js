@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   Wallet,
@@ -15,6 +15,7 @@ import {
   Trophy
 } from "lucide-react";
 
+import api from "../api";
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
@@ -33,18 +34,60 @@ export default function Reports({
   customers = [],
   installments = [],
   products = [],
-  user
+  user,
+  branchId
 }) {
   const role = String(user?.role || "").trim().toLowerCase();
   const canViewFinancialDetails = roleCanViewFinancialDetails(role);
   const [range, setRange] = useState("today");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
+  const [performance, setPerformance] = useState(null);
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [performanceError, setPerformanceError] = useState("");
   const selectedDateRange = range === "custom"
     ? { startDate: customStart, endDate: customEnd }
     : getPresetDateRange(range);
 
   const customRangeReady = range !== "custom" || (Boolean(customStart) && Boolean(customEnd));
+
+  useEffect(() => {
+    if (!customRangeReady || range === "all") {
+      setPerformance(null);
+      setPerformanceError("");
+      setPerformanceLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setPerformanceLoading(true);
+    setPerformanceError("");
+
+    api.get("/reports/sales-purchasing-performance", {
+      params: {
+        startDate: selectedDateRange.startDate,
+        endDate: selectedDateRange.endDate
+      }
+    }).then((response) => {
+      if (cancelled) return;
+      const payload = response?.data;
+      if (!payload?.success || !payload?.current || !payload?.previous) {
+        throw new Error("Invalid performance report response");
+      }
+      setPerformance(payload);
+    }).catch((error) => {
+      if (cancelled) return;
+      setPerformance(null);
+      setPerformanceError(error?.response?.data?.message || "Unable to load the complete performance summary.");
+    }).finally(() => {
+      if (!cancelled) setPerformanceLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [branchId, range, selectedDateRange.startDate, selectedDateRange.endDate, customRangeReady]);
+
 
   const salesRows = useMemo(
     () => customRangeReady
@@ -142,6 +185,24 @@ export default function Reports({
       purchaseRows
     ]);
 
+  const reportStats = performance ? {
+    ...stats,
+    revenue: performance.current.revenue,
+    profit: performance.current.profit ?? stats.profit,
+    purchasesTotal: performance.current.purchaseSpend ?? stats.purchasesTotal,
+    unitsSold: performance.current.unitsSold,
+    margin: String(performance.current.marginPercent ?? stats.margin),
+    net: performance.current.netAfterPurchases ?? stats.net
+  } : stats;
+
+  const comparisonLabel = (key) => {
+    const change = performance?.changes?.[key];
+    if (change === undefined) return "";
+    if (change === null) return "No previous baseline";
+    if (change === 0) return "No change vs previous period";
+    return `${change > 0 ? "+" : ""}${change}% vs previous period`;
+  };
+
   const activeInstallments =
     useMemo(
       () =>
@@ -199,7 +260,9 @@ export default function Reports({
         .slice(0, 5);
     }, [salesRows]);
 
-  const bars = buildDailySalesTrend(sales, 7);
+  const bars = performance?.trend?.length
+    ? performance.trend.map((item) => ({ date: item.day, total: num(item.revenue) }))
+    : buildDailySalesTrend(salesRows, 7);
   const maxTrend = Math.max(1, ...bars.map((item) => item.total));
 
   function printNow() {
@@ -313,6 +376,13 @@ export default function Reports({
 
       </div>
 
+      {performanceError && (
+        <div className="app-empty-state no-print" role="status">{performanceError} Showing locally loaded records where available.</div>
+      )}
+      {performanceLoading && (
+        <div className="text-xs text-slate-400 no-print" role="status">Refreshing complete period totals…</div>
+      )}
+
       {/* KPI */}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -320,9 +390,9 @@ export default function Reports({
         <StatCard // Using centralized StatCard
           title="Revenue"
           value={money(
-            stats.revenue
+            reportStats.revenue
           )}
-          sub="Gross sales"
+          sub={comparisonLabel("revenue") || "Gross sales"}
           icon={
             <Wallet size={20} />
           }
@@ -331,8 +401,8 @@ export default function Reports({
         {canViewFinancialDetails && (
           <StatCard
             title="Profit"
-            value={money(stats.profit)}
-            sub={`Margin ${stats.margin}%`}
+            value={money(reportStats.profit)}
+            sub={performance ? `Margin ${reportStats.margin}% · ${comparisonLabel("profit")}` : `Margin ${reportStats.margin}%`}
             icon={<TrendingUp size={20} />}
           />
         )}
@@ -340,8 +410,8 @@ export default function Reports({
         {canViewFinancialDetails && (
           <StatCard
             title="Purchases"
-            value={money(stats.purchasesTotal)}
-            sub="Stock expenses"
+            value={money(reportStats.purchasesTotal)}
+            sub={comparisonLabel("purchaseSpend") || "Stock expenses"}
             icon={<ShoppingBag size={20} />}
           />
         )}
@@ -349,9 +419,9 @@ export default function Reports({
         {canViewFinancialDetails && (
           <StatCard
             title="Net Flow"
-            value={money(stats.net)}
-            sub={stats.net >= 0 ? "Positive" : "Negative"}
-            icon={stats.net >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />}
+            value={money(reportStats.net)}
+            sub={performance ? comparisonLabel("netAfterPurchases") : (reportStats.net >= 0 ? "Positive" : "Negative")}
+            icon={reportStats.net >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />}
           />
         )}
 
@@ -372,7 +442,7 @@ export default function Reports({
             </h2>
 
             <span className="text-sm text-emerald-400">
-              Last 7 Days
+              {performance ? "Selected Period" : "Last 7 Days"}
             </span>
 
           </div>
@@ -415,8 +485,8 @@ export default function Reports({
               Top Products
             </h2>
 
-            {topProducts.length ? (
-              topProducts.map(
+            {(performance?.topProducts?.length ? performance.topProducts.map((item) => [item.name, item.unitsSold]) : topProducts).length ? (
+              (performance?.topProducts?.length ? performance.topProducts.map((item) => [item.name, item.unitsSold]) : topProducts).map(
                 (
                   item,
                   i
@@ -481,6 +551,34 @@ export default function Reports({
         </div>
 
       </div>
+
+      {performance?.purchaseTrend?.length > 0 && (
+        <section className="app-surface app-section">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="font-semibold text-lg">Purchasing Trend</h2>
+              <p className="text-sm text-slate-400">{canViewFinancialDetails ? "Recorded purchase spend during the selected period" : "Purchased units during the selected period"}</p>
+            </div>
+            <span className="text-sm text-indigo-300">{comparisonLabel("purchaseSpend")}</span>
+          </div>
+          <div className="h-48 flex items-end gap-3">
+            {performance.purchaseTrend.map((item) => {
+              const spend = canViewFinancialDetails ? num(item.spend) : num(item.units);
+              const peak = Math.max(1, ...performance.purchaseTrend.map((entry) => canViewFinancialDetails ? num(entry.spend) : num(entry.units)));
+              return (
+                <div key={item.day} className="flex-1 flex flex-col justify-end items-center gap-2 min-w-0">
+                  <div
+                    className="w-full rounded-t-xl bg-amber-500/70"
+                    title={canViewFinancialDetails ? `${item.day}: ${money(spend)}` : `${item.day}: ${spend} units`}
+                    style={{ height: `${spend > 0 ? Math.max(3, (spend / peak) * 100) : 0}%` }}
+                  />
+                  <span className="text-xs text-slate-400">{String(item.day).slice(5)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Table */}
 
@@ -581,7 +679,7 @@ export default function Reports({
         <StatCard // Using centralized StatCard
           title="Units Sold"
           value={
-            stats.unitsSold
+            reportStats.unitsSold
           }
           icon={
             <Package size={20} />
