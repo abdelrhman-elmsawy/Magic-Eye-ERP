@@ -168,3 +168,17 @@ The users table used SQLite's case-sensitive `UNIQUE(username)` constraint, whil
 ### Verification
 
 Automated tests are included for legacy preservation, migration idempotency, trigger enforcement, concurrent create requests, login resolution, and default-admin startup compatibility. CI execution is pending; this section must not be interpreted as a passing test result until the PR checks complete.
+
+
+## High — vulnerable Windows process-spawning dependency
+
+The PR CI audit detected a transitive `cross-spawn@7.0.6` dependency in both root and backend trees. GitHub reviewed advisories GHSA-ghv9-86vm-4v8m (critical) and GHSA-w3gc-668g-rf8f (high) describe Windows command-injection risks when commands are resolved through batch files and arguments are not escaped for the second `cmd.exe` parse.
+
+The dependency fix prepared here:
+
+- Overrides `cross-spawn` to `7.1.1` in both root and backend manifests.
+- Regenerates both committed npm lockfiles using npm, rather than editing package versions or integrity metadata by hand.
+- Verifies both resolved lockfile entries are `7.1.1`.
+- Runs the root and backend audit commands before accepting the regenerated lockfiles.
+
+The helper workflow used to regenerate the lockfiles is temporary and is removed from the PR. Normal PR CI is the final verification gate for the committed state.
