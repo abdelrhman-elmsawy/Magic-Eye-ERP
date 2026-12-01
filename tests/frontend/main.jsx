@@ -1,0 +1,153 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { act } from "react-dom/test-utils";
+import SavedSearches from "../../src/components/SavedSearches";
+import BulkSelectionToolbar from "../../src/components/BulkSelectionToolbar";
+import GlobalSearch from "../../src/components/GlobalSearch";
+import Reports from "../../src/components/Reports";
+
+const results = [];
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function todayKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+async function waitFor(predicate, message, timeout = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(message);
+}
+
+async function runCase(name, callback) {
+  try {
+    await callback();
+    results.push({ name, status: "passed" });
+  } catch (error) {
+    results.push({ name, status: "failed", error: error?.stack || String(error) });
+  }
+}
+
+async function withRoot(callback) {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => callback(root, host));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+}
+
+async function click(element) {
+  assert(element, "Expected clickable element was not found");
+  await act(async () => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+}
+
+async function typeInto(element, value) {
+  assert(element, "Expected input was not found");
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+async function run() {
+  await runCase("Saved searches save, apply, delete, and isolate by branch", async () => {
+    localStorage.clear();
+    let applied = "";
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<SavedSearches module="products" userId="test-user" branchId={1} query="wireless mouse" onApply={(value) => { applied = value; }} />));
+      await click(host.querySelector('button[aria-label="Save current search"]'));
+      await typeInto(host.querySelector('input[aria-label="Saved search name"]'), "Wireless");
+      await click([...host.querySelectorAll("button")].find((item) => item.textContent.trim() === "Save"));
+      await waitFor(() => host.textContent.includes("Wireless"), "Saved search chip did not appear");
+      await click([...host.querySelectorAll("button")].find((item) => item.textContent.trim() === "Wireless"));
+      assert(applied === "wireless mouse", "Saved search did not apply its stored query");
+      await click(host.querySelector('button[aria-label="Delete saved search Wireless"]'));
+      assert(!host.textContent.includes("Wireless"), "Saved search was not deleted");
+      await act(async () => root.render(<SavedSearches module="products" userId="test-user" branchId={2} query="" onApply={() => {}} />));
+      assert(!host.textContent.includes("Wireless"), "Saved search leaked across branch scope");
+    });
+  });
+
+  await runCase("Bulk selection toolbar enables export and exposes clear/select callbacks", async () => {
+    let toggled = 0;
+    let exported = 0;
+    let cleared = 0;
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<BulkSelectionToolbar selectedCount={2} visibleCount={3} allVisibleSelected={false} onToggleVisible={() => toggled++} onExport={() => exported++} onClear={() => cleared++} />));
+      const exportButton = [...host.querySelectorAll("button")].find((item) => item.textContent.includes("Export selected CSV"));
+      assert(exportButton && !exportButton.disabled, "Export should be enabled when rows are selected");
+      await click(host.querySelector('input[aria-label="Select all rows on this page"]'));
+      await click(exportButton);
+      await click([...host.querySelectorAll("button")].find((item) => item.textContent.includes("Clear selection")));
+      assert(toggled === 1 && exported === 1 && cleared === 1, "Toolbar actions did not invoke their callbacks exactly once");
+    });
+  });
+
+  await runCase("Reports custom date filters update visible rows and hide staff profit", async () => {
+    const today = todayKey();
+    const sales = [
+      { id: 1, product_name: "Included Item", quantity: 2, total: 40, profit: 10, created_at: `${today}T10:00:00` },
+      { id: 2, product_name: "Excluded Item", quantity: 1, total: 20, profit: 5, created_at: "2020-01-01T10:00:00" }
+    ];
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<Reports sales={sales} purchases={[]} customers={[]} installments={[]} products={[]} user={{ role: "staff" }} />));
+      const range = host.querySelector("select");
+      await act(async () => {
+        range.value = "custom";
+        range.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const start = host.querySelector('input[aria-label="Start date"]');
+      const end = host.querySelector('input[aria-label="End date"]');
+      await typeInto(start, today);
+      await typeInto(end, today);
+      await waitFor(() => host.textContent.includes("Included Item"), "Custom date filter did not show matching row");
+      assert(!host.textContent.includes("Excluded Item"), "Custom date filter retained an out-of-range row");
+      assert(![...host.querySelectorAll("th")].some((item) => item.textContent.trim() === "Profit"), "Staff report exposed the Profit column");
+    });
+  });
+
+  await runCase("Global search supports Ctrl/Cmd+K, arrow navigation, Enter selection, and Escape", async () => {
+    let selected = null;
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<GlobalSearch language="en" onSelect={(...args) => { selected = args; }} />));
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true })));
+      const input = host.querySelector('input[role="combobox"]');
+      assert(document.activeElement === input, "Ctrl/Cmd+K did not focus global search");
+      await typeInto(input, "key");
+      await waitFor(() => host.querySelectorAll('[role="option"]').length === 2, "Search results did not load from the isolated fixture API");
+      await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+      await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+      assert(selected && selected[0] === "customers" && selected[1] === "key" && selected[2] === 22, "Keyboard selection did not open the active result");
+      await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    });
+  });
+
+  document.documentElement.dir = "rtl";
+  await runCase("Saved-search controls retain Arabic RTL labels", async () => {
+    localStorage.clear();
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<SavedSearches module="customers" userId="rtl-user" branchId={1} query="عميل" onApply={() => {}} />));
+      assert(host.textContent.includes("حفظ البحث الحالي"), "Arabic saved-search action label is missing in RTL mode");
+    });
+  });
+  document.documentElement.dir = "ltr";
+
+  window.testBridge.report(results);
+}
+
+run().catch((error) => {
+  window.testBridge.report([{ name: "Frontend test harness", status: "failed", error: error?.stack || String(error) }]);
+});
