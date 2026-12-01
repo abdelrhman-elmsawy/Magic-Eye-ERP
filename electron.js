@@ -216,11 +216,9 @@ function waitForServer(
       let tries = 0;
 
       function check() {
-        if (backendProcess && (backendProcess.exitCode !== null || backendProcess.signalCode !== null)) {
-          reject(new Error(`Backend process exited during startup (code: ${backendProcess.exitCode}, signal: ${backendProcess.signalCode}).`));
-          return;
-        }
-
+        // A child can exit between health checks while the supervisor is waiting to
+        // relaunch it. Keep polling through the bounded restart window instead of
+        // treating one process exit as an unrecoverable startup failure.
         const req =
           http.get(
             `http://127.0.0.1:${PORT}/health`,
