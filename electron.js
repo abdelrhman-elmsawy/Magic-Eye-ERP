@@ -25,6 +25,10 @@ const crypto =
 const { pathToFileURL } =
   require("url");
 
+const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
+const { createBackendSupervisor } = require("./desktop/backendSupervisor");
+const { waitForBackendHealth } = require("./desktop/backendHealth");
+
 const {
   fork
 } = require("child_process");
@@ -61,6 +65,10 @@ app.disableHardwareAcceleration();
 let mainWindow = null;
 let splashWindow = null;
 let backendProcess = null;
+let backendSupervisor = null;
+let backendHasStarted = false;
+let quitRequested = false;
+let quitApproved = false;
 let firstRunCredentials = null;
 let runtimeLogPath = null;
 
@@ -145,133 +153,90 @@ function backendPath() {
 ===================================== */
 
 function startBackend() {
-  process.env.PORT =
-    String(PORT);
+  process.env.PORT = String(PORT);
 
-  // Pass the secret to the backend process securely via environment variables
-  try {
-    backendProcess =
-      fork(
+  if (!backendSupervisor) {
+    backendSupervisor = createBackendSupervisor({
+      spawn: () => fork(
         backendPath(),
         [],
         {
           silent: true,
           env: { ...process.env }
         }
-      );
-
-    backendProcess.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
-    backendProcess.stderr?.on("data", (chunk) => log("Backend error:", chunk.toString().trimEnd()));
-
-    backendProcess.on(
-      "exit",
-      (code, signal) =>
-        log(
-          "Backend exited:",
-          code,
-          signal || ""
-        )
-    );
-
-    backendProcess.on(
-      "error",
-      (err) =>
+      ),
+      onSpawn: (child) => {
+        backendProcess = child;
+        child.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
+        child.stderr?.on("data", (chunk) => log("Backend error:", chunk.toString().trimEnd()));
+        log("Backend started");
+        if (backendHasStarted) {
+          waitForServer()
+            .then(() => backendSupervisor?.markHealthy())
+            .catch((error) => log("Backend recovery health check failed:", error));
+        }
+      },
+      onError: (error) => log("Backend process error:", error),
+      onExit: ({ code, signal, restartScheduled }) => {
+        backendProcess = null;
+        log("Backend exited:", code, signal || "", restartScheduled ? "(restart scheduled)" : "");
+      },
+      onFatal: (error) => {
+        log("Backend restart budget exhausted:", error);
         dialog.showErrorBox(
           "Backend Error",
-          err.message
-        )
-    );
-
-    log(
-      "Backend started"
-    );
-  } catch (err) {
-    dialog.showErrorBox(
-      "Backend Error",
-      err.message
-    );
-
-    app.quit();
+          "The application server stopped unexpectedly and could not be restarted. Save any open work and restart Magic Eye ERP."
+        );
+        app.quit();
+      },
+      log
+    });
   }
+
+  backendSupervisor.start();
 }
 
 function stopBackend() {
-  try {
-    if (
-      backendProcess &&
-      !backendProcess.killed
-    ) {
-      backendProcess.kill(
-        "SIGTERM"
-      );
-    }
-  } catch {}
+  return backendSupervisor
+    ? backendSupervisor.stop()
+    : Promise.resolve();
 }
 
 /* =====================================
    WAIT SERVER
 ===================================== */
 
-function waitForServer(
-  retries = 40
-) {
-  return new Promise(
-    (
-      resolve,
-      reject
-    ) => {
-      let tries = 0;
-
-      function check() {
-        if (backendProcess && backendProcess.exitCode !== null) {
-          reject(new Error(`Backend process exited during startup (${backendProcess.exitCode}).`));
-          return;
-        }
-
-        const req =
-          http.get(
-            `http://127.0.0.1:${PORT}/health`,
-            (response) => {
-              let body = "";
-              response.setEncoding("utf8");
-              response.on("data", (chunk) => { body += chunk; });
-              response.on("end", () => {
-                try {
-                  const health = JSON.parse(body);
-                  if (response.statusCode === 200 && health.success && health.db === "ok") {
-                    resolve();
-                    return;
-                  }
-                } catch {}
-                retry();
-              });
-            }
-          );
-
-        req.on(
-          "error",
-          retry
-        );
-
-        req.setTimeout(
-          1500,
-          () =>
-            req.destroy()
-        );
+function checkBackendHealth() {
+  return new Promise((resolve, reject) => {
+    const req = http.get(
+      `http://127.0.0.1:${PORT}/health`,
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => { body += chunk; });
+        response.on("end", () => {
+          try {
+            const health = JSON.parse(body);
+            resolve(response.statusCode === 200 && health.success && health.db === "ok");
+          } catch {
+            resolve(false);
+          }
+        });
       }
+    );
 
-      function retry() {
-        tries++;
-        if (tries >= retries) {
-          reject(new Error(`Backend failed to become healthy on port ${PORT}. Check the app logs for details.`));
-          return;
-        }
-        setTimeout(check, 500);
-      }
+    req.on("error", reject);
+    req.setTimeout(1500, () => req.destroy(new Error("Backend health request timed out.")));
+  });
+}
 
-      check();
-    }
-  );
+function waitForServer(retries = 40) {
+  return waitForBackendHealth({
+    retries,
+    retryDelayMs: 500,
+    port: PORT,
+    checkHealth: checkBackendHealth
+  });
 }
 
 /* =====================================
@@ -344,14 +309,26 @@ function createMainWindow() {
       }
     });
 
+  mainWindow.webContents.on("will-redirect", (event, url) => {
+    if (isAllowedAppNavigation(url, isDev)) return;
+    event.preventDefault();
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url).catch((error) => log("External redirect failed:", error));
+    }
+  });
+
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (isAllowedAppNavigation(url, isDev)) return;
+    event.preventDefault();
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url).catch((error) => log("External navigation failed:", error));
+    }
+  });
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
-      const target = new URL(url);
-      if (
-        target.protocol === "https:" &&
-        target.hostname === "abdelrhman-elmsawy.github.io"
-      ) {
-        shell.openExternal(target.href).catch(() => {});
+      if (isAllowedExternalUrl(url)) {
+        shell.openExternal(url).catch((error) => log("External navigation failed:", error));
       }
     } catch {}
     return { action: "deny" };
@@ -452,21 +429,25 @@ app.whenReady().then(
         "build"
       );
 
-      protocol.handle("magic-eye", (request) => {
-        const requestedPath = decodeURIComponent(
-          new URL(request.url).pathname
-        ).replace(/^\/+/, "");
-        const filePath = path.resolve(
-          buildDirectory,
-          requestedPath || "index.html"
-        );
-        const safeRoot = `${path.resolve(buildDirectory)}${path.sep}`;
-
-        if (!filePath.startsWith(safeRoot)) {
+      protocol.handle("magic-eye", async (request) => {
+        let filePath;
+        try {
+          filePath = resolvePackagedAssetPath(buildDirectory, request.url);
+        } catch (error) {
+          log("Rejected packaged asset request:", error.message);
           return new Response("Not found", { status: 404 });
         }
 
-        return electronNet.fetch(pathToFileURL(filePath).href);
+        try {
+          const response = await electronNet.fetch(pathToFileURL(filePath).href);
+          if (!response.ok) {
+            return new Response("Not found", { status: response.status === 404 ? 404 : 500 });
+          }
+          return response;
+        } catch (error) {
+          log("Packaged asset load failed:", error);
+          return new Response("Asset unavailable", { status: 500 });
+        }
       });
     }
 
@@ -526,6 +507,8 @@ app.whenReady().then(
 
     try {
       await waitForServer();
+      backendSupervisor?.markHealthy();
+      backendHasStarted = true;
 
       createMainWindow();
 
@@ -588,8 +571,17 @@ app.on(
 
 app.on(
   "before-quit",
-  () => {
-    stopBackend();
+  (event) => {
+    if (quitApproved) return;
+
+    event.preventDefault();
+    if (quitRequested) return;
+    quitRequested = true;
+
+    stopBackend().finally(() => {
+      quitApproved = true;
+      app.quit();
+    });
   }
 );
 

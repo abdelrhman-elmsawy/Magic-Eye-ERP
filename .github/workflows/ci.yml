@@ -35,6 +35,13 @@ jobs:
           npm ci
           npm --prefix backend ci
 
+      - name: Check Electron runtime syntax
+        run: |
+          node --check electron.js
+          node --check preload.js
+          node --check desktop/runtimeSafety.js
+          node --check desktop/backendSupervisor.js
+
       - name: Run backend tests
         run: npm test
 
