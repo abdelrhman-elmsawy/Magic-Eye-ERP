@@ -97,13 +97,13 @@ The temporary lockfile-refresh workflow verified the resolved lockfile version a
 
 ## Current implementation review — Phase 10 Batch 1 (2026-12-01)
 
-This section records the security review of the current Phase 10 inventory-health change on `feature/phase-10-inventory-health`. It is a proposed change and must not be described as merged or CI-verified until its PR checks complete.
+This section records the security review of Phase 10 Batch 1, merged to `main` through PR #26 on 2026-12-01. PR CI run `46700132041` passed backend tests, Electron frontend interaction tests, the production frontend build, dependency audit gates for the root and backend trees, and the Windows installer/portable package build and upload steps. CodeQL run `46700132052` passed. These results are CI evidence; manual packaged-install and desktop regression checks remain outstanding.
 
 ### Confirmed finding — dashboard top-product revenue was not role-projected
 
 The `GET /api/reports/top-products` route returned `SUM(total) AS revenue` for every role that could access the dashboard. The Dashboard rendered that amount in the Top Products panel without checking the financial-detail permission. This contradicted the role policy already applied to profit, purchase totals, and inventory valuation.
 
-**Proposed remediation in this branch:**
+**Implemented and merged through PR #26:**
 - The endpoint selects and returns revenue only when `canViewFinancialDetails(role)` is true; non-financial roles receive product name and units sold only.
 - The Dashboard renders the revenue amount only for roles allowed to view financial details.
 - `backend/test/reportVisibility.test.js` adds an HTTP regression test for both privileged and non-financial users.
