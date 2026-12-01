@@ -217,13 +217,13 @@ The initial snapshot above remains a historical description of the 2026-11-24 ba
 | Medium | Frontend architecture and CSS | Complete component/CSS inventory; document ErrorBoundary scopes and progressively reduce broad DOM-mutation localization only after parity tests |
 | Medium | Electron performance | Measure startup and renderer performance on representative Windows hardware before changing global hardware-acceleration policy |
 
-## Phase 10 — Batch 1 implementation review (feature branch; pending CI)
+## Phase 10 — Batch 1 implementation review (merged PR #26; CI verified 2026-12-01)
 
-The current feature branch `feature/phase-10-inventory-health` proposes Inventory Health Intelligence.
+PR #26 merged Inventory Health Intelligence to `main` from `feature/phase-10-inventory-health`. The implementation adds a read-only, branch-scoped inventory analysis and a Dashboard revenue-visibility correction.
 
 - A read-only, branch-scoped `GET /api/reports/inventory-health` endpoint aggregates products with sales quantities over 30/90-day windows and the latest sale date. It requires both Dashboard and Products resource access. Legacy rows with a null product ID are matched by product name only within the same branch.
 - Status rules are explicit: zero/negative stock is quantity <= 0; low stock is positive quantity at/below the configured product minimum; overstock is more than 60 days of cover at the trailing 30-day sales rate; slow-moving means no recorded sale for at least 30 days.
 - Products without any sales history are not automatically called slow-moving; available data cannot distinguish a new item from an item that never sold.
 - The dashboard adds count cards, a candidate list, and drill-down into the existing Products list by product name. No inventory mutation, reorder recommendation, price/cost exposure, or new database migration is introduced.
-- The review also found a pre-existing dashboard exposure: Top Products returned and rendered revenue for all dashboard roles. This branch changes the API projection and UI so revenue is included only for roles allowed to view financial details.
-- Backend unit/integration tests cover the rules, branch isolation, role access, read-only behavior, legacy name matching, and top-product revenue redaction. Results remain pending until CI runs on this branch.
+- The review also found a pre-existing dashboard exposure: Top Products returned and rendered revenue for all dashboard roles. PR #26 changed the API projection and UI so revenue is included only for roles allowed to view financial details.
+- Backend unit/integration tests cover the rules, branch isolation, role access, read-only behavior, legacy name matching, and top-product revenue redaction. CI run `46700132041` passed backend tests, Electron frontend interaction tests, the frontend production build, root/backend dependency audit gates, and Windows installer/portable build and upload steps. CodeQL run `46700132052` passed.
