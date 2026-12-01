@@ -8,6 +8,7 @@ import Reports from "../../src/components/Reports";
 import { exportRowsToCsv } from "../../src/utils/exportSelectedRows";
 import Dashboard from "../../src/components/Dashboard";
 import AlertsPanel from "../../src/components/AlertsPanel";
+import Sidebar from "../../src/components/Sidebar";
 import api from "../../src/api";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -68,6 +69,58 @@ async function typeInto(element, value) {
 }
 
 async function run() {
+  await runCase("Mobile navigation uses one controlled drawer, closes on Escape, and restores focus", async () => {
+    function SidebarHarness() {
+      const [open, setOpen] = React.useState(false);
+      const [selected, setSelected] = React.useState("");
+      const close = () => {
+        setOpen(false);
+        document.querySelector('[aria-label="Open navigation"]')?.focus();
+      };
+      return (
+        <>
+          <button type="button" aria-label="Open navigation" aria-expanded={open} aria-controls="app-sidebar-nav" onClick={() => setOpen(true)}>Open navigation</button>
+          <output data-testid="drawer-state">{String(open)}</output>
+          <output data-testid="selected-page">{selected}</output>
+          <Sidebar
+            page="dashboard"
+            setPage={(page) => { setSelected(page); close(); }}
+            user={{ id: 1, username: "accessibility-test", role: "admin" }}
+            logout={async () => {}}
+            language="en"
+            mobileOpen={open}
+            onMobileOpenChange={setOpen}
+            onClose={close}
+          />
+        </>
+      );
+    }
+
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<SidebarHarness />));
+      const trigger = host.querySelector('[aria-label="Open navigation"]');
+      await click(trigger);
+      assert(trigger.getAttribute("aria-expanded") === "true", "Menu trigger did not expose its expanded state");
+      assert(host.querySelector("#app-sidebar-nav nav[aria-label='Navigation links']"), "Navigation landmark is missing");
+      assert(host.querySelector("#app-sidebar-nav").className.includes("translate-x-0"), "Controlled drawer did not open");
+      assert(host.querySelector("#app-sidebar-nav nav button") === document.activeElement, "Opening the drawer did not move focus to its first destination");
+
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      assert(host.querySelector('[data-testid="drawer-state"]').textContent === "false", "Escape did not close the drawer");
+      assert(document.activeElement === trigger, "Closing the drawer did not return focus to its trigger");
+
+      await click(trigger);
+      await click(host.querySelector("#app-sidebar-nav button[aria-label='Close navigation']"));
+      assert(host.querySelector('[data-testid="drawer-state"]').textContent === "false", "Close control did not close the drawer");
+
+      await click(trigger);
+      const customers = [...host.querySelectorAll("#app-sidebar-nav nav button")].find((button) => button.textContent.includes("Customers"));
+      await click(customers);
+      assert(host.querySelector('[data-testid="selected-page"]').textContent === "customers", "Navigation selection did not reach the page handler");
+      assert(host.querySelector('[data-testid="drawer-state"]').textContent === "false", "Selecting a destination did not close the drawer");
+    });
+  });
+
   await runCase("Saved searches save, apply, delete, and isolate by branch", async () => {
     localStorage.clear();
     let applied = "";
