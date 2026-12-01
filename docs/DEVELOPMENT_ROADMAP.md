@@ -139,15 +139,16 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 
 ### Next product-experience candidates
 
-- Saved searches for Products, Customers, and Suppliers are tracked in Phase 9 Batch 1.
-- Safe bulk actions for large product/customer/supplier lists.
+- Saved filters and safe bulk actions for large product/customer/supplier lists.
+- Audit history for high-impact financial and administrative changes.
+- Operational alerts with actionable drill-downs.
 - Better report presets and consistent export/print previews.
 
 Each next candidate requires a documented user problem, overlap check, data/security impact, acceptance criteria, and tests before implementation.
 
 ## Phase 8 — Release quality
 
-**Status: Implementation and CI gates complete; production rollout gates remain.**
+**Priority: High**
 
 - [x] Run backend test suite and frontend production build for the Phase 3 follow-up: 70/70 backend tests passed and the production build succeeded.
 - [x] Run root/backend dependency audits: both reported zero known vulnerabilities.
@@ -155,32 +156,8 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 - [x] Run CodeQL: analysis completed successfully and scanned 116 JavaScript files plus one HTML file; repository Code Scanning is not enabled, so SARIF was not stored in the alert UI.
 - [x] Verify upgrade, integrity, and backup/restore against a synthetic disposable legacy database fixture.
 - [x] Review and merge Phase 5 after CI and security checks.
-- [x] Add branch-scoped activity and audit history with full-admin authorization, safe branch ownership, bounded search/pagination, and IP omission through PR #19.
-- [x] Verify the post-PR #19 `main` commit: backend tests, frontend build, dependency audits, Windows installer/portable packaging, and CodeQL all completed successfully.
 - [ ] Rehearse legacy-data mapping on a disposable copy of the actual installed database before production rollout.
-- [ ] Complete the owner-approved production release gate; do not release without explicit approval.
 - [ ] Release only after explicit owner approval.
-
-## Phase 9 — Workflow productivity and saved views
-
-**Status: Active — Batch 1 implemented; awaiting PR review.**
-
-### Batch 1 — Saved searches for operational lists
-
-- [x] Add named saved searches to Products, Customers, and Suppliers using the existing text filters.
-- [x] Scope saved searches by authenticated user, module, and active branch.
-- [x] Keep persistence local to the current desktop/browser profile; do not add server storage or database migrations.
-- [x] Validate stored entries, cap each module at eight saved searches, and handle storage errors without blocking search.
-- [x] Add regression coverage for isolation, invalid storage, limits, duplicate-name updates, and deletion.
-- [ ] Verify save/apply/delete and branch/user switching in a real Windows/Electron session; verify Arabic RTL and English LTR.
-
-### Next candidates
-
-- Safe, permission-aware bulk actions for large product/customer/supplier lists.
-- Better report presets and consistent export/print previews.
-- Frontend interaction/E2E test infrastructure for keyboard and desktop workflows.
-
-Each batch must document the user problem, overlap check, data/security impact, acceptance criteria, tests, and rollback considerations before implementation.
 
 ## Batch completion checklist
 

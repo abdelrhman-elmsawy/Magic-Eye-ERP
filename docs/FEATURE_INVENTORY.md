@@ -19,7 +19,6 @@ Inventory derived from the route configuration, component/service names, backend
 | Installments | `Installments` | `installmentRoutes` |
 | Reports | `Reports`, charts, export buttons | `dashboardRoutes` |
 | Search | Keyboard-accessible global search in the topbar; searches products, customers, suppliers, sales, purchases, and installments, then opens and filters the matching module | Branch-scoped and role-filtered global search; dedicated product/customer/supplier endpoints; purchase search returns only non-financial identifying fields |
-| Saved searches | Named, reusable text searches in Products, Customers, and Suppliers; apply or remove from each list | Local-only persistence scoped by authenticated user, module, and active branch; stores names and query strings only; no API or database writes |
 | Alerts & notifications | Low-stock and pending-installment alerts with role-aware drill-down into the matching Products or Installments list; dismissals are isolated by user and branch | Derived from branch-scoped, resource-authorized product/installment data; no new API or financial fields added |
 | Settings | `SettingsPage`, theme/language controls | `systemRoutes` |
 | Branch metadata (incomplete) | Standalone `BranchSelector` persists a local display label | `users.branch_id` only; no branch registry or branch-scoped operational queries were found in the inspected route modules |

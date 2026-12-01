@@ -674,21 +674,21 @@ id
             />
           </div>
 
-          <SavedSearches
-            module="customers"
-            userId={user?.id}
-            branchId={branchId}
-            query={search}
-            onApply={(value) => { setSearch(value); setPage(1); }}
-            className="mt-3"
-          />
-
           <div className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-4 flex items-center gap-2 text-slate-400">
             <MessageCircle size={18} />
             Instant Contact
           </div>
 
         </div>
+
+        <SavedSearches
+          module="customers"
+          userId={user?.id}
+          branchId={branchId}
+          query={search}
+          onApply={(value) => { setSearch(value); setPage(1); }}
+          className="mt-3"
+        />
 
       </div>
 

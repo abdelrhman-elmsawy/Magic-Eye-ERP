@@ -342,16 +342,7 @@ export default function Suppliers({
           />
         </div>
 
-        <SavedSearches
-          module="suppliers"
-          userId={user?.id}
-          branchId={branchId}
-          query={search}
-          onApply={(value) => { setSearch(value); setPage(1); }}
-          className="md:col-span-2"
-        />
-
-        {adminAccess && (
+{adminAccess && (
           <button
             onClick={openAdd}
             className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
@@ -360,6 +351,15 @@ export default function Suppliers({
             Add Supplier
           </button>
         )}
+
+        <SavedSearches
+          module="suppliers"
+          userId={user?.id}
+          branchId={branchId}
+          query={search}
+          onApply={(value) => { setSearch(value); setPage(1); }}
+          className="md:col-span-2"
+        />
 
       </div>
 
