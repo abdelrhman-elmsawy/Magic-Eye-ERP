@@ -98,6 +98,52 @@ test("database statistics are restricted to the authenticated or owner-selected 
   assert.equal(deniedSwitch.response.status, 403);
 });
 
+test("settings update and reset roll back every key when one write fails", async () => {
+  db.run(
+    "INSERT INTO settings (key, value) VALUES ('company_name', 'Existing company'), ('currency', 'EUR')"
+  );
+  db.exec([
+    "CREATE TRIGGER fail_test_settings_write",
+    "BEFORE INSERT ON settings",
+    "WHEN NEW.key='phone'",
+    "BEGIN SELECT RAISE(ABORT, 'forced settings write failure'); END;"
+  ].join("\n"));
+
+  const update = await request("/settings", ownerToken, "PUT", {
+    company_name: "Partially updated company",
+    phone: "01000000000",
+    address: "New address",
+    currency: "USD",
+    theme: "light",
+    language: "en",
+    printer_width: "58mm",
+    logo: "",
+    license_key: ""
+  });
+  assert.equal(update.response.status, 500);
+  assert.equal(
+    db.get("SELECT value FROM settings WHERE key='company_name'").value,
+    "Existing company"
+  );
+  assert.equal(
+    db.get("SELECT value FROM settings WHERE key='currency'").value,
+    "EUR"
+  );
+
+  const reset = await request("/reset-settings", ownerToken, "POST");
+  assert.equal(reset.response.status, 500);
+  assert.equal(
+    db.get("SELECT value FROM settings WHERE key='company_name'").value,
+    "Existing company"
+  );
+  assert.equal(
+    db.get("SELECT value FROM settings WHERE key='currency'").value,
+    "EUR"
+  );
+
+  db.exec("DROP TRIGGER fail_test_settings_write");
+});
+
 test("full database backups, backup inventory, and global system settings are owner-only", async () => {
   for (const pathname of ["/backup", "/backups", "/settings", "/system-info"]) {
     const result = await request(pathname, adminToken);
