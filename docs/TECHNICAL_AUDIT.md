@@ -221,7 +221,7 @@ The initial snapshot above remains a historical description of the 2026-11-24 ba
 
 The current feature branch `feature/phase-10-inventory-health` proposes Inventory Health Intelligence.
 
-- A read-only, branch-scoped `GET /api/reports/inventory-health` endpoint aggregates products with sales quantities over 30/90-day windows and the latest sale date. Legacy rows with a null product ID are matched by product name only within the same branch.
+- A read-only, branch-scoped `GET /api/reports/inventory-health` endpoint aggregates products with sales quantities over 30/90-day windows and the latest sale date. It requires both Dashboard and Products resource access. Legacy rows with a null product ID are matched by product name only within the same branch.
 - Status rules are explicit: zero/negative stock is quantity <= 0; low stock is positive quantity at/below the configured product minimum; overstock is more than 60 days of cover at the trailing 30-day sales rate; slow-moving means no recorded sale for at least 30 days.
 - Products without any sales history are not automatically called slow-moving; available data cannot distinguish a new item from an item that never sold.
 - The dashboard adds count cards, a candidate list, and drill-down into the existing Products list by product name. No inventory mutation, reorder recommendation, price/cost exposure, or new database migration is introduced.
