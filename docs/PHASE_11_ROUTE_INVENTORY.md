@@ -30,7 +30,9 @@ The server mounts 12 route modules. The list below is an inventory of route decl
 - Sales and purchase write/reversal paths use immediate SQLite transactions. Installment payment delegates to the transactional payment helper. User creation uses an immediate transaction after password hashing. Legacy branch assignment backs up before its immediate transaction.
 - `/uploads` is mounted as an Express static directory without route-level authentication. No upload route or multipart middleware was found in the route modules inspected. The full renderer and persisted-setting reference trace is still required before changing this compatibility surface.
 - The standalone `backend/middleware/logger.js` is not imported by `backend/server.js`; the active server uses its own inline finish-event logger. Do not modify the unused middleware as though it were the active request logger.
-- `GET /api/system/backup` creates a backup (a state-changing operation on a GET route). The owner-only restriction exists; frontend callers and compatibility need to be traced before changing the method.
+- `GET /api/system/backup` creates a backup (a state-changing operation on a GET route). The owner-only restriction exists; no frontend caller was found in the Settings screen reviewed. Keep the method compatibility question open until the full app call-site search is completed.
+- The backup inventory initially resolved its directory independently from the database backup helper. This is fixed on the Phase 11 branch: both now use the canonical directory derived from the actual SQLite path, with a regression test where `APP_DATA_DIR` and `DB_FILE` differ.
+- Owner settings update and reset previously wrote multiple keys without a transaction. Both now use one immediate transaction, with injected-failure rollback coverage.
 
 ## Remaining route-audit checks
 
