@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Wallet,
   TrendingUp,
@@ -13,6 +14,7 @@ import {
 import api from "../api";
 import { num } from "../utils/numbers";
 import { money } from "../utils/money";
+import { canViewFinancialDetails } from "../utils/permissions";
 import { formatDate, todayDate } from "../utils/dates";
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
@@ -28,12 +30,15 @@ export default function Dashboard({
   products = [],
   purchases = [],
   installments = [],
-  user
+  user,
+  branchId = null
 }) {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState(null);
   const [trend, setTrend] = useState([]);
   const [topProducts, setTopProducts] = useState(null);
   const [lowStock, setLowStock] = useState(null);
+  const [inventoryHealth, setInventoryHealth] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
 
   useEffect(() => {
@@ -44,7 +49,8 @@ export default function Dashboard({
         api.get("/reports/stats", { signal: controller.signal }),
         api.get("/reports/chart", { signal: controller.signal }),
         api.get("/reports/top-products", { signal: controller.signal }),
-        api.get("/reports/low-stock", { signal: controller.signal })
+        api.get("/reports/low-stock", { signal: controller.signal }),
+        api.get("/reports/inventory-health", { signal: controller.signal })
       ]);
 
       if (controller.signal.aborted) return;
@@ -62,13 +68,18 @@ export default function Dashboard({
       const lowRows = unwrapList(results[3]);
       if (lowRows) setLowStock(lowRows);
 
+      if (results[4].status === "fulfilled") {
+        const payload = results[4].value?.data?.data;
+        if (payload && typeof payload === "object") setInventoryHealth(payload);
+      }
+
       setSummaryLoading(false);
     }
 
     loadDashboardData();
 
     return () => controller.abort();
-  }, []);
+  }, [branchId, user?.id, user?.role]);
 
   const canViewProfit = [
     "admin",
@@ -124,19 +135,37 @@ export default function Dashboard({
     const totals = new Map();
     sales.forEach((item) => {
       const name = item.product_name || "Unknown";
-      const current = totals.get(name) || { product_name: name, qty: 0, revenue: 0 };
+      const current = totals.get(name) || { product_name: name, qty: 0 };
       current.qty += num(item.quantity);
-      current.revenue += num(item.total);
+      if (canViewProfit) current.revenue = (current.revenue || 0) + num(item.total);
       totals.set(name, current);
     });
     return [...totals.values()].sort((a, b) => b.qty - a.qty).slice(0, 5);
-  }, [sales]);
+  }, [sales, canViewProfit]);
 
   const visibleTopProducts = (topProducts || fallbackTopProducts).slice(0, 5);
   const visibleLowStock = (lowStock || products
     .filter((item) => num(item.quantity) <= num(item.min_quantity ?? 3))
     .sort((a, b) => num(a.quantity) - num(b.quantity))
   ).slice(0, 6);
+
+  const inventorySummary = inventoryHealth?.summary || null;
+  const inventoryItems = inventoryHealth?.items || [];
+  const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+
+  const inventoryStatusLabels = {
+    zero_stock: isArabic ? "نفد المخزون" : "Zero / negative stock",
+    low_stock: isArabic ? "مخزون منخفض" : "Low stock",
+    overstock: isArabic ? "مخزون زائد" : "Overstock",
+    slow_moving: isArabic ? "بطيء الحركة" : "Slow moving"
+  };
+
+  function openInventoryProduct(item) {
+    if (!item?.name) return;
+    navigate("/products", {
+      state: { globalSearchQuery: item.name }
+    });
+  }
 
   const peakRevenue = Math.max(1, ...trend.map((item) => num(item.revenue)));
 
@@ -183,6 +212,118 @@ export default function Dashboard({
           />
         ))}
       </div>
+
+      <section className="app-surface app-section" aria-labelledby="inventory-health-heading">
+        <div className="app-section-heading">
+          <div>
+            <h2 id="inventory-health-heading" className="app-section-title">
+              {isArabic ? "صحة المخزون" : "Inventory health"}
+            </h2>
+            <p className="app-section-description">
+              {isArabic
+                ? "مؤشرات تشغيلية مبنية على رصيد المخزون وحركة البيع الفعلية"
+                : "Operational signals based on on-hand stock and recorded sales"}
+            </p>
+          </div>
+          <span className="text-xs text-slate-400">
+            {inventoryHealth?.asOfDate || (isArabic ? "جارٍ التحميل" : "Loading")}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
+          {[
+            {
+              key: "zeroStockProducts",
+              label: isArabic ? "نفد المخزون" : "Zero stock",
+              value: inventorySummary?.zeroStockProducts
+            },
+            {
+              key: "lowStockProducts",
+              label: isArabic ? "مخزون منخفض" : "Low stock",
+              value: inventorySummary?.lowStockProducts
+            },
+            {
+              key: "overstockProducts",
+              label: isArabic ? "مخزون زائد" : "Overstock",
+              value: inventorySummary?.overstockProducts
+            },
+            {
+              key: "slowMovingProducts",
+              label: isArabic ? "بطيء الحركة" : "Slow moving",
+              value: inventorySummary?.slowMovingProducts
+            }
+          ].map((metric) => (
+            <div key={metric.key} className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <p className="text-xs text-slate-400">{metric.label}</p>
+              <p className="mt-1 text-2xl font-bold app-number">
+                {metric.value === undefined ? "—" : metric.value.toLocaleString()}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {inventoryItems.length === 0 ? (
+          <div className="app-empty-state">
+            {summaryLoading
+              ? (isArabic ? "جارٍ تحليل حركة المخزون..." : "Analyzing inventory movement…")
+              : (isArabic ? "لا توجد أصناف تحتاج إلى متابعة وفق القواعد الحالية." : "No products currently match the inventory attention rules.")}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="app-data-table min-w-[720px]">
+              <thead>
+                <tr>
+                  <th>{isArabic ? "المنتج" : "Product"}</th>
+                  <th>{isArabic ? "الحالة" : "Status"}</th>
+                  <th>{isArabic ? "المتاح" : "On hand"}</th>
+                  <th>{isArabic ? "المباع آخر 30 يومًا" : "Sold · 30 days"}</th>
+                  <th>{isArabic ? "مؤشر الحركة" : "Movement signal"}</th>
+                  <th>{isArabic ? "إجراء" : "Action"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inventoryItems.slice(0, 10).map((item) => (
+                  <tr key={item.id}>
+                    <td className="font-semibold">{item.name}</td>
+                    <td>
+                      <span className="rounded-lg bg-white/5 px-2 py-1 text-xs">
+                        {inventoryStatusLabels[item.status] || item.status}
+                      </span>
+                    </td>
+                    <td className="app-number">{num(item.quantity)}</td>
+                    <td className="app-number">{num(item.unitsSold30)}</td>
+                    <td className="text-sm text-slate-400">
+                      {item.status === "overstock"
+                        ? (isArabic ? `تغطية ${item.stockCoverageDays} يومًا` : `${item.stockCoverageDays} days cover`)
+                        : item.status === "slow_moving"
+                          ? (isArabic ? `آخر بيع منذ ${item.daysSinceLastSale} يومًا` : `Last sale ${item.daysSinceLastSale} days ago`)
+                          : item.status === "low_stock"
+                            ? (isArabic ? `الحد الأدنى ${item.minQuantity}` : `Minimum ${item.minQuantity}`)
+                            : (isArabic ? "لا توجد وحدات متاحة" : "No units available")}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => openInventoryProduct(item)}
+                        className="text-sm font-semibold text-indigo-300 hover:text-indigo-200"
+                        aria-label={isArabic ? `فتح ${item.name} في المنتجات` : `Open ${item.name} in Products`}
+                      >
+                        {isArabic ? "فتح المنتج" : "Open product"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <p className="mt-4 text-xs text-slate-500">
+          {isArabic
+            ? "القواعد: المخزون المنخفض عند بلوغ الحد الأدنى المحدد؛ المخزون الزائد عند تغطية تتجاوز 60 يومًا وفق مبيعات آخر 30 يومًا؛ وبطيء الحركة عند مرور 30 يومًا على آخر بيع. الأصناف بلا سجل بيع لا تُصنّف تلقائيًا."
+            : "Rules: low stock means at/below the configured minimum; overstock means more than 60 days of cover at the trailing 30-day sales rate; slow-moving means no recorded sale for at least 30 days. Items with no sales history are not automatically classified."}
+        </p>
+      </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_0.9fr] gap-5">
         <section className="app-surface app-section">
@@ -309,7 +450,7 @@ export default function Dashboard({
                       <p className="app-list-secondary">{num(item.qty)} units sold</p>
                     </div>
                   </div>
-                  <span className="app-number text-sm">{money(item.revenue)}</span>
+                  {canViewProfit && <span className="app-number text-sm">{money(item.revenue)}</span>}
                 </div>
               ))}
             </div>
