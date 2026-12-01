@@ -54,6 +54,7 @@ function addContract({ customer, total, paid, remaining, branchId = 1 }) {
 const validActiveId = addContract({ customer: "Valid active", total: 1000, paid: 250, remaining: 750 });
 addContract({ customer: "Valid settled", total: 500, paid: 500, remaining: 0 });
 const inconsistentId = addContract({ customer: "Inconsistent", total: 100, paid: 20, remaining: 70 });
+addContract({ customer: "Missing balance", total: null, paid: 0, remaining: 0 });
 addContract({ customer: "Other branch", total: 900, paid: 0, remaining: 900, branchId: 2 });
 
 const app = express();
@@ -87,10 +88,10 @@ test("collections summary counts only cent-reconciled active and settled contrac
   assert.equal(result.response.status, 200, JSON.stringify(result.body));
   assert.equal(result.body.data.available, true);
   assert.deepEqual(result.body.data.contracts, {
-    total: 3,
+    total: 4,
     active: 1,
     settled: 1,
-    inconsistent: 1
+    inconsistent: 2
   });
   assert.deepEqual(result.body.data.balances, {
     paidToDate: 750,
@@ -112,10 +113,10 @@ test("non-financial roles receive counts but not contract balance totals", async
   const result = await get("/collections", "staff");
   assert.equal(result.response.status, 200);
   assert.deepEqual(result.body.data.contracts, {
-    total: 3,
+    total: 4,
     active: 1,
     settled: 1,
-    inconsistent: 1
+    inconsistent: 2
   });
   assert.equal(result.body.data.balances, null);
 });

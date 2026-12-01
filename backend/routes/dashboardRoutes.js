@@ -539,7 +539,12 @@ router.get(
       }
 
       const validBalance = `
-        remaining >= 0
+        total IS NOT NULL
+        AND paid IS NOT NULL
+        AND remaining IS NOT NULL
+        AND total >= 0
+        AND paid >= 0
+        AND remaining >= 0
         AND CAST(ROUND(total * 100) AS INTEGER) =
             CAST(ROUND(paid * 100) AS INTEGER) +
             CAST(ROUND(remaining * 100) AS INTEGER)
@@ -550,7 +555,12 @@ router.get(
           SUM(CASE WHEN remaining > 0 AND ${validBalance} THEN 1 ELSE 0 END) AS activeContracts,
           SUM(CASE WHEN remaining = 0 AND ${validBalance} THEN 1 ELSE 0 END) AS settledContracts,
           SUM(CASE
-            WHEN remaining < 0
+            WHEN total IS NULL
+              OR paid IS NULL
+              OR remaining IS NULL
+              OR total < 0
+              OR paid < 0
+              OR remaining < 0
               OR CAST(ROUND(total * 100) AS INTEGER) <>
                  CAST(ROUND(paid * 100) AS INTEGER) + CAST(ROUND(remaining * 100) AS INTEGER)
             THEN 1 ELSE 0
