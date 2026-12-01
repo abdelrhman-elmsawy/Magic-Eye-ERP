@@ -42,6 +42,7 @@ export default function Suppliers({
   initialSearch = "",
   branchId = null
 }) {
+  const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   // Keep the frontend action gate aligned with backend operations-admin access.
   const adminAccess = isOperationsAdmin(user?.role);
   const canViewFinancial = canViewFinancialDetails(user?.role);
@@ -425,7 +426,7 @@ export default function Suppliers({
 
           <thead className="bg-white/5 text-left">
             <tr>
-              {canExportSuppliers && <th className="p-4">Select</th>}
+              {canExportSuppliers && <th className="p-4">{isArabic ? "تحديد" : "Select"}</th>}
               <th className="p-4">Name</th>
               <th className="p-4">Phone</th>
               <th className="p-4">Company</th>
@@ -460,7 +461,7 @@ export default function Suppliers({
                           type="checkbox"
                           checked={selectedIds.includes(String(item.id))}
                           onChange={() => toggleRowSelection(item.id)}
-                          aria-label={`Select supplier ${item.name}`}
+                          aria-label={isArabic ? `تحديد المورد ${item.name}` : `Select supplier ${item.name}`}
                         />
                       </td>
                     )}
