@@ -176,7 +176,7 @@ export default function GlobalSearch({ language = "en", onSelect }) {
   return (
     <div ref={containerRef} className="relative min-w-0">
       <div className="relative">
-        <Search size={16} className="absolute left-3 top-3.5 text-slate-400 pointer-events-none" />
+        <Search size={16} className={`absolute ${isArabic ? "right-3" : "left-3"} top-3.5 text-slate-400 pointer-events-none`} />
         <input
           ref={inputRef}
           value={query}
@@ -191,9 +191,11 @@ export default function GlobalSearch({ language = "en", onSelect }) {
           aria-autocomplete="list"
           aria-controls="global-search-results"
           aria-expanded={open && query.trim().length >= 2}
+          aria-haspopup="listbox"
+          aria-activedescendant={results[activeIndex]?.id}
           role="combobox"
           autoComplete="off"
-          className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+          className={`w-full h-11 rounded-2xl bg-slate-900 border border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 ${isArabic ? "pr-10 pl-4 text-right" : "pl-10 pr-10 text-left"}`}
         />
         {query && (
           <button
@@ -205,7 +207,7 @@ export default function GlobalSearch({ language = "en", onSelect }) {
               inputRef.current?.focus();
             }}
             aria-label={isArabic ? "مسح البحث" : "Clear search"}
-            className="absolute right-3 top-3 text-slate-400 hover:text-white"
+            className={`absolute ${isArabic ? "left-3" : "right-3"} top-3 text-slate-400 hover:text-white`}
           >
             <X size={15} />
           </button>
@@ -229,12 +231,14 @@ export default function GlobalSearch({ language = "en", onSelect }) {
               {results.map((result, index) => (
                 <button
                   key={result.id}
+                  id={result.id}
                   type="button"
                   role="option"
                   aria-selected={index === activeIndex}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => selectResult(result)}
-                  className={`w-full rounded-xl px-3 py-2.5 text-left flex items-center gap-3 transition ${index === activeIndex ? "bg-indigo-600/20" : "hover:bg-white/5"}`}
+                  style={{ textAlign: isArabic ? "right" : "left" }}
+                  className={`w-full rounded-xl px-3 py-2.5 flex items-center gap-3 transition ${index === activeIndex ? "bg-indigo-600/20" : "hover:bg-white/5"}`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
@@ -247,7 +251,7 @@ export default function GlobalSearch({ language = "en", onSelect }) {
                       <span className="block mt-1 text-xs text-slate-400 truncate">{result.detail}</span>
                     )}
                   </span>
-                  <ChevronRight size={15} className="shrink-0 text-slate-500" />
+                  <ChevronRight size={15} className={`shrink-0 text-slate-500 ${isArabic ? "-scale-x-100" : ""}`} />
                 </button>
               ))}
             </div>
@@ -265,7 +269,7 @@ export default function GlobalSearch({ language = "en", onSelect }) {
       )}
 
       <div className="mt-1 hidden xl:flex items-center justify-center gap-1 text-[10px] text-slate-500">
-        <kbd className="rounded border border-white/10 px-1.5 py-0.5">Ctrl</kbd>
+        <kbd className="rounded border border-white/10 px-1.5 py-0.5">{isArabic ? "Ctrl/Cmd" : "Ctrl / Cmd"}</kbd>
         <span>+</span>
         <kbd className="rounded border border-white/10 px-1.5 py-0.5">K</kbd>
         <span>{isArabic ? "للبحث السريع" : "to search"}</span>
