@@ -58,7 +58,8 @@ export default function Sales({
   sales = [],
   user,
   onDelete,
-  onPrint
+  onPrint,
+  initialSearch = ""
 }) {
   const role = String(user?.role || "").trim().toLowerCase();
   const isFullAdmin = isAdmin(role);
@@ -66,7 +67,11 @@ export default function Sales({
   const canViewProfit = canViewFinancialDetails(role);
 
   const [search, setSearch] =
-    useState("");
+    useState(initialSearch);
+
+  useEffect(() => {
+    setSearch(initialSearch);
+  }, [initialSearch]);
 
   const [filter, setFilter] =
     useState("all");
