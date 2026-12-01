@@ -34,14 +34,19 @@ export default function Suppliers({
   addSupplier,
   updateSupplier,
   deleteSupplier,
-  user
+  user,
+  initialSearch = ""
 }) {
   // Keep the frontend action gate aligned with backend operations-admin access.
   const adminAccess = isOperationsAdmin(user?.role);
   const canViewFinancial = canViewFinancialDetails(user?.role);
 
   const [search, setSearch] =
-    useState("");
+    useState(initialSearch);
+
+  useEffect(() => {
+    setSearch(initialSearch);
+  }, [initialSearch]);
 
   const [page, setPage] =
     useState(1);
