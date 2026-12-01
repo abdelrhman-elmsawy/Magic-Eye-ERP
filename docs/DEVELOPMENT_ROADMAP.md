@@ -109,7 +109,7 @@ Work in small batches. Each batch must have a bounded scope, tests appropriate t
 - [x] Add a bounded backend child-process supervisor with delayed restart attempts, health-confirmed retry-budget reset, and graceful-to-forced shutdown.
 - [ ] Validate file dialogs, printing, export, backup location, and update-over-existing-install behavior.
 - [x] Keep the preload surface read-only and minimal; no renderer-to-main IPC is exposed.
-- [x] Add deterministic lifecycle regression tests for unexpected exit, non-overlapping restart, retry exhaustion, graceful shutdown, and forced termination.
+- [x] Add deterministic lifecycle regression tests for startup health recovery, bounded health-check exhaustion, unexpected exit, non-overlapping restart, retry exhaustion, graceful shutdown, and forced termination.
 
 ## Phase 7 — Product experience and new capabilities
 
