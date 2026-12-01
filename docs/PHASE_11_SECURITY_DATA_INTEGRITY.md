@@ -64,7 +64,7 @@ This phase is evidence-led. A finding is not a defect until the relevant route, 
 - The dedicated `backend/middleware/logger.js` appears separate from the inline request logger in `backend/server.js`; usage must be established before modifying it.
 - Existing tests already cover key sale/purchase rollback, branch isolation, role access, backup integrity, and user identity cases. Phase 11 should extend these tests only where the route/data review identifies a real gap.
 
-## Progress
+## Progress (updated after PR #30 merge)
 
 - [x] Create isolated Phase 11 branch from the verified Phase 10 mainline commit.
 - [x] Build the initial mounted-route inventory for all 12 API modules and record visible middleware, static mounts, and follow-up checks in `docs/PHASE_11_ROUTE_INVENTORY.md`.
@@ -75,7 +75,8 @@ This phase is evidence-led. A finding is not a defect until the relevant route, 
 - [x] Make multi-key system settings updates and reset atomic using an immediate SQLite transaction; add injected-failure tests proving partial writes roll back.
 - [x] Attribute known-account login success/failure, disabled-account, password-change, and logout events to the authenticated user's branch so the branch-scoped activity audit can display them; add tests for branch attribution and cookie security attributes.
 - [ ] Complete backup/recovery and logging/privacy review.
-- [ ] Implement confirmed fixes and verify all release gates.
+- [x] Merge the confirmed backup-directory, atomic-settings, and branch-attributed authentication-audit fixes through PR #30; backend tests, Electron interaction tests, frontend build, dependency audits, CodeQL, and Windows installer/portable packaging passed on the final PR head.
+- [ ] Complete the remaining manual Windows install/upgrade, printer, file-dialog, backup/recovery, and disposable-database checks before production rollout.
 
 
 ## Confirmed findings and fixes in progress
@@ -92,11 +93,11 @@ The owner-only settings update and reset endpoints iterated over multiple key/va
 
 **Fix:** persist the complete settings object in one immediate SQLite transaction. An injected SQLite trigger fails a middle write and verifies that both update and reset preserve the complete pre-request settings state.
 
-These fixes are committed on the Phase 11 branch; automated CI verification is pending.
+These fixes were merged to main through PR #30 on 2026-12-01. The PR's automated test/build, dependency audit, CodeQL, Electron interaction, and Windows packaging gates passed on its final head.
 
 
 ### Authentication events were missing from branch-scoped activity history
 
-The authentication route called the shared activity logger without the user's branch ID for successful logins, known-user failures, password changes, and logout. The activity endpoint intentionally filters by `branch_id`, so those events were stored globally with no branch and omitted from the branch activity view.
+Before PR #30, the authentication route called the shared activity logger without the user's branch ID for successful logins, known-user failures, password changes, and logout. The activity endpoint intentionally filters by `branch_id`, so those events were stored globally with no branch and omitted from the branch activity view.
 
-**Fix:** pass the database-backed user's branch ID to the logger for events where the account is known. Unknown/ambiguous usernames remain unassigned rather than guessing a branch. Regression tests assert that successful and failed known-account logins are attributed to the account's branch; the login test also guards the existing HttpOnly/SameSite=Strict cookie attributes.
+**Fix (merged in PR #30):** pass the database-backed user's branch ID to the logger for events where the account is known. Unknown/ambiguous usernames remain unassigned rather than guessing a branch. Regression tests assert that successful and failed known-account logins are attributed to the account's branch; the login test also guards the existing HttpOnly/SameSite=Strict cookie attributes.
