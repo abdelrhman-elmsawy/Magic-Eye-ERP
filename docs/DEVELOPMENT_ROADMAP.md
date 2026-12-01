@@ -163,7 +163,7 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ## Phase 9 — Workflow productivity and saved views
 
-**Status: Active — Batches 1–3 merged through PRs #20, #21, and #23; Batch 4, desktop verification, and final security/regression review remain open.**
+**Status: Active — Batches 1–4 merged through PRs #20, #21, #23, and #24; Windows/Electron manual verification and final security/regression review remain open.**
 
 ### Batch 1 — Saved searches for operational lists
 
@@ -201,18 +201,18 @@ Each next candidate requires a documented user problem, overlap check, data/secu
 
 ### Batch 4 — Frontend interaction and desktop regression coverage
 
-**In progress on `feature/phase-9-frontend-regression`: an Electron-based renderer test runner and initial interaction cases have been added; CI execution and review are pending.**
+**Merged through PR #24 on 2026-12-01 after successful CI, CodeQL, Electron interaction tests, and Windows installer/portable packaging.**
 
-- [ ] Establish a maintained frontend interaction test runner compatible with the current Vite/React setup and committed lockfile.
-- [ ] Add interaction coverage for saved searches, bulk selection/export, report filters, keyboard navigation, and role-aware controls.
-- [ ] Add repeatable desktop smoke-test steps for branch/user switching and Arabic RTL/English LTR.
-- [ ] Keep end-to-end tests isolated from production databases and real user data.
+- [x] Establish a maintained frontend interaction test runner compatible with the current Vite/React setup and committed lockfile.
+- [x] Add interaction coverage for saved searches, bulk selection/export, report filters, keyboard navigation, and role-aware report controls.
+- [x] Add repeatable desktop smoke-test steps for branch/user switching and Arabic RTL/English LTR in the Phase 9 desktop verification checklist.
+- [x] Keep end-to-end tests isolated from production databases and real user data using a synthetic in-memory search fixture and a dedicated Electron test profile.
 
 ### Phase 9 exit criteria
 
-- [x] PR #21 and reporting PR #23 passed required CI and were merged through normal review on 2026-12-01.
+- [x] PRs #21, #23, and #24 passed required CI and were merged through normal review on 2026-12-01; PR #24 also passed CodeQL, all six Electron interaction cases, and Windows installer/portable packaging.
 - [ ] Windows/Electron manual verification is recorded for all four batches.
-- [ ] Frontend interaction coverage exists for the critical workflows above.
+- [x] Frontend interaction coverage exists for the critical workflows above and passes in the Windows Electron CI runner.
 - [ ] No unresolved high-severity regression or role/branch data exposure remains.
 
 Each batch must document the user problem, overlap check, data/security impact, acceptance criteria, tests, and rollback considerations before implementation.
