@@ -2,11 +2,11 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 is being developed on `feature/phase-12-accessibility-ui-consistency`.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 is being completed on `feature/phase-12-complete` after the app-shell navigation foundation merged through PR #31.
 
 ## Delivery model
 
-Work in small batches. Each batch must have a bounded scope, tests appropriate to the change, a reviewed diff, and updated documentation. Preserve current user databases and never reset or replace production data.
+Deliver each numbered phase as one consolidated pull request. Engineering work may be internally sequenced, but do not present partial batches as phase completion or ask the user to approve each internal step. Preserve current user databases and never reset or replace production data.
 
 ## Phase 0 — Repository intelligence and baseline
 
@@ -302,19 +302,18 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 
 ## Phase 12 — Desktop usability, accessibility, and UI consistency
 
-**Status: Active — isolated branch `feature/phase-12-accessibility-ui-consistency`, based on the merged Phase 11 mainline.**
+**Status: Completion in progress on the single consolidated PR from `feature/phase-12-complete`. PR #31 already merged the app-shell navigation foundation; this completion PR closes the remaining dialog, feedback, theme, and RTL/LTR scope before Phase 13 starts.**
 
-Phase 12 improves daily desktop usability while preserving existing business rules, role policy, branch isolation, and the established product identity. Scope and acceptance criteria: `docs/PHASE_12_DESKTOP_USABILITY_ACCESSIBILITY.md`.
-
-### Batch 1 — App-shell accessibility and navigation ownership
-
-- [ ] Consolidate mobile sidebar state so MainLayout and Sidebar do not maintain competing drawer state/overlays.
-- [ ] Add accessible menu labels/state, Escape-to-close, and predictable focus behavior.
-- [ ] Add a skip-to-main-content link and a stable main landmark.
-- [ ] Extend Electron interaction coverage for menu open/close, Escape, navigation selection, and skip-link target.
-- [ ] Verify desktop navigation, Arabic RTL, English LTR, and narrow-window behavior.
+- [x] Consolidate mobile navigation ownership, accessible menu state, keyboard focus, Escape behavior, and skip-to-main-content.
+- [x] Add semantic invoice dialogs with accessible names, focus entry/containment, Escape close, and focus restoration.
+- [x] Add accessible live-region announcements and named dismiss controls for toast feedback.
+- [x] Improve shared focus, invalid, disabled, reduced-motion, responsive dialog, and logical-direction styling.
+- [x] Add Electron regression tests for app-shell navigation, invoice dialogs, and toast feedback.
+- [ ] Pass all required automated CI gates on the final consolidated PR head.
+- [ ] Record manual Windows display-scaling, keyboard-only, screen-reader, RTL/LTR, printer, and file-dialog verification.
 
 ### Carry-over gates
 
-- Phase 11 manual Windows installation/upgrade, printer, file-dialog, backup/recovery, and remaining route/security reviews remain open and must not be represented as completed by Phase 12.
-- Phase 9 manual Windows/Electron verification remains open as recorded above.
+- Phase 11 manual installation/upgrade, printer, file-dialog, backup/recovery, and detailed route/security reviews remain open.
+- Phase 9 manual Windows/Electron verification remains open.
+- Phase 12 completion does not waive any earlier phase's manual release gate.

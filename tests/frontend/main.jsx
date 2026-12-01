@@ -10,6 +10,9 @@ import Dashboard from "../../src/components/Dashboard";
 import AlertsPanel from "../../src/components/AlertsPanel";
 import Sidebar from "../../src/components/Sidebar";
 import SkipLink from "../../src/components/ui/SkipLink";
+import InvoiceModal from "../../src/components/InvoiceModal";
+import ThermalInvoice from "../../src/components/ThermalInvoice";
+import { ToastProvider, useToast } from "../../src/context/ToastContext";
 import api from "../../src/api";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
@@ -70,6 +73,88 @@ async function typeInto(element, value) {
 }
 
 async function run() {
+  await runCase("Invoice dialog exposes semantics, contains keyboard focus, closes on Escape, and restores focus", async () => {
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open invoice</button>
+          {open && <InvoiceModal invoice={{ id: 17, customer: "Dialog fixture", product: "Widget", qty: 1, price: 25, total: 25 }} onClose={() => setOpen(false)} />}
+        </>
+      );
+    }
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<Harness />));
+      const trigger = host.querySelector("button");
+      trigger.focus();
+      await click(trigger);
+      const dialog = host.querySelector('[role="dialog"]');
+      assert(dialog?.getAttribute("aria-modal") === "true", "Invoice preview is not exposed as a modal dialog");
+      assert(dialog?.getAttribute("aria-labelledby"), "Invoice dialog has no accessible name");
+      const controls = [...dialog.querySelectorAll("button:not([disabled])")];
+      assert(controls.length >= 3, "Invoice dialog action controls are missing");
+      assert(document.activeElement === controls[0], "Invoice dialog did not move focus to its first control");
+      controls[0].focus();
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true })));
+      assert(document.activeElement === controls[controls.length - 1], "Shift+Tab did not wrap within the invoice dialog");
+      controls[controls.length - 1].focus();
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
+      assert(document.activeElement === controls[0], "Tab did not wrap within the invoice dialog");
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      assert(!host.querySelector('[role="dialog"]'), "Escape did not close the invoice dialog");
+      assert(document.activeElement === trigger, "Invoice dialog did not restore focus to its opener");
+    });
+  });
+
+  await runCase("Thermal invoice dialog follows the same accessible keyboard lifecycle", async () => {
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open thermal invoice</button>
+          <ThermalInvoice open={open} invoice={{ id: 18, customer: "Thermal fixture", items: [{ name: "Widget", qty: 1, price: 25 }], total: 25 }} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<Harness />));
+      const trigger = host.querySelector("button");
+      trigger.focus();
+      await click(trigger);
+      const dialog = host.querySelector('[role="dialog"]');
+      assert(dialog?.getAttribute("aria-modal") === "true", "Thermal invoice is not exposed as a modal dialog");
+      assert(dialog?.getAttribute("aria-labelledby"), "Thermal invoice dialog has no accessible name");
+      const controls = [...dialog.querySelectorAll("button:not([disabled])")];
+      assert(controls.length >= 2 && document.activeElement === controls[0], "Thermal dialog did not focus its first control");
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      assert(!host.querySelector('[role="dialog"]'), "Escape did not close the thermal invoice dialog");
+      assert(document.activeElement === trigger, "Thermal dialog did not restore focus to its opener");
+    });
+  });
+
+  await runCase("Toast feedback announces status and errors and names the dismiss action", async () => {
+    function Harness() {
+      const toast = useToast();
+      return (
+        <>
+          <button type="button" onClick={() => toast.success("Saved fixture")}>Show success</button>
+          <button type="button" onClick={() => toast.error("Failed fixture")}>Show error</button>
+        </>
+      );
+    }
+    await withRoot(async (root, host) => {
+      await act(async () => root.render(<ToastProvider><Harness /></ToastProvider>));
+      await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Show success")));
+      await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Show error")));
+      assert(host.querySelector('[role="status"][aria-live="polite"]')?.textContent.includes("Saved fixture"), "Success toast is not announced politely");
+      assert(host.querySelector('[role="alert"][aria-live="assertive"]')?.textContent.includes("Failed fixture"), "Error toast is not announced assertively");
+      const dismiss = host.querySelector('button[aria-label="Dismiss notification"]');
+      assert(dismiss, "Toast dismiss control has no accessible name");
+      await click(dismiss);
+      assert(!host.querySelector('[role="alert"]'), "Dismiss action did not remove its notification");
+    });
+  });
+
   await runCase("Skip link targets the stable main-content landmark", async () => {
     await withRoot(async (root, host) => {
       await act(async () => root.render(

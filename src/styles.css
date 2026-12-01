@@ -903,3 +903,88 @@ html[dir="rtl"] .app-sidebar-position.-translate-x-full { transform: translateX(
     transition: none;
   }
 }
+
+
+/* Phase 12 — shared dialog, form feedback, and logical-direction surfaces */
+.app-dialog-backdrop {
+  overscroll-behavior: contain;
+}
+
+.app-dialog-panel {
+  max-inline-size: min(100%, 42rem);
+  max-block-size: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.app-dialog-panel:focus {
+  outline: none;
+}
+
+.app-toast-region {
+  inset-inline-start: 1rem;
+  inset-inline-end: 1rem;
+  inline-size: auto;
+  max-inline-size: calc(100vw - 2rem);
+  pointer-events: none;
+}
+
+.app-toast-region > * {
+  pointer-events: auto;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
+@media (min-width: 768px) {
+  .app-toast-region {
+    inset-inline-start: auto;
+    inline-size: min(22.5rem, calc(100vw - 2rem));
+  }
+}
+
+@media (max-width: 640px) {
+  .app-dialog-backdrop {
+    align-items: flex-end;
+    padding: 0.5rem;
+  }
+
+  .app-dialog-panel {
+    inline-size: 100%;
+    max-block-size: calc(100dvh - 1rem);
+    border-end-start-radius: 1rem;
+    border-end-end-radius: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dialog-backdrop,
+  .app-dialog-panel,
+  .app-toast-region {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}

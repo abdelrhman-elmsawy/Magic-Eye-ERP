@@ -1,30 +1,4 @@
 import {
-  useEffect
-} from "react";
-
-import {
-  FileDown,
-  Printer,
-  X,
-  Receipt,
-  CalendarDays,
-  Package,
-  Hash,
-  User,
-  Phone,
-  CheckCircle2
-} from "lucide-react";
-
-import {
-  exportInvoicePDF
-} from "../services/invoiceService";
-
-/* =====================================
-   COMPONENT
-===================================== */
-
-import { useEffect } from "react";
-import {
   FileDown,
   Printer,
   X,
@@ -38,12 +12,9 @@ import {
 } from "lucide-react";
 
 import { exportInvoicePDF } from "../services/invoiceService";
-import { money } from "../utils/money"; // Centralized money
-import { safeText } from "../utils/strings"; // Centralized safeText
-
-/* =====================================
-   COMPONENT
-===================================== */
+import { money } from "../utils/money";
+import { safeText } from "../utils/strings";
+import useAccessibleDialog from "../hooks/useAccessibleDialog";
 
 export default function InvoiceModal({
   invoice,
@@ -51,27 +22,7 @@ export default function InvoiceModal({
   company =
     "Magic Eye ERP"
 }) {
-  useEffect(() => {
-    function esc(e) {
-      if (
-        e.key ===
-        "Escape"
-      ) {
-        onClose?.();
-      }
-    }
-
-    window.addEventListener(
-      "keydown",
-      esc
-    );
-
-    return () =>
-      window.removeEventListener(
-        "keydown",
-        esc
-      );
-  }, [onClose]);
+  const { dialogRef, titleId } = useAccessibleDialog(Boolean(invoice), onClose);
 
   if (!invoice)
     return null;
@@ -112,11 +63,16 @@ export default function InvoiceModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="app-dialog-backdrop fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
-      <div
-        className="card glow w-full max-w-[620px] p-6 max-h-[95vh] overflow-y-auto"
+      <section
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="app-dialog-panel card glow w-full max-w-[620px] p-6 max-h-[95vh] overflow-y-auto"
         onClick={(e) =>
           e.stopPropagation()
         }
@@ -135,7 +91,7 @@ export default function InvoiceModal({
             </div>
 
             <div>
-              <h2 className="text-3xl font-bold">
+              <h2 id={titleId} className="text-3xl font-bold">
                 {company}
               </h2>
 
@@ -147,6 +103,8 @@ export default function InvoiceModal({
           </div>
 
           <button
+            type="button"
+            aria-label="Close invoice dialog"
             className="gray-btn w-11 h-11 !p-0"
             onClick={onClose}
           >
@@ -254,6 +212,7 @@ export default function InvoiceModal({
         <div className="grid gap-3 mt-6">
 
           <button
+            type="button"
             className="primary-btn"
             onClick={() =>
               exportInvoicePDF(
@@ -266,6 +225,7 @@ export default function InvoiceModal({
           </button>
 
           <button
+            type="button"
             className="success-btn"
             onClick={
               printInvoice
@@ -276,6 +236,7 @@ export default function InvoiceModal({
           </button>
 
           <button
+            type="button"
             className="gray-btn"
             onClick={onClose}
           >
@@ -284,7 +245,7 @@ export default function InvoiceModal({
 
         </div>
 
-      </div>
+      </section>
     </div>
   );
 }
