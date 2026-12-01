@@ -29,6 +29,7 @@ import {
 } from "../context/ToastContext";
 
 import Sidebar from "../components/Sidebar";
+import SkipLink from "../components/ui/SkipLink";
 import Topbar from "../components/Topbar";
 import BranchSelector from "../components/BranchSelector";
 import ThermalInvoice from "../components/ThermalInvoice";
@@ -330,9 +331,7 @@ export default function MainLayout({
   return (
     <div className="app-shell min-h-screen flex overflow-hidden">
 
-      <a className="app-skip-link" href="#main-content">
-        {language === "ar" ? "تخطي إلى المحتوى الرئيسي" : "Skip to main content"}
-      </a>
+      <SkipLink language={language} targetId="main-content" />
 
       {/* SIDEBAR */}
 
