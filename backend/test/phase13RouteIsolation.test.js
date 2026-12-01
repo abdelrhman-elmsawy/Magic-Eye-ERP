@@ -121,9 +121,15 @@ test("detail, update, and delete operations cannot cross branch boundaries", asy
   assert.equal((await request("/api/sales/" + sale.lastInsertRowid, "DELETE")).response.status, 404);
   assert.equal((await request("/api/purchases/" + purchase.lastInsertRowid, "DELETE")).response.status, 404);
   assert.equal((await request("/api/installments/" + installment.lastInsertRowid, "DELETE")).response.status, 404);
+  assert.equal((await request("/api/installments/" + installment.lastInsertRowid + "/pay", "PUT", {
+    amount: 10
+  })).response.status, 404);
 
   assert.equal((await request("/api/users/" + staffId, "PUT", {
     role: "staff", branch_id: 1, is_active: 1
+  })).response.status, 404);
+  assert.equal((await request("/api/users/" + staffId + "/password", "PUT", {
+    password: "AnotherStrongPassword123"
   })).response.status, 404);
   assert.equal((await request("/api/users/" + staffId, "DELETE")).response.status, 404);
 
