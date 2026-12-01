@@ -129,15 +129,44 @@ router.post(
 
       // Manual check removed, now handled by middleware
 
-      const user = db.get(
+      const matchingUsers = db.query(
         `
         SELECT *
         FROM users
         WHERE LOWER(username)=LOWER(?)
-        LIMIT 1
+        ORDER BY CASE WHEN username=? THEN 0 ELSE 1 END, id ASC
+        LIMIT 2
         `,
-        [username]
+        [username, username]
       );
+
+      // Exact-case matching keeps an existing legacy account usable. If a
+      // request matches multiple legacy names and none is exact, do not let
+      // SQLite's row order choose which account receives the credentials.
+      const ambiguousUsername =
+        matchingUsers.length > 1 &&
+        matchingUsers[0].username !== username;
+
+      if (ambiguousUsername) {
+        await bcrypt.compare(
+          password,
+          "$2a$10$abcdefghijklmnopqrstuuT1Iwu6o8WxM1n4vK4L8LQ5W4n8K"
+        );
+
+        logActivity(
+          null,
+          "LOGIN_FAIL",
+          "Ambiguous username",
+          req.ip
+        );
+
+        return res.status(401).json({
+          success: false,
+          message: "Invalid credentials"
+        });
+      }
+
+      const user = matchingUsers[0] || null;
 
       if (!user) {
         // This bcrypt.compare is a security measure to prevent timing attacks

@@ -160,7 +160,7 @@ test("file-backed legacy database upgrade, integrity, backup, and restore are sa
         process.exitCode = 1;
       });
     `;
-    const env = { ...process.env, DB_FILE: workingPath, ADMIN_USER: "admin" };
+    const env = { ...process.env, DB_FILE: workingPath, ADMIN_USER: "Admin" };
     delete env.RESET_ADMIN_PASSWORD;
     const run = spawnSync(process.execPath, ["-e", script], {
       env,
@@ -181,6 +181,16 @@ test("file-backed legacy database upgrade, integrity, backup, and restore are sa
       upgradedDb.prepare("SELECT branch_id FROM users WHERE id=7").get().branch_id,
       2,
       "existing user branch assignment must be preserved"
+    );
+    assert.equal(
+      upgradedDb.prepare("SELECT COUNT(*) AS total FROM users").get().total,
+      1,
+      "case-insensitive default-admin lookup must not create a duplicate account"
+    );
+    assert.equal(
+      upgradedDb.prepare("SELECT username FROM users WHERE id=7").get().username,
+      "admin",
+      "startup must preserve the exact legacy username"
     );
     assert.deepEqual(
       upgradedDb.prepare("SELECT id, name, price, cost_price, quantity, branch_id FROM products WHERE id=11").get(),

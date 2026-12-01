@@ -19,6 +19,7 @@ const Database =
 
 const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
 const { migrateBranchFoundation } = require("./migrations/branchFoundation");
+const { migrateUsernames } = require("./migrations/usernames");
 
 /* ==========================================
    CONFIG
@@ -442,13 +443,24 @@ function createDefaultAdmin() {
       .randomBytes(18)
       .toString("base64url");
 
-  const row =
-    db.prepare(`
-      SELECT id
-      FROM users
-      WHERE username=?
-      LIMIT 1
-    `).get(user);
+  const matchingAdmins = db.prepare(`
+    SELECT id, username
+    FROM users
+    WHERE LOWER(username)=LOWER(?)
+    ORDER BY CASE WHEN username=? THEN 0 ELSE 1 END, id ASC
+    LIMIT 2
+  `).all(user, user);
+
+  // Prefer an exact legacy match when historical case variants exist. If the
+  // requested name is ambiguous, do not create or reset an arbitrary account.
+  const row = matchingAdmins.length > 1 && matchingAdmins[0].username !== user
+    ? null
+    : matchingAdmins[0];
+
+  if (matchingAdmins.length > 1 && !row) {
+    log("Default admin bootstrap skipped: case-insensitive username conflicts require review");
+    return;
+  }
 
   if (!row) {
     const hash =
@@ -497,8 +509,8 @@ function createDefaultAdmin() {
     db.prepare(`
       UPDATE users
       SET password=?, is_active=1
-      WHERE username=?
-    `).run(hash, user);
+      WHERE id=?
+    `).run(hash, row.id);
 
     log(
       "First-run admin password configured"
@@ -578,6 +590,16 @@ if (customerIdentityMigrationPending) {
 migrateCustomerIdentity(db);
 // Add branch ownership columns and a registry without assigning legacy records.
 migrateBranchFoundation(db);
+
+// Enforce case-insensitive username identity while preserving any legacy collisions.
+const usernameMigration = migrateUsernames(db);
+if (usernameMigration.legacyConflictGroups > 0) {
+  log(
+    "Existing case-insensitive username conflict groups were preserved for owner review:",
+    usernameMigration.legacyConflictGroups
+  );
+}
+
 createDefaultAdmin();
 
 /* ==========================================

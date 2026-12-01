@@ -63,3 +63,22 @@ Initial evidence-based review of Electron configuration, preload exposure, Expre
 - No production database was accessed.
 - No secrets or environment files were requested or inspected.
 - Findings above distinguish observed controls from work that still requires verification.
+
+
+## Additional high-priority finding — case-insensitive username identity
+
+**Status in this change: implementation and regression coverage added; CI verification pending.**
+
+The application authenticated usernames with `LOWER(username)=LOWER(?)`, while the existing SQLite `UNIQUE(username)` constraint was case-sensitive. User creation also performed its duplicate check before the asynchronous password hash and inserted afterwards, leaving the check and write outside one atomic operation.
+
+The change:
+
+- Adds a non-unique expression index and SQLite insert/update triggers that reject new usernames colliding under SQLite's `LOWER` comparison.
+- Preserves legacy case-variant accounts and reports the number of conflicting groups at startup; it does not rename, delete, merge, or disable any existing user.
+- Re-checks the username and inserts the account within one `BEGIN IMMEDIATE` transaction after password hashing.
+- Prevents login from selecting an arbitrary row when a legacy collision has no exact-case match. Exact-case legacy matches remain usable; ambiguous non-exact attempts receive the same generic invalid-credentials response.
+- Uses case-insensitive matching when bootstrapping the default administrator so a differently-cased existing account is not duplicated.
+
+A legacy collision still requires owner-controlled review. Back up the database first, inspect the conflicting account IDs, determine the correct identity with the account owner, and resolve it deliberately. No automatic account consolidation is performed.
+
+Regression coverage includes migration idempotency, preservation of legacy rows, insert/update trigger enforcement, concurrent API creation, case-insensitive duplicate rejection, startup bootstrap behavior, and exact-case versus ambiguous legacy login.
