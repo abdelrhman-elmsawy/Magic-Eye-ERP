@@ -318,26 +318,45 @@ router.post(
           ROUNDS
         );
 
-      db.run(
-        `
-        INSERT INTO users
-        (
-          username,
-          password,
-          role,
-          branch_id,
-          is_active,
-          last_seen
-        )
-        VALUES (?,?,?,?,1,CURRENT_TIMESTAMP)
-        `,
-        [
-          username,
-          hash,
-          role,
-          branchId
-        ]
-      );
+      // Re-check and insert under one IMMEDIATE transaction. The database
+      // triggers are the final guard for every writer, including non-API paths.
+      const createUser = db.transaction(() => {
+        const duplicate = db.get(
+          "SELECT id FROM users WHERE LOWER(username)=LOWER(?) LIMIT 1",
+          [username]
+        );
+        if (duplicate) return false;
+
+        db.run(
+          `
+          INSERT INTO users
+          (
+            username,
+            password,
+            role,
+            branch_id,
+            is_active,
+            last_seen
+          )
+          VALUES (?,?,?,?,1,CURRENT_TIMESTAMP)
+          `,
+          [
+            username,
+            hash,
+            role,
+            branchId
+          ]
+        );
+
+        return true;
+      });
+
+      if (!createUser.immediate()) {
+        return res.status(400).json({
+          success: false,
+          message: "Username already exists"
+        });
+      }
 
       logActivity(
         req.user,
@@ -354,7 +373,18 @@ router.post(
         message:
           "User created successfully"
       });
-    } catch {
+    } catch (error) {
+      const message = String(error?.message || "");
+      if (
+        /Username already exists \(case-insensitive\)|UNIQUE constraint failed: users\.username/i.test(message)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Username already exists"
+        });
+      }
+
+      console.error("User creation failed:", message);
       return res.status(500).json({
         success: false,
         message:

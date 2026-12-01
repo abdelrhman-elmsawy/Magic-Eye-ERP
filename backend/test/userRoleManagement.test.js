@@ -90,6 +90,51 @@ test("administrator can create every non-owner supported role without role fallb
   }
 });
 
+test("usernames are unique regardless of ASCII letter case", async () => {
+  const first = await request("POST", "/", adminToken, {
+    username: "CaseSafeUser",
+    password: "TestPassword123",
+    role: "staff"
+  });
+  assert.equal(first.response.status, 200, JSON.stringify(first.body));
+
+  const duplicate = await request("POST", "/", adminToken, {
+    username: "casesafeuser",
+    password: "AnotherPassword123",
+    role: "staff"
+  });
+  assert.equal(duplicate.response.status, 400);
+  assert.match(duplicate.body.message, /username already exists/i);
+  assert.equal(
+    db.get("SELECT COUNT(*) AS count FROM users WHERE LOWER(username)=LOWER(?)", ["CaseSafeUser"]).count,
+    1
+  );
+});
+
+test("concurrent user creation with different casing can insert only one account", async () => {
+  const attempts = await Promise.all([
+    request("POST", "/", adminToken, {
+      username: "ConcurrentCaseUser",
+      password: "TestPassword123",
+      role: "staff"
+    }),
+    request("POST", "/", adminToken, {
+      username: "concurrentcaseuser",
+      password: "AnotherPassword123",
+      role: "staff"
+    })
+  ]);
+
+  assert.deepEqual(
+    attempts.map((item) => item.response.status).sort(),
+    [200, 400]
+  );
+  assert.equal(
+    db.get("SELECT COUNT(*) AS count FROM users WHERE LOWER(username)=LOWER(?)", ["ConcurrentCaseUser"]).count,
+    1
+  );
+});
+
 test("unsupported role creation is explicitly rejected and never stored as staff", async () => {
   const before = db.get("SELECT COUNT(*) AS count FROM users").count;
   const result = await request("POST", "/", adminToken, {

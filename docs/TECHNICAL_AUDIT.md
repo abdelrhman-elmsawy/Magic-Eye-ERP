@@ -149,3 +149,36 @@
 - Today/month totals and seven-day chart grouping convert UTC-stored timestamps to local time consistently; future-dated sales are excluded from the chart interval.
 - Product, sales, purchase, supplier, customer, installment, and user list endpoints now share a bounded pagination normalizer. Invalid/negative/decimal parameters fall back to safe defaults, result limits are capped, and offsets remain within safe-integer bounds.
 - A purchase stores previous and applied product prices plus whether it created the product. Reversal refuses to overwrite subsequent manual pricing or delete a product that has gained dependencies or changed stock.
+
+
+## High — username uniqueness did not match authentication semantics
+
+### Finding
+
+The users table used SQLite's case-sensitive `UNIQUE(username)` constraint, while login and the user-creation pre-check compared `LOWER(username)`. The creation route also awaited bcrypt hashing between its duplicate check and INSERT. This left account identity dependent on two different comparison rules and did not make the application-level check atomic with the write.
+
+### Change prepared on `feature/security-case-insensitive-usernames`
+
+- Added an additive migration with an expression index and insert/update triggers using the same SQLite `LOWER` comparison as authentication.
+- Existing collisions are counted and preserved; the migration performs no account renames, merges, deletions, or password changes.
+- User creation now performs its final duplicate check and INSERT in an immediate transaction after hashing.
+- Login prefers an exact-case legacy match where historical collisions exist and rejects non-exact ambiguous matches without selecting an arbitrary account.
+- Default-admin bootstrap now recognizes a unique case-insensitive existing account and skips bootstrap rather than creating an ambiguous duplicate.
+
+### Verification
+
+Automated tests are included for legacy preservation, migration idempotency, trigger enforcement, concurrent create requests, login resolution, and default-admin startup compatibility. CI execution is pending; this section must not be interpreted as a passing test result until the PR checks complete.
+
+
+## High — vulnerable Windows process-spawning dependency
+
+The PR CI audit detected a transitive `cross-spawn@7.0.6` dependency in both root and backend trees. GitHub reviewed advisories GHSA-ghv9-86vm-4v8m (critical) and GHSA-w3gc-668g-rf8f (high) describe Windows command-injection risks when commands are resolved through batch files and arguments are not escaped for the second `cmd.exe` parse.
+
+The dependency fix prepared here:
+
+- Overrides `cross-spawn` to `7.1.1` in both root and backend manifests.
+- Regenerates both committed npm lockfiles using npm, rather than editing package versions or integrity metadata by hand.
+- Verifies both resolved lockfile entries are `7.1.1`.
+- Runs the root and backend audit commands before accepting the regenerated lockfiles.
+
+The helper workflow used to regenerate the lockfiles is temporary and is removed from the PR. Normal PR CI is the final verification gate for the committed state.
