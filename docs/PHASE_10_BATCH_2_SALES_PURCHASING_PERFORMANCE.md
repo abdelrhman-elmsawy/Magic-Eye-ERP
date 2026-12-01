@@ -41,6 +41,7 @@ Replace report-page calculations over the currently loaded/paginated transaction
 - Sales, purchase, unit, revenue, profit and comparison totals.
 - Branch isolation.
 - Omission of financial fields and product revenue for staff.
+- Empty-period zero totals and stable zero comparisons.
 - Rejection of malformed, reversed, incomplete, and oversized date ranges.
 
 ## Acceptance gate
