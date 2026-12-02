@@ -410,7 +410,7 @@ router.get(
         `
         SELECT
           id, installment_id, amount, paid_before, paid_after,
-          remaining_after, entry_type, created_by, created_by_username, created_at
+          remaining_after, entry_type, created_by_username, created_at
         FROM installment_payments
         WHERE installment_id=? AND branch_id=?
         ORDER BY id DESC
