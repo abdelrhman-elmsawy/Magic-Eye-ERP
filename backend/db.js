@@ -277,6 +277,18 @@ function createTables() {
       ON installment_payments(branch_id, installment_id, id DESC);
 
     CREATE INDEX IF NOT EXISTS idx_logs_created ON logs(created_at);
+
+    CREATE TRIGGER IF NOT EXISTS prevent_installment_payment_update
+    BEFORE UPDATE ON installment_payments
+    BEGIN
+      SELECT RAISE(ABORT, 'Installment payment ledger entries are immutable');
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS prevent_installment_payment_delete
+    BEFORE DELETE ON installment_payments
+    BEGIN
+      SELECT RAISE(ABORT, 'Installment payment ledger entries are immutable');
+    END;
   `);
 
   log(
