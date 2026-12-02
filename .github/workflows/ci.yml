@@ -134,8 +134,8 @@ jobs:
         run: npm run verify:windows-packages
 
       - name: Upload Windows installers
-        if: success()
-        # Artifact storage is optional; the package build itself remains required.
+        # Keep bulky installers only for successful pushes to main; PRs still build and verify them.
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -144,4 +144,4 @@ jobs:
             dist/*.exe
             dist/release-manifest.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
