@@ -8,7 +8,7 @@ function paymentError(message, status) {
   return error;
 }
 
-function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = null) {
+function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = null, actor = null) {
   const id = Number(installmentId);
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw paymentError("Invalid installment id", 400);
@@ -101,10 +101,36 @@ function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = 
     if (updated.changes !== 1) {
       throw paymentError("Installment balance changed. Refresh and try again.", 409);
     }
+
+    const actorId = Number.isSafeInteger(Number(actor?.id)) && Number(actor.id) > 0
+      ? Number(actor.id)
+      : null;
+    const actorUsername = String(actor?.username || "").trim().slice(0, 100) || null;
+    const ledgerEntry = db.prepare(
+      `
+      INSERT INTO installment_payments
+      (
+        installment_id, branch_id, amount, paid_before, paid_after,
+        remaining_after, entry_type, created_by, created_by_username
+      )
+      VALUES (?, ?, ?, ?, ?, ?, 'payment', ?, ?)
+      `
+    ).run(
+      id,
+      hasBranchScope ? Number(branchId) : null,
+      fromCents(amountCents),
+      fromCents(paidCents),
+      fromCents(nextPaidCents),
+      fromCents(nextRemainingCents),
+      actorId,
+      actorUsername
+    );
+
     return {
       amount: fromCents(amountCents),
       paid: fromCents(nextPaidCents),
-      remaining: fromCents(nextRemainingCents)
+      remaining: fromCents(nextRemainingCents),
+      paymentId: ledgerEntry.lastInsertRowid
     };
   }).immediate();
 }
