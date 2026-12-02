@@ -381,6 +381,49 @@ test("new user creation preserves the exact password entered", async () => {
   assert.equal(await bcrypt.compare(password.trim(), saved.password), false);
 });
 
+test("last active owner cannot be demoted, disabled, or soft-deleted", async () => {
+  const demotion = await request("PUT", "/" + ownerId, ownerToken, { role: "admin" });
+  assert.equal(demotion.response.status, 400);
+  assert.match(demotion.body.message, /last active owner/i);
+
+  const disabling = await request("PUT", "/" + ownerId, ownerToken, { is_active: false });
+  assert.equal(disabling.response.status, 400);
+  assert.match(disabling.body.message, /last active owner/i);
+
+  const deletion = await request("DELETE", "/" + ownerId, ownerToken);
+  assert.equal(deletion.response.status, 400);
+  assert.match(deletion.body.message, /last active owner/i);
+
+  assert.deepEqual(
+    db.get("SELECT role, is_active FROM users WHERE id=?", [ownerId]),
+    { role: "owner", is_active: 1 }
+  );
+});
+
+test("primary administrator cannot be renamed, demoted, moved, or disabled", async () => {
+  const before = db.get(
+    "SELECT id, username, role, branch_id, is_active FROM users WHERE id=1"
+  );
+  assert.ok(before);
+
+  const renamed = await request("PUT", "/1", adminToken, { username: "renamed_primary_admin" });
+  assert.equal(renamed.response.status, 400);
+
+  const demoted = await request("PUT", "/1", adminToken, { role: "staff" });
+  assert.equal(demoted.response.status, 400);
+
+  const disabled = await request("PUT", "/1", adminToken, { is_active: false });
+  assert.equal(disabled.response.status, 400);
+
+  const moved = await request("PUT", "/1", adminToken, { branch_id: 2 });
+  assert.equal(moved.response.status, 400);
+
+  assert.deepEqual(
+    db.get("SELECT id, username, role, branch_id, is_active FROM users WHERE id=1"),
+    before
+  );
+});
+
 test.after(async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   if (db.raw?.open) db.raw.close();
