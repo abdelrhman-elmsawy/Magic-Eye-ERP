@@ -52,8 +52,8 @@ function walkFiles(directory) {
 
 function normalizeArchivePath(value) {
   const rawPath = String(value)
-    .replaceAll("\\\\", "/")
-    .replace(/^\\uFEFF/, "")
+    .replaceAll(String.fromCharCode(92), "/")
+    .replace(String.fromCharCode(0xfeff), "")
     .trim();
   const parts = rawPath.split("/").filter((part) => part && part !== ".");
   return "/" + parts.join("/").toLowerCase();
