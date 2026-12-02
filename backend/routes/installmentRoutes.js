@@ -244,13 +244,6 @@ router.post(
       const total = Number(req.body.total);
       const paid = req.body.paid === undefined || req.body.paid === "" ? 0 : Number(req.body.paid);
       const months = Number(req.body.months);
-      const customerId = resolveCustomerId(
-        req.body.customer_id,
-        customerName,
-        phone,
-        req.branchId
-      );
-
       if (
         !customerName ||
         !productName ||
@@ -293,6 +286,16 @@ router.post(
       const remainingCents = totalCents - paidCents;
 
       const info = db.transaction(() => {
+        // Resolve the customer under the same IMMEDIATE write lock as the
+        // contract insert. This prevents a concurrent customer deletion from
+        // leaving a dangling customer_id on a newly created installment.
+        const customerId = resolveCustomerId(
+          req.body.customer_id,
+          customerName,
+          phone,
+          req.branchId
+        );
+
         const created = db.run(
           `
           INSERT INTO installments
