@@ -436,113 +436,55 @@ router.get(
 router.post(
   "/",
   auth,
-
   branchContext,
   requireResource("customers"),
   requirePage("customers"),
   (req, res) => {
     try {
-      const name =
-        clean(
-          req.body.name
-        );
-
-      const phone =
-        clean(
-          req.body.phone
-        );
-
-      const address =
-        clean(
-          req.body.address
-        );
+      const name = clean(req.body.name);
+      const phone = clean(req.body.phone);
+      const address = clean(req.body.address);
 
       if (!name) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Customer name required"
-          });
+        return res.status(400).json({ success: false, message: "Customer name required" });
+      }
+      if (!validPhone(phone)) {
+        return res.status(400).json({ success: false, message: "Invalid phone" });
       }
 
-      if (
-        !validPhone(
-          phone
-        )
-      ) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Invalid phone"
-          });
-      }
-
-      if (phone) {
-        const exists =
-          db.get(
-            `
-            SELECT id
-            FROM customers
-            WHERE phone=? AND branch_id=?
-            LIMIT 1
-            `,
+      const result = db.transaction(() => {
+        if (phone) {
+          const duplicate = db.get(
+            "SELECT id FROM customers WHERE phone=? AND branch_id=? LIMIT 1",
             [phone, req.branchId]
           );
-
-        if (exists) {
-          return res
-            .status(400)
-            .json({
-              success: false,
-              message:
-                "Phone already exists"
-            });
+          if (duplicate) return { error: "Phone already exists" };
         }
-      }
 
-      const info =
-        db.run(
+        const info = db.run(
           `
-          INSERT INTO customers
-          (name, phone, address, branch_id)
+          INSERT INTO customers (name, phone, address, branch_id)
           VALUES (?,?,?,?)
           `,
-          [
-            name,
-            phone,
-            address,
-            req.branchId
-          ]
+          [name, phone, address, req.branchId]
         );
+        return { customerId: info.lastInsertRowid };
+      }).immediate();
 
-      addLog(
-        req.user.id,
-        "ADD_CUSTOMER",
-        name,
-        req.branchId
-      );
+      if (result.error) {
+        return res.status(400).json({ success: false, message: result.error });
+      }
 
+      addLog(req.user.id, "ADD_CUSTOMER", name, req.branchId);
       emit(req);
-
       return res.json({
         success: true,
-        customerId:
-          info.lastInsertRowid,
-        message:
-          "Customer added successfully"
+        customerId: result.customerId,
+        message: "Customer added successfully"
       });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to add customer"
-        });
+    } catch (error) {
+      console.error("Add customer error:", error);
+      return res.status(500).json({ success: false, message: "Failed to add customer" });
     }
   }
 );
@@ -554,138 +496,75 @@ router.post(
 router.put(
   "/:id",
   auth,
-
   branchContext,
   requireResource("customers"),
   requirePage("customers"),
   admin,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const row =
-        getCustomer(id, req.branchId);
-
-      if (!row) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message:
-              "Customer not found"
-          });
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid customer id" });
       }
 
-      const name =
-        clean(
-          req.body.name
-        );
-
-      const phone =
-        clean(
-          req.body.phone
-        );
-
-      const address =
-        clean(
-          req.body.address
-        );
-
+      const name = clean(req.body.name);
+      const phone = clean(req.body.phone);
+      const address = clean(req.body.address);
       if (!name) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Customer name required"
-          });
+        return res.status(400).json({ success: false, message: "Customer name required" });
+      }
+      if (!validPhone(phone)) {
+        return res.status(400).json({ success: false, message: "Invalid phone" });
       }
 
-      if (
-        !validPhone(
-          phone
-        )
-      ) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Invalid phone"
-          });
-      }
+      const result = db.transaction(() => {
+        const row = getCustomer(id, req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "Customer not found" } };
+        }
 
-      if (phone) {
-        const exists =
-          db.get(
+        if (phone) {
+          const duplicate = db.get(
             `
             SELECT id
             FROM customers
-            WHERE phone=?
-            AND id<>?
-            AND branch_id=?
+            WHERE phone=? AND id<>? AND branch_id=?
             LIMIT 1
             `,
-            [
-              phone,
-              id,
-              req.branchId
-            ]
+            [phone, id, req.branchId]
           );
-
-        if (exists) {
-          return res
-            .status(400)
-            .json({
-              success: false,
-              message:
-                "Phone already exists"
-            });
+          if (duplicate) {
+            return { error: { status: 400, message: "Phone already exists" } };
+          }
         }
+
+        const update = db.run(
+          `
+          UPDATE customers
+          SET name=?, phone=?, address=?
+          WHERE id=? AND branch_id=?
+          `,
+          [name, phone, address, id, req.branchId]
+        );
+        if (update.changes !== 1) {
+          return { error: { status: 409, message: "Customer changed before update; refresh and try again" } };
+        }
+        return { updated: true };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
+          success: false,
+          message: result.error.message
+        });
       }
 
-      db.run(
-        `
-        UPDATE customers
-        SET
-          name=?,
-          phone=?,
-          address=?
-        WHERE id=? AND branch_id=?
-        `,
-        [
-          name,
-          phone,
-          address,
-          id,
-          req.branchId
-        ]
-      );
-
-      addLog(
-        req.user.id,
-        "UPDATE_CUSTOMER",
-        `ID ${id}`,
-        req.branchId
-      );
-
+      addLog(req.user.id, "UPDATE_CUSTOMER", `ID ${id}`, req.branchId);
       emit(req);
-
-      return res.json({
-        success: true,
-        message:
-          "Customer updated successfully"
-      });
-    } catch {
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message:
-            "Failed to update customer"
-        });
+      return res.json({ success: true, message: "Customer updated successfully" });
+    } catch (error) {
+      console.error("Update customer error:", error);
+      return res.status(500).json({ success: false, message: "Failed to update customer" });
     }
   }
 );
