@@ -35,7 +35,7 @@ Phase 12 is delivered as one consolidated phase and one completion PR. Internal 
 
 ### Regression and release evidence
 - [x] Extend the existing Electron interaction runner rather than replacing the test stack.
-- [ ] Pass backend tests, frontend production build, root/backend dependency audits, CodeQL, Electron interaction tests, and Windows installer/portable packaging on this consolidated PR head.
+- [x] Pass backend tests, frontend production build, root/backend dependency audits, CodeQL, Electron interaction tests, and Windows installer/portable packaging on the consolidated Phase 13 verification head (8b06730, PR #34).
 - [ ] Record manual Windows keyboard-only, screen-reader spot checks, window scaling, printer, and file-dialog checks.
 
 ## Explicit non-goals

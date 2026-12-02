@@ -47,7 +47,7 @@ Customer and supplier deletion previously separated the dependent-history check 
 - [x] Verify first-run credentials and packaged seed lifecycle without overwriting an existing database or administrator.
 - [x] Verify cookie attributes, configured CORS allowlist, and negative-Origin denial before cookie-authenticated mutation.
 - [x] Review active request/activity logging for query-string, IP, and sensitive-value exposure using existing regression coverage.
-- [ ] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head.
+- [x] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head (PR #34; commit 8b06730, 261/261 backend tests).
 
 ### Owner-controlled installation acceptance
 

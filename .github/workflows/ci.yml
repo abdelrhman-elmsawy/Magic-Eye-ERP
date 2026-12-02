@@ -41,6 +41,7 @@ jobs:
           node --check preload.js
           node --check desktop/runtimeSafety.js
           node --check desktop/backendSupervisor.js
+          node --check scripts/verifyWindowsPackages.js
 
       - name: Run backend tests
         run: npm test
@@ -129,6 +130,9 @@ jobs:
           npm run installer
           npm run portable
 
+      - name: Verify Windows package contents and write SHA-256 manifest
+        run: npm run verify:windows-packages
+
       - name: Upload Windows installers
         if: success()
         # Artifact storage is optional; the package build itself remains required.
@@ -138,5 +142,6 @@ jobs:
           name: magic-eye-windows-installers
           path: |
             dist/*.exe
+            dist/release-manifest.json
           if-no-files-found: error
           retention-days: 14
