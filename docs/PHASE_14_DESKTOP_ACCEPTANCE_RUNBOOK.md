@@ -62,7 +62,7 @@ Use a disposable Windows profile and synthetic shop data. Do not copy production
 - [ ] Open the standard invoice preview with Arabic customer/product text and long values.
 - [ ] Verify columns, totals, margins, clipping, and page breaks.
 - [ ] Print to PDF and compare the output with the preview.
-- [ ] Open the thermal invoice and verify the configured 58/80 mm layout only where the actual printer and settings support it.
+- [ ] Open the thermal invoice and verify the configured receipt width and layout against the actual printer and settings.
 - [ ] Print a synthetic receipt on the actual receipt printer; verify cut/feed behavior and readable Arabic/English glyphs.
 - [ ] Confirm UI-only buttons and modal backdrops do not appear on paper.
 

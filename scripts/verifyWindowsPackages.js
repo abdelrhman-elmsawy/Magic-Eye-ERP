@@ -51,7 +51,8 @@ function walkFiles(directory) {
 }
 
 function normalizeArchivePath(value) {
-  return String(value).replace(/\\/g, "/").replace(/^\/+/, "/").toLowerCase();
+  const parts = String(value).replace(/\\\\/g, "/").split("/").filter((part) => part && part !== ".");
+  return "/" + parts.join("/").toLowerCase();
 }
 
 function isForbiddenPath(value) {

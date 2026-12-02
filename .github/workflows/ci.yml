@@ -41,6 +41,7 @@ jobs:
           node --check preload.js
           node --check desktop/runtimeSafety.js
           node --check desktop/backendSupervisor.js
+          node --check scripts/verifyWindowsPackages.js
 
       - name: Run backend tests
         run: npm test
