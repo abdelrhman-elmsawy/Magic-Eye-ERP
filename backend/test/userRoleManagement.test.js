@@ -415,7 +415,7 @@ test("primary administrator cannot be renamed, demoted, moved, or disabled", asy
   const disabled = await request("PUT", "/1", adminToken, { is_active: false });
   assert.equal(disabled.response.status, 400);
 
-  const moved = await request("PUT", "/1", adminToken, { branch_id: 2 });
+  const moved = await request("PUT", "/1", ownerToken, { branch_id: 2 }, 2);
   assert.equal(moved.response.status, 400);
 
   assert.deepEqual(
