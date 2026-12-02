@@ -14,6 +14,7 @@ import SkipLink from "../../src/components/ui/SkipLink";
 import InvoiceModal from "../../src/components/InvoiceModal";
 import ThermalInvoice from "../../src/components/ThermalInvoice";
 import Users from "../../src/components/Users";
+import useAppData from "../../src/hooks/useAppData";
 import { updateUser, addUser, resetPassword as resetUserPassword } from "../../src/services/userService";
 import { ToastProvider, useToast } from "../../src/context/ToastContext";
 import { applyArabicTranslations } from "../../src/utils/localization";
@@ -567,6 +568,71 @@ async function run() {
     }
   });
 
+
+  await runCase("Branch changes hide prior-branch data before the next request finishes", async () => {
+    const originalGet = api.get;
+    let requestCount = 0;
+    const branchTwoResolvers = [];
+    api.get = async (url) => {
+      requestCount += 1;
+      if (requestCount <= 7) {
+        return {
+          data: {
+            data: url.startsWith("/products")
+              ? [{ id: 101, name: "Branch One Product" }]
+              : []
+          }
+        };
+      }
+      return new Promise((resolve) => {
+        branchTwoResolvers.push(() => resolve({
+          data: {
+            data: url.startsWith("/products")
+              ? [{ id: 202, name: "Branch Two Product" }]
+              : []
+          }
+        }));
+      });
+    };
+
+    function Probe({ branchId }) {
+      const { stats, loading } = useAppData(
+        { id: 1, role: "admin" },
+        () => {},
+        branchId,
+        true
+      );
+      return (
+        <div>
+          <output data-testid="branch-loading">{String(loading)}</output>
+          <output data-testid="branch-products">{stats.products.map((item) => item.name).join(",")}</output>
+        </div>
+      );
+    }
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(<Probe branchId={1} />));
+        await waitFor(
+          () => host.querySelector('[data-testid="branch-products"]')?.textContent.includes("Branch One Product"),
+          "First branch data did not load"
+        );
+
+        await act(async () => root.render(<Probe branchId={2} />));
+        assert(host.querySelector('[data-testid="branch-products"]')?.textContent === "", "Previous branch data remained visible while the next branch loaded");
+        assert(host.querySelector('[data-testid="branch-loading"]')?.textContent === "true", "Branch transition did not expose a loading state");
+        assert(branchTwoResolvers.length === 7, "Expected all seven branch-scoped data sources to start");
+
+        await act(async () => branchTwoResolvers.forEach((resolve) => resolve()));
+        await waitFor(
+          () => host.querySelector('[data-testid="branch-products"]')?.textContent.includes("Branch Two Product"),
+          "Second branch data did not replace the empty transition state"
+        );
+      });
+    } finally {
+      api.get = originalGet;
+    }
+  });
 
   await runCase("User service sends partial updates safely and uses the dedicated password endpoint", async () => {
     const originalPut = api.put;
