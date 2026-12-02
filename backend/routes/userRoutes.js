@@ -43,6 +43,17 @@ function num(v) {
   return isNaN(n) ? 0 : n;
 }
 
+function parseActiveStatus(value) {
+  if (value === true || value === 1 || value === "1") return 1;
+  if (value === false || value === 0 || value === "0") return 0;
+  if (typeof value === "string") {
+    const normalized = value.trim();
+    if (normalized === "1") return 1;
+    if (normalized === "0") return 0;
+  }
+  return undefined;
+}
+
 function validUsername(v) {
   return /^[a-zA-Z0-9_]{3,30}$/.test(
     v
@@ -451,10 +462,17 @@ router.put(
         });
       }
 
-      let isActive =
-        req.body.is_active === undefined
-          ? (Number(row.is_active) === 0 ? 0 : 1)
-          : (num(req.body.is_active) === 0 ? 0 : 1);
+      let isActive = Number(row.is_active) === 0 ? 0 : 1;
+      if (req.body.is_active !== undefined) {
+        const parsedActiveStatus = parseActiveStatus(req.body.is_active);
+        if (parsedActiveStatus === undefined) {
+          return res.status(400).json({
+            success: false,
+            message: "is_active must be a boolean or 0/1"
+          });
+        }
+        isActive = parsedActiveStatus;
+      }
 
       const branchResolution = resolveTargetBranch(
         req,
