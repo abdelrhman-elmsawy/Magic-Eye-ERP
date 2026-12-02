@@ -599,6 +599,8 @@ async function run() {
 
   await runCase("Users page counts enabled accounts, keeps failed edits open, and completes password reset", async () => {
     const originalGet = api.get;
+    const originalDirection = document.documentElement.dir;
+    document.documentElement.dir = "ltr";
     const updateCalls = [];
     const resetCalls = [];
     api.get = async (url) => {
@@ -660,6 +662,7 @@ async function run() {
       });
     } finally {
       api.get = originalGet;
+      document.documentElement.dir = originalDirection;
     }
   });
 
