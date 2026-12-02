@@ -287,10 +287,9 @@ router.post(
           req.body.username
         );
 
-      const password =
-        clean(
-          req.body.password
-        );
+      const password = typeof req.body?.password === "string"
+        ? req.body.password
+        : "";
 
       const role = req.body.role === undefined
         ? "staff"
