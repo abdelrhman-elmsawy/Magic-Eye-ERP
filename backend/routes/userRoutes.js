@@ -229,6 +229,49 @@ router.get(
 );
 
 /* =======================================
+   GET USER
+======================================= */
+
+router.get(
+  "/:id",
+  auth,
+  branchContext,
+  fullAdmin,
+  (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid user id"
+        });
+      }
+
+      const row = getUser(
+        id,
+        isOwnerRole(req.user.role) ? null : req.branchId
+      );
+      if (!row) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found"
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: row
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load user"
+      });
+    }
+  }
+);
+
+/* =======================================
    ADD USER
 ======================================= */
 
