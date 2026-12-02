@@ -1,42 +1,40 @@
 "use strict";
 
 const tar = require("tar8");
-const { Writable } = require("node:stream");
+const { PassThrough, Readable, Writable } = require("node:stream");
 
 /**
- * Keep the Node.js writable-stream extraction form used by node-gyp 12.x.
- * The upstream tar 8 API requires a Web ReadableStream in options.input.
- * File-based extraction and all other tar commands are delegated directly.
+ * Keep the Node.js writable-stream extraction form expected by node-gyp 12.x.
+ * Patched node-tar 8 uses Web Streams and requires its input explicitly.
+ * The adapter bridges Node Writable input to a Web ReadableStream and waits
+ * for extraction completion before allowing the caller's pipeline to finish.
  */
 function extract(options = {}) {
   if (options.file != null || options.input != null) {
     return tar.extract(options);
   }
 
-  const input = new TransformStream();
-  const writer = input.writable.getWriter();
+  const source = new PassThrough();
   const extraction = tar.extract({
     ...options,
-    input: input.readable
+    input: Readable.toWeb(source)
   });
 
-  let inputClosed = false;
   const output = new Writable({
     write(chunk, encoding, callback) {
-      writer.write(new Uint8Array(chunk)).then(
-        () => callback(),
-        (error) => callback(error)
-      );
+      if (source.write(chunk)) {
+        callback();
+      } else {
+        source.once("drain", callback);
+      }
     },
     final(callback) {
-      inputClosed = true;
-      writer.close()
-        .then(() => extraction)
-        .then(() => callback(), callback);
+      source.end();
+      extraction.then(() => callback(), callback);
     },
     destroy(error, callback) {
-      if (!inputClosed) {
-        writer.abort(error).catch(() => {});
+      if (!source.destroyed) {
+        source.destroy(error || undefined);
       }
       callback(error);
     }
