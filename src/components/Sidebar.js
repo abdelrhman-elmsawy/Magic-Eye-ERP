@@ -22,6 +22,7 @@ import {
   CreditCard,
   BarChart3,
   Sparkles,
+  SlidersHorizontal,
   Crown,
   CheckCircle2,
   X
@@ -93,6 +94,11 @@ const ALL_MENUS = [
     icon: <BarChart3 size={18} />
   },
   {
+    key: "preferences",
+    label: "Preferences",
+    icon: <SlidersHorizontal size={18} />
+  },
+  {
     key: "settings",
     label: "Settings",
     icon: <Settings size={18} />
@@ -141,7 +147,7 @@ const Item = memo(function Item({
       {!collapsed && (
         <>
           <span className="flex-1 text-left truncate font-medium">
-            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Branches:"الفروع",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Settings:"الإعدادات"}[item.label] || item.label) : item.label}
+            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Branches:"الفروع",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Settings:"الإعدادات",Preferences:"تفضيلاتي"}[item.label] || item.label) : item.label}
           </span>
 
           {active && (
@@ -192,6 +198,9 @@ export default function Sidebar({
       "owner",
       "superadmin"
     ].includes(role);
+
+  const isOwner =
+    ["owner", "superadmin"].includes(String(role).trim().toLowerCase());
 
   const initials =
     (
@@ -441,10 +450,17 @@ export default function Sidebar({
 
                 <div className="flex items-center gap-2 mt-1">
 
-                  {isAdmin ? (
+                  {isOwner ? (
                     <>
                       <Crown size={13} className="text-amber-400" />
                       <span className="text-xs text-amber-400 uppercase">
+                        {language === "ar" ? "المالك" : "Owner"}
+                      </span>
+                    </>
+                  ) : isAdmin ? (
+                    <>
+                      <Shield size={13} className="text-indigo-300" />
+                      <span className="text-xs text-indigo-300 uppercase">
                         {language === "ar" ? "مدير النظام" : "Admin"}
                       </span>
                     </>
