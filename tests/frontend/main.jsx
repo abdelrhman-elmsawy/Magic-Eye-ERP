@@ -13,6 +13,8 @@ import BranchManagement from "../../src/components/BranchManagement";
 import SkipLink from "../../src/components/ui/SkipLink";
 import InvoiceModal from "../../src/components/InvoiceModal";
 import ThermalInvoice from "../../src/components/ThermalInvoice";
+import Users from "../../src/components/Users";
+import { updateUser, addUser, resetPassword as resetUserPassword } from "../../src/services/userService";
 import { ToastProvider, useToast } from "../../src/context/ToastContext";
 import { applyArabicTranslations } from "../../src/utils/localization";
 import api from "../../src/api";
@@ -562,6 +564,101 @@ async function run() {
       api.get = originalGet;
       api.post = originalPost;
       window.confirm = originalConfirm;
+    }
+  });
+
+
+  await runCase("User service sends partial updates safely and uses the dedicated password endpoint", async () => {
+    const originalPut = api.put;
+    const originalPost = api.post;
+    const calls = [];
+    api.put = async (url, payload) => {
+      calls.push({ method: "put", url, payload });
+      return { data: { success: true } };
+    };
+    api.post = async (url, payload) => {
+      calls.push({ method: "post", url, payload });
+      return { data: { success: true } };
+    };
+    try {
+      await updateUser(17, { username: "updated_user", role: "owner" });
+      await resetUserPassword(17, "  NewPassword123  ");
+      await addUser({ username: "new_owner", password: "ValidPassword123", role: "superadmin" });
+
+      assert(calls[0].url === "/users/17", "User update used an unexpected endpoint");
+      assert(!Object.prototype.hasOwnProperty.call(calls[0].payload, "is_active"), "Partial update incorrectly forced the account inactive");
+      assert(calls[0].payload.role === "owner", "Owner role was rejected by the client service");
+      assert(calls[1].url === "/users/17/password", "Password reset did not use the dedicated endpoint");
+      assert(calls[1].payload.password === "  NewPassword123  ", "Password whitespace was modified");
+      assert(calls[2].payload.role === "superadmin", "Superadmin role was rejected by the client service");
+    } finally {
+      api.put = originalPut;
+      api.post = originalPost;
+    }
+  });
+
+  await runCase("Users page counts enabled accounts, keeps failed edits open, and completes password reset", async () => {
+    const originalGet = api.get;
+    const updateCalls = [];
+    const resetCalls = [];
+    api.get = async (url) => {
+      if (url === "/system/activity") {
+        return { data: { data: [], filters: { actions: [] }, pagination: { total: 0 } } };
+      }
+      throw new Error("Unexpected Users API request: " + url);
+    };
+
+    const users = [
+      { id: 2, username: "enabled_no_seen", role: "staff", is_active: 1, last_seen: null },
+      { id: 3, username: "disabled_seen_one", role: "staff", is_active: 0, last_seen: "2026-12-01 10:00:00" },
+      { id: 4, username: "disabled_seen_two", role: "staff", is_active: 0, last_seen: "2026-12-01 11:00:00" }
+    ];
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(
+          <Users
+            users={users}
+            user={{ id: 99, username: "admin-fixture", role: "admin", branch_id: 1 }}
+            updateUser={async (id, payload) => {
+              updateCalls.push({ id, payload });
+              return { success: false, error: new Error("Rejected fixture") };
+            }}
+            deleteUser={async () => ({ success: true })}
+            resetPassword={async (id, password) => {
+              resetCalls.push({ id, password });
+              return { success: true };
+            }}
+          />
+        ));
+
+        const activeCard = [...host.querySelectorAll(".app-stat-card")].find((card) =>
+          card.querySelector(".app-stat-card__label")?.textContent.trim() === "Active"
+        );
+        assert(activeCard?.querySelector(".app-stat-card__value")?.textContent.trim() === "1", "Active statistic counted last-seen users instead of enabled accounts");
+
+        const editButton = host.querySelector('button[aria-label="Edit user disabled_seen_one"]');
+        assert(editButton, "Edit user action is missing an accessible name");
+        await click(editButton);
+        await typeInto(host.querySelector('input[aria-label="Username"]'), "renamed_disabled_user");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Save User")));
+
+        assert(updateCalls.length === 1, "Edit action was not submitted");
+        assert(updateCalls[0].payload.username === "renamed_disabled_user", "Edit payload omitted the new username");
+        assert(host.querySelector('[role="dialog"]'), "Failed save closed the edit dialog and hid the failure");
+
+        await click(host.querySelector('button[aria-label="Reset password for enabled_no_seen"]'));
+        const passwordInput = host.querySelector('input[aria-label="New password"]');
+        assert(passwordInput, "Password reset input is missing");
+        await typeInto(passwordInput, "NewPassword123");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Save password")));
+
+        assert(resetCalls.length === 1, "Password reset action did not run");
+        assert(resetCalls[0].id === 2 && resetCalls[0].password === "NewPassword123", "Password reset used the wrong user or password");
+        assert(!host.querySelector('[role="dialog"][aria-labelledby]')?.textContent.includes("Reset password"), "Successful password reset left its dialog open");
+      });
+    } finally {
+      api.get = originalGet;
     }
   });
 
