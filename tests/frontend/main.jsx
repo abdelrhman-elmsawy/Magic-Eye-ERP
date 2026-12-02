@@ -646,6 +646,7 @@ async function run() {
         assert(updateCalls.length === 1, "Edit action was not submitted");
         assert(updateCalls[0].payload.username === "renamed_disabled_user", "Edit payload omitted the new username");
         assert(host.querySelector('[role="dialog"]'), "Failed save closed the edit dialog and hid the failure");
+        await click(host.querySelector('button[aria-label="Close user dialog"]'));
 
         await click(host.querySelector('button[aria-label="Reset password for enabled_no_seen"]'));
         const passwordInput = host.querySelector('input[aria-label="New password"]');
@@ -655,7 +656,7 @@ async function run() {
 
         assert(resetCalls.length === 1, "Password reset action did not run");
         assert(resetCalls[0].id === 2 && resetCalls[0].password === "NewPassword123", "Password reset used the wrong user or password");
-        assert(!host.querySelector('[role="dialog"][aria-labelledby]')?.textContent.includes("Reset password"), "Successful password reset left its dialog open");
+        assert(![...host.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.textContent.includes("Reset password")), "Successful password reset left its dialog open");
       });
     } finally {
       api.get = originalGet;
