@@ -15,7 +15,7 @@ import InvoiceModal from "../../src/components/InvoiceModal";
 import ThermalInvoice from "../../src/components/ThermalInvoice";
 import Users from "../../src/components/Users";
 import useAppData from "../../src/hooks/useAppData";
-import { updateUser, addUser, resetPassword as resetUserPassword } from "../../src/services/userService";
+import { updateUser, addUser, resetPassword as resetUserPassword, toggleUserStatus as toggleServiceUserStatus } from "../../src/services/userService";
 import { ToastProvider, useToast } from "../../src/context/ToastContext";
 import { applyArabicTranslations } from "../../src/utils/localization";
 import api from "../../src/api";
@@ -650,6 +650,7 @@ async function run() {
       await updateUser(17, { username: "updated_user", role: "owner" });
       await resetUserPassword(17, "  NewPassword123  ");
       await addUser({ username: "new_owner", password: "ValidPassword123", role: "superadmin" });
+      await toggleServiceUserStatus(17, true);
 
       assert(calls[0].url === "/users/17", "User update used an unexpected endpoint");
       assert(!Object.prototype.hasOwnProperty.call(calls[0].payload, "is_active"), "Partial update incorrectly forced the account inactive");
@@ -657,6 +658,7 @@ async function run() {
       assert(calls[1].url === "/users/17/password", "Password reset did not use the dedicated endpoint");
       assert(calls[1].payload.password === "  NewPassword123  ", "Password whitespace was modified");
       assert(calls[2].payload.role === "superadmin", "Superadmin role was rejected by the client service");
+      assert(calls[3].url === "/users/17" && calls[3].payload.is_active === 1, "Reactivation did not send an active status update");
     } finally {
       api.put = originalPut;
       api.post = originalPost;
@@ -669,6 +671,7 @@ async function run() {
     document.documentElement.dir = "ltr";
     const updateCalls = [];
     const resetCalls = [];
+    const statusCalls = [];
     api.get = async (url) => {
       if (url === "/system/activity") {
         return { data: { data: [], filters: { actions: [] }, pagination: { total: 0 } } };
@@ -695,6 +698,10 @@ async function run() {
             deleteUser={async () => ({ success: true })}
             resetPassword={async (id, password) => {
               resetCalls.push({ id, password });
+              return { success: true };
+            }}
+            toggleUserStatus={async (id, active) => {
+              statusCalls.push({ id, active });
               return { success: true };
             }}
           />
@@ -725,6 +732,10 @@ async function run() {
         assert(resetCalls.length === 1, "Password reset action did not run");
         assert(resetCalls[0].id === 2 && resetCalls[0].password === "NewPassword123", "Password reset used the wrong user or password");
         assert(![...host.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.textContent.includes("Reset password")), "Successful password reset left its dialog open");
+
+        await click(host.querySelector('button[aria-label="Reactivate user disabled_seen_two"]'));
+        assert(statusCalls.length === 1, "Reactivation action did not run");
+        assert(statusCalls[0].id === 4 && statusCalls[0].active === true, "Reactivation targeted the wrong user or active state");
       });
     } finally {
       api.get = originalGet;
