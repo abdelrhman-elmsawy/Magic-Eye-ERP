@@ -22,6 +22,7 @@ import api from "../../src/api";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 const results = [];
+const noopToast = () => {};
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -598,7 +599,7 @@ async function run() {
     function Probe({ branchId }) {
       const { stats, loading } = useAppData(
         { id: 1, role: "admin" },
-        () => {},
+        noopToast,
         branchId,
         true
       );
