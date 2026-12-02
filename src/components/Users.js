@@ -465,7 +465,7 @@ async function save() {
     return;
   }
 
-  if (!editMode && (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\\d/.test(form.password))) {
+  if (!editMode && (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) {
     alert(isArabic ? "كلمة المرور يجب ألا تقل عن 8 أحرف وتحتوي على حروف وأرقام" : "Password must be at least 8 characters and contain letters and numbers");
     return;
   }
@@ -549,7 +549,7 @@ async function submitPasswordReset() {
   if (!resetPasswordTarget || typeof resetPassword !== "function") return;
 
   const password = resetPasswordValue;
-  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\\d/.test(password)) {
+  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
     alert(isArabic
       ? "كلمة المرور يجب ألا تقل عن 8 أحرف وتحتوي على حروف وأرقام"
       : "Password must be at least 8 characters and contain letters and numbers");
