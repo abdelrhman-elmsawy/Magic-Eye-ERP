@@ -4,9 +4,6 @@ import {
 } from "react";
 
 import {
-  Moon,
-  Sun,
-  Languages,
   Save,
   Building2,
   Upload,
@@ -26,15 +23,10 @@ const DEFAULTS = {
   logo: "",
   phone: "",
   address: "",
-  theme: "dark",
-  language: "ar"
 };
 
 export default function SettingsPage({
-  theme = "dark",
-  setTheme,
-  language = "en",
-  setLanguage
+  language = "ar"
 }) {
   const [companyName, setCompanyName] =
     useState(
@@ -93,6 +85,8 @@ export default function SettingsPage({
           phone: remote.phone || cached.phone || "",
           address: remote.address || cached.address || ""
         };
+        delete data.theme;
+        delete data.language;
 
         applySettings(data);
         localStorage.setItem("app_settings", JSON.stringify(data));
@@ -117,9 +111,7 @@ export default function SettingsPage({
         DEFAULTS.company_name,
       logo,
       phone: phone.trim(),
-      address: address.trim(),
-      theme,
-      language
+      address: address.trim()
     };
 
     try {
@@ -164,14 +156,6 @@ export default function SettingsPage({
     setLogo("");
     setPhone("");
     setAddress("");
-
-    setTheme(
-      DEFAULTS.theme
-    );
-
-    setLanguage(
-      DEFAULTS.language
-    );
 
     setSaving(false);
   }
@@ -234,18 +218,6 @@ export default function SettingsPage({
             "اسم الشركة",
           phone: "هاتف المحل",
           address: "عنوان المحل",
-          theme:
-            "المظهر",
-          lang:
-            "اللغة",
-          dark:
-            "داكن",
-          light:
-            "فاتح",
-          arabic:
-            "العربية",
-          english:
-            "English",
           logo:
             "الشعار",
           save:
@@ -266,18 +238,6 @@ export default function SettingsPage({
             "Company Name",
           phone: "Business Phone",
           address: "Store Address",
-          theme:
-            "Theme",
-          lang:
-            "Language",
-          dark:
-            "Dark",
-          light:
-            "Light",
-          arabic:
-            "Arabic",
-          english:
-            "English",
           logo:
             "Logo",
           save:
@@ -297,7 +257,7 @@ export default function SettingsPage({
 
       <PageHeader
         title={t.title}
-        description={language === "ar" ? "إدارة هوية المتجر وتفضيلاته" : "Manage your store identity and preferences"}
+        description={language === "ar" ? "إدارة هوية المتجر وإعدادات النظام" : "Manage store identity and system settings"}
       />
 
       <div className="app-surface app-section space-y-6">
@@ -342,97 +302,6 @@ export default function SettingsPage({
             <input dir="auto" value={address} onChange={(e) => setAddress(e.target.value)} className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 px-4" />
           </div>
         </div>
-
-        {/* THEME */}
-
-        <div>
-          <label className="block mb-2 text-sm text-slate-400">
-            {t.theme}
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-
-            <button
-              onClick={() =>
-                setTheme(
-                  "dark"
-                )
-              }
-              className={`h-11 rounded-2xl border ${
-                theme === "dark"
-                  ? "bg-indigo-600 border-indigo-600"
-                  : "bg-white/5 border-white/10"
-              }`}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <Moon size={16} />
-                {t.dark}
-              </div>
-            </button>
-
-            <button
-              onClick={() =>
-                setTheme(
-                  "light"
-                )
-              }
-              className={`h-11 rounded-2xl border ${
-                theme === "light"
-                  ? "bg-indigo-600 border-indigo-600"
-                  : "bg-white/5 border-white/10"
-              }`}
-            >
-              <div className="flex items-center justify-center gap-2">
-                <Sun size={16} />
-                {t.light}
-              </div>
-            </button>
-
-          </div>
-        </div>
-
-        {/* LANGUAGE */}
-
-        <div>
-          <label className="block mb-2 text-sm text-slate-400">
-            {t.lang}
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-
-            <button
-              onClick={() =>
-                setLanguage(
-                  "ar"
-                )
-              }
-              className={`h-11 rounded-2xl border ${
-                language === "ar"
-                  ? "bg-indigo-600 border-indigo-600"
-                  : "bg-white/5 border-white/10"
-              }`}
-            >
-              {t.arabic}
-            </button>
-
-            <button
-              onClick={() =>
-                setLanguage(
-                  "en"
-                )
-              }
-              className={`h-11 rounded-2xl border ${
-                language === "en"
-                  ? "bg-indigo-600 border-indigo-600"
-                  : "bg-white/5 border-white/10"
-              }`}
-            >
-              {t.english}
-            </button>
-
-          </div>
-        </div>
-
         {/* LOGO */}
 
         <div>
