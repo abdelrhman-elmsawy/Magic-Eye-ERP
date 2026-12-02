@@ -154,6 +154,55 @@ test("owner can preview unassigned legacy records without exposing another branc
 
   const blocked = await request("/legacy/summary", "admin");
   assert.equal(blocked.response.status, 403);
+  const deniedPreflight = await request("/legacy/preflight", "admin", "POST", {
+    branch_id: 1,
+    records: [{ table: "products", ids: [product] }]
+  });
+  assert.equal(deniedPreflight.response.status, 403);
+
+  const logsBeforePreflight = db.get("SELECT COUNT(*) AS count FROM logs").count;
+  const backupsBeforePreflight = fs.existsSync(db.backupDirectory)
+    ? fs.readdirSync(db.backupDirectory).filter((name) => name.endsWith(".db")).length
+    : 0;
+
+  // A dependent sale is blocked until every unassigned parent is explicitly included.
+  const blockedPreflight = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "sales", ids: [sale] }]
+  });
+  assert.equal(blockedPreflight.response.status, 200);
+  assert.equal(blockedPreflight.body.data.ready, false);
+  assert.ok(blockedPreflight.body.data.blockers.some((item) => item.code === "dependency_not_selected"));
+  assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM logs").count, logsBeforePreflight);
+  const backupsAfterBlockedPreflight = fs.existsSync(db.backupDirectory)
+    ? fs.readdirSync(db.backupDirectory).filter((name) => name.endsWith(".db")).length
+    : 0;
+  assert.equal(backupsAfterBlockedPreflight, backupsBeforePreflight);
+
+  const validRecords = [
+    { table: "sales", ids: [sale] },
+    { table: "customers", ids: [customer] },
+    { table: "products", ids: [product] }
+  ];
+  const readyPreflight = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: validRecords
+  });
+  assert.equal(readyPreflight.response.status, 200);
+  assert.equal(readyPreflight.body.data.ready, true);
+  assert.equal(readyPreflight.body.data.totalRecords, 3);
+  assert.equal(readyPreflight.body.data.blockerCount, 0);
+  assert.equal(Object.hasOwn(readyPreflight.body.data, "cost_price"), false);
+  assert.equal(Object.hasOwn(readyPreflight.body.data, "profit"), false);
+  assert.equal(db.get("SELECT branch_id FROM products WHERE id=?", [product]).branch_id, null);
+  assert.equal(db.get("SELECT branch_id FROM customers WHERE id=?", [customer]).branch_id, null);
+  assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM logs").count, logsBeforePreflight);
+  const backupsAfterReadyPreflight = fs.existsSync(db.backupDirectory)
+    ? fs.readdirSync(db.backupDirectory).filter((name) => name.endsWith(".db")).length
+    : 0;
+  assert.equal(backupsAfterReadyPreflight, backupsBeforePreflight);
 
   // The sale cannot be assigned before its linked product and customer.
   const failedAssignment = await request("/legacy/assign", "owner", "POST", {
@@ -176,6 +225,51 @@ test("owner can preview unassigned legacy records without exposing another branc
   assert.equal(db.get("SELECT branch_id FROM products WHERE id=?", [product]).branch_id, 1);
   assert.equal(db.get("SELECT branch_id FROM customers WHERE id=?", [customer]).branch_id, 1);
   assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, 1);
+});
+
+test("preflight accepts dependencies already owned by the target branch and blocks missing or assigned selections", async () => {
+  const product = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 25, 10, 4, 0, 1)",
+    ["Existing Target Product"]
+  ).lastInsertRowid;
+  const customer = db.run(
+    "INSERT INTO customers (name, phone, address, branch_id) VALUES (?, ?, ?, 1)",
+    ["Existing Target Customer", "01000000003", "Target branch"]
+  ).lastInsertRowid;
+  const sale = db.run(
+    "INSERT INTO sales (product_id, customer_id, product_name, customer_name, quantity, unit_price, total, profit, branch_id) VALUES (?, ?, ?, ?, 1, 25, 25, 15, NULL)",
+    [product, customer, "Existing Target Product", "Existing Target Customer"]
+  ).lastInsertRowid;
+
+  const ready = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "sales", ids: [sale] }]
+  });
+  assert.equal(ready.response.status, 200);
+  assert.equal(ready.body.data.ready, true);
+  assert.equal(ready.body.data.blockerCount, 0);
+
+  const missing = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "products", ids: [99999999] }]
+  });
+  assert.equal(missing.response.status, 200);
+  assert.equal(missing.body.data.ready, false);
+  assert.ok(missing.body.data.blockers.some((item) =>
+    item.code === "record_missing" && item.recordId === 99999999
+  ));
+
+  const alreadyAssigned = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "products", ids: [product] }]
+  });
+  assert.equal(alreadyAssigned.response.status, 200);
+  assert.equal(alreadyAssigned.body.data.ready, false);
+  assert.ok(alreadyAssigned.body.data.blockers.some((item) =>
+    item.code === "record_already_assigned" && item.recordId === product
+  ));
+
+  assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
 });
 
 test("legacy assignment rejects invalid tables, duplicate IDs, and oversized payloads", async () => {
@@ -214,6 +308,17 @@ test("legacy assignment rejects cross-branch references and rolls back every row
 
   // Make the target sale branch conflict with one of its parent records.
   db.run("UPDATE customers SET branch_id=2 WHERE id=?", [customer]);
+  const preflight = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [
+      { table: "products", ids: [product] },
+      { table: "sales", ids: [sale] }
+    ]
+  });
+  assert.equal(preflight.response.status, 200);
+  assert.equal(preflight.body.data.ready, false);
+  assert.ok(preflight.body.data.blockers.some((item) => item.code === "cross_branch_dependency"));
+
   const result = await request("/legacy/assign", "owner", "POST", {
     branch_id: 1,
     records: [
@@ -226,6 +331,45 @@ test("legacy assignment rejects cross-branch references and rolls back every row
   assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
 });
 
+
+test("assignment rechecks a successful preflight and rolls back when a dependency changes", async () => {
+  const product = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 25, 10, 4, 0, NULL)",
+    ["Stale Check Product"]
+  ).lastInsertRowid;
+  const customer = db.run(
+    "INSERT INTO customers (name, phone, address, branch_id) VALUES (?, ?, ?, NULL)",
+    ["Stale Check Customer", "01000000002", "Old address"]
+  ).lastInsertRowid;
+  const sale = db.run(
+    "INSERT INTO sales (product_id, customer_id, product_name, customer_name, quantity, unit_price, total, profit, branch_id) VALUES (?, ?, ?, ?, 1, 25, 25, 15, NULL)",
+    [product, customer, "Stale Check Product", "Stale Check Customer"]
+  ).lastInsertRowid;
+  const records = [
+    { table: "products", ids: [product] },
+    { table: "customers", ids: [customer] },
+    { table: "sales", ids: [sale] }
+  ];
+
+  const preflight = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records
+  });
+  assert.equal(preflight.response.status, 200);
+  assert.equal(preflight.body.data.ready, true);
+
+  // Simulate an owner changing the target relationship after the preflight.
+  db.run("UPDATE customers SET branch_id=2 WHERE id=?", [customer]);
+  const result = await request("/legacy/assign", "owner", "POST", {
+    branch_id: 1,
+    records
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(result.body.code, "LEGACY_PREFLIGHT_STALE");
+  assert.equal(db.get("SELECT branch_id FROM products WHERE id=?", [product]).branch_id, null);
+  assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
+  assert.equal(db.get("SELECT branch_id FROM customers WHERE id=?", [customer]).branch_id, 2);
+});
 
 test("legacy preview supports bounded pagination beyond the first 100 rows", async () => {
   for (let index = 0; index < 5; index += 1) {

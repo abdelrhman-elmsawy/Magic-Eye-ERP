@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 merged through PR #34. Phase 14 merged through PR #35 on 2026-12-02 after same-head Linux/Windows CI and CodeQL passed; Phase 15 is active on feature/phase-15-core-workflow-integrity.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 merged through PR #34. Phase 14 merged through PR #35 on 2026-12-02. Phase 15 merged through PR #36 on 2026-12-02 after same-head Linux/Windows CI, Windows package verification, dependency audits, and CodeQL passed; Phase 16 is active on `feature/phase-16-legacy-branch-reconciliation`.
 
 ## Delivery model
 
@@ -400,7 +400,7 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 
 ## Phase 15 — Installment collection integrity and payment history
 
-**Status: Active on `feature/phase-15-core-workflow-integrity`; implementation adds an append-only payment ledger for new entries while preserving the existing aggregate balance contract.**
+**Status: Merged through PR #36 on 2026-12-02 (commit `97b6e91`). Same-head Linux/Windows CI and CodeQL passed; 268/268 backend tests passed, Electron interaction tests and Windows installer/portable package verification passed, and both dependency audits reported zero known vulnerabilities. Packaged Windows manual payment/history acceptance remains open.**
 
 ### Goals
 
@@ -417,7 +417,7 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 - [x] Record subsequent payments inside the same immediate transaction as the aggregate balance change.
 - [x] Add a branch-scoped, resource-authorized payment history endpoint with pagination and legacy-balance reconciliation metadata.
 - [x] Restore the frontend's optional-amount payment path and add payment-entry/history dialogs.
-- [ ] Verify ledger rollback, opening entries, payment history, branch isolation, frontend build, backend tests, dependency audits, Windows packaging, and CodeQL on one final PR head.
+- [x] Verify ledger rollback, opening entries, payment history, branch isolation, frontend build, backend tests (268/268), dependency audits (zero known vulnerabilities), Windows backend/Electron tests, installer/portable packaging and package verification, and CodeQL on one final PR head (PR #36; commit `db96816`).
 - [ ] Confirm payment collection and history behavior manually in the packaged Windows app using synthetic contracts.
 
 ### Data and compatibility controls
@@ -427,3 +427,43 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 - Payment ledger entries have no update/delete application route. A failed ledger insert rolls back the payment balance update.
 - Payment history is filtered by the authenticated branch and installment ID. It follows the existing Installments data-resource permission; payment mutation still requires the Installments page and resource.
 - No production database, user backup, or generated installer is committed.
+
+
+## Phase 16 — Legacy branch reconciliation preflight and rollout safety
+
+**Status: Active on `feature/phase-16-legacy-branch-reconciliation`; no production records are assigned by this phase.**
+
+### Confirmed gap
+
+Phase 5 already provides owner-only legacy record counts, bounded non-financial previews, explicit ID selection, pre-assignment backup, transactional assignment, audit logging, and same-branch relationship guards. The remaining rollout risk is that the current workspace goes from a basic selection directly to a confirmation and write attempt. It does not show a read-only dependency/conflict report for the exact selection before the backup and mutation.
+
+Issue #8 still contains its original pre-Phase-5 description. Its API isolation claims are historical; live installed-database ownership mapping remains a separate owner-controlled rollout activity.
+
+### Goals
+
+- Add a read-only preflight for an explicitly selected set of legacy records and one active target branch.
+- Show missing, already-assigned, or cross-branch dependencies before the owner can start the write operation.
+- Keep the assignment transaction authoritative: preflight is advisory, and all IDs, branch status, and relationships are revalidated inside the write transaction.
+- Make the selected branch, table counts, record count, and backup-before-write behavior clear in the owner UI.
+- Preserve the existing bounded batch size and the no-guessing rule.
+
+### Workstreams
+
+- [x] Start the phase on an isolated branch from merged Phase 15 main.
+- [ ] Implement owner-only, read-only legacy assignment preflight with structured blockers and dependency checks.
+- [ ] Require a successful preflight for the current target branch and current selection before enabling the assignment action in the UI.
+- [ ] Re-run all validation inside the actual IMMEDIATE assignment transaction after creating the pre-assignment backup.
+- [ ] Test that preflight creates no backup, performs no assignment, does not disclose cost/profit fields, and rejects non-owner access.
+- [ ] Test missing and already-assigned IDs, dependencies already in the target branch, dependencies included in the same selection, and cross-branch relationships.
+- [ ] Test that a stale preflight cannot bypass transaction-time validation if records or branch status change before assignment.
+- [ ] Run backend/frontend tests, dependency audits, Windows Electron interaction tests, installer/portable package verification, and CodeQL on one final PR head.
+- [ ] Keep actual installed-database preview, approval, backup, and branch mapping as a human owner-run acceptance gate; do not execute it from CI or this phase.
+
+### Safety controls
+
+- No branch is inferred from the current user, labels, names, IDs, timestamps, or prior localStorage state.
+- Preview/preflight endpoints are read-only and owner-only.
+- No production database, actual customer data, or live installed database is used by automated tests.
+- A successful preflight is not a write authorization token. The assignment endpoint rechecks all constraints atomically.
+- The system never assigns records automatically, and a failed assignment leaves all selected rows unchanged.
+- Issue #8 is not treated as a reason to run a production mapping. Its source description must be reconciled with merged Phase 5 evidence and the remaining manual rollout task.

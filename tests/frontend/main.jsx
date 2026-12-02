@@ -9,6 +9,7 @@ import { exportRowsToCsv } from "../../src/utils/exportSelectedRows";
 import Dashboard from "../../src/components/Dashboard";
 import AlertsPanel from "../../src/components/AlertsPanel";
 import Sidebar from "../../src/components/Sidebar";
+import BranchManagement from "../../src/components/BranchManagement";
 import SkipLink from "../../src/components/ui/SkipLink";
 import InvoiceModal from "../../src/components/InvoiceModal";
 import ThermalInvoice from "../../src/components/ThermalInvoice";
@@ -477,6 +478,90 @@ async function run() {
       });
     } finally {
       api.get = originalGet;
+    }
+  });
+
+
+  await runCase("Legacy branch assignment requires a current read-only preflight for the selected branch and IDs", async () => {
+    const originalGet = api.get;
+    const originalPost = api.post;
+    const originalConfirm = window.confirm;
+    const branches = [
+      { id: 1, code: "MAIN", name: "Main Branch", is_active: 1, is_default: 1 },
+      { id: 2, code: "BR-02", name: "Second Branch", is_active: 1, is_default: 0 }
+    ];
+    const preflightCalls = [];
+    const assignmentCalls = [];
+    api.get = async (url) => {
+      if (url === "/branches") return { data: { success: true, data: branches } };
+      if (url === "/branches/legacy/summary") return { data: { success: true, data: [{ table: "products", unassigned: 1 }] } };
+      if (url === "/branches/legacy/preview/products") return { data: {
+        success: true,
+        data: [{ id: 10, name: "Legacy product fixture", quantity: 3 }],
+        pagination: { limit: 100, offset: 0, returned: 1, remaining: 0, nextOffset: null, total: 1 }
+      } };
+      throw new Error("Unexpected branch-management GET: " + url);
+    };
+    api.post = async (url, payload) => {
+      if (url === "/branches/legacy/preflight") {
+        preflightCalls.push(payload);
+        return { data: { success: true, data: {
+          ready: true,
+          targetBranch: { id: payload.branch_id, name: payload.branch_id === 2 ? "Second Branch" : "Main Branch" },
+          totalRecords: 1,
+          counts: [{ table: "products", count: 1 }],
+          blockerCount: 0,
+          blockers: []
+        } } };
+      }
+      if (url === "/branches/legacy/assign") {
+        assignmentCalls.push(payload);
+        return { data: { success: true, totalAssigned: 1 } };
+      }
+      throw new Error("Unexpected branch-management POST: " + url);
+    };
+    window.confirm = () => true;
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(<BranchManagement language="en" />));
+        await waitFor(() => host.textContent.includes("Legacy record review"), "Branch management did not load");
+        const selectRecord = host.querySelector('input[aria-label="Select record 10"]');
+        assert(selectRecord, "Legacy record selection control is missing");
+        const buttons = () => [...host.querySelectorAll("button")];
+        const validate = () => buttons().find((button) => button.textContent.includes("Validate selection"));
+        const assign = () => buttons().find((button) => button.textContent.includes("Assign selected records"));
+
+        await click(selectRecord);
+        assert(assign()?.disabled, "Assignment must remain disabled before preflight");
+
+        await click(validate());
+        await waitFor(() => host.textContent.includes("Preflight passed"), "Successful preflight summary did not render");
+        assert(preflightCalls.length === 1 && preflightCalls[0].branch_id === 1, "Preflight did not validate the current target branch");
+        assert(!assign()?.disabled, "Assignment did not unlock after successful current preflight");
+
+        const targetSelect = host.querySelectorAll("select")[1];
+        await act(async () => {
+          targetSelect.value = "2";
+          targetSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        assert(assign()?.disabled, "Changing the target branch did not invalidate the previous preflight");
+        assert(assignmentCalls.length === 0, "A stale preflight allowed an assignment request");
+
+        await click(validate());
+        await waitFor(() => preflightCalls.length === 2, "Changed target branch was not revalidated");
+        assert(preflightCalls[1].branch_id === 2, "Second preflight did not use the updated branch");
+        assert(!assign()?.disabled, "Assignment did not unlock after validating the updated target");
+
+        await click(assign());
+        await waitFor(() => assignmentCalls.length === 1, "Validated assignment was not submitted");
+        assert(assignmentCalls[0].branch_id === 2, "Assignment payload did not use the preflighted target branch");
+        assert(assignmentCalls[0].records[0].ids.includes(10), "Assignment payload did not preserve the selected record ID");
+      });
+    } finally {
+      api.get = originalGet;
+      api.post = originalPost;
+      window.confirm = originalConfirm;
     }
   });
 
