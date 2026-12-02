@@ -395,7 +395,10 @@ const ROUTES = [
         actions.deleteUser,
 
       resetPassword:
-        actions.resetPassword
+        actions.resetPassword,
+
+      toggleUserStatus:
+        actions.toggleUserStatus
     })
   },
 
