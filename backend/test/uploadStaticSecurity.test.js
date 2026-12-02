@@ -91,8 +91,8 @@ test("legacy uploads stay inside their root and deny hidden, index, and missing 
     for (const traversalPath of [
       "/uploads/%2e%2e/secret.txt",
       "/uploads/%2e%2e%2fsecret.txt",
-      "/uploads/%2e%2e%5csecret.txt"
-      ,"/uploads/%252e%252e%252fsecret.txt"
+      "/uploads/%2e%2e%5csecret.txt",
+      "/uploads/%252e%252e%252fsecret.txt"
     ]) {
       const traversal = await request(port, traversalPath);
       assert.notEqual(traversal.status, 200, traversalPath);

@@ -16,6 +16,7 @@ process.env.NODE_ENV = "test";
 
 const auth = require("../middleware/auth");
 const branchContext = require("../middleware/branchContext");
+const fullAdmin = require("../middleware/fullAdmin");
 const routeModules = [
   ["branchRoutes", false],
   ["authRoutes", false],
@@ -67,6 +68,75 @@ test("all mounted route modules protect endpoints with authentication except the
 
   assert.equal(routeModules.length, 12);
   assert.ok(totalRoutes >= 60, "the mounted route inventory should cover every current API route");
+
+  const getRoute = (router, method, routePath) =>
+    router.stack.find((layer) =>
+      layer.route &&
+      layer.route.path === routePath &&
+      layer.route.methods[method]
+    );
+
+  const hasNamedHandler = (layer, name) =>
+    Boolean(layer?.route?.stack.some((item) => item.handle.name === name));
+
+  const branchRouter = require("../routes/branchRoutes");
+  for (const [method, routePath] of [
+    ["post", "/"],
+    ["patch", "/:id"],
+    ["get", "/legacy/summary"],
+    ["get", "/legacy/preview/:table"],
+    ["post", "/legacy/assign"]
+  ]) {
+    const layer = getRoute(branchRouter, method, routePath);
+    assert.ok(layer, "branch route exists: " + method + " " + routePath);
+    assert.ok(
+      hasNamedHandler(layer, "ownerOnly"),
+      "branch administration is owner-only: " + method + " " + routePath
+    );
+  }
+
+  const systemRouter = require("../routes/systemRoutes");
+  for (const [method, routePath] of [
+    ["get", "/settings"],
+    ["put", "/settings"],
+    ["post", "/reset-settings"],
+    ["get", "/backup"],
+    ["get", "/backups"],
+    ["get", "/system-info"]
+  ]) {
+    const layer = getRoute(systemRouter, method, routePath);
+    assert.ok(layer, "system route exists: " + method + " " + routePath);
+    assert.ok(
+      hasNamedHandler(layer, "ownerOnly"),
+      "global system data is owner-only: " + method + " " + routePath
+    );
+  }
+
+  for (const routePath of ["/activity", "/db-stats"]) {
+    const layer = getRoute(systemRouter, "get", routePath);
+    assert.ok(layer, "branch system route exists: " + routePath);
+    const handlers = layer.route.stack.map((item) => item.handle);
+    assert.ok(handlers.includes(branchContext), routePath + " must resolve branch context");
+    assert.ok(handlers.includes(fullAdmin), routePath + " must require a full administrator");
+  }
+
+  const customerRouter = require("../routes/customerRoutes");
+  for (const [method, routePath] of [
+    ["get", "/history/unlinked"],
+    ["post", "/history/link"]
+  ]) {
+    const layer = getRoute(customerRouter, method, routePath);
+    assert.ok(layer, "customer history route exists: " + routePath);
+    assert.ok(layer.route.stack.some((item) => item.handle === fullAdmin));
+  }
+
+  const userRouter = require("../routes/userRoutes");
+  for (const layer of userRouter.stack.filter((item) => item.route)) {
+    assert.ok(
+      layer.route.stack.some((item) => item.handle === fullAdmin),
+      "user administration must require fullAdmin: " + layer.route.path
+    );
+  }
 });
 
 test.after(() => {

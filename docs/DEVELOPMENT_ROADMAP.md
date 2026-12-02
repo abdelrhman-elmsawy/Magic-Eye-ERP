@@ -315,7 +315,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 
 ## Phase 13 — Security boundaries and operational resilience
 
-**Status: Active — one consolidated implementation PR; no production data or destructive migration work.**
+**Status: Active — automated security assurance implemented; final same-head CI and owner-controlled Windows/legacy-installation acceptance remain open.**
 
 ### Goals
 
@@ -338,12 +338,14 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 - [x] Review existing online-backup, SQLite integrity, upgrade-preservation, and restore tests; no production database is used by these fixtures.
 - [x] Review cookie and origin behavior: HttpOnly + SameSite=Strict cookies, Secure in production, explicit client-origin allowlist, credentialed requests, and bearer-token support. No compatibility-changing CSRF redesign was made without a demonstrated bypass.
 - [x] Review active logging and desktop data paths: the active server logger excludes query strings and request bodies; the standalone legacy logger is not mounted. Electron stores DB/uploads under app userData and presents first-run credentials in a one-time dialog.
-- [ ] Finish route-by-route edge-case verification for every nested/history route and response projection, including less-used owner-only routes.
-- [ ] Verify legacy /uploads contents, path containment, missing-file and traversal behavior with disposable fixtures before changing the static mount.
-- [ ] Complete a dedicated first-run/fresh-install acceptance test and verify backup destination permissions on supported Windows installations.
-- [ ] Add an integration-level negative-origin/CSRF test for cookie-authenticated mutations if the app's browser-hosted deployment model requires it.
+- [x] Complete a route/middleware inventory for all 12 API modules, including special owner-only system routes, branch-scoped activity/stats, customer history linking, and full-admin user administration.
+- [x] Add cross-branch detail/update/delete/reversal/payment and nested-history checks with disposable fixtures; preserve source rows and stock after rejected mutations.
+- [x] Verify legacy /uploads serving with synthetic public-file, dotfile, directory-index, missing-file, encoded/double-encoded traversal, and symlink-escape fixtures. Keep the public mount pending real installation review.
+- [x] Extract Electron first-run bootstrap into a testable helper and verify new-install credentials/secret/seed lifecycle plus existing-database preservation with disposable fixtures.
+- [x] Add a cookie-bearing negative-Origin mutation test; unapproved Origins are rejected before route execution.
+- [x] Update the root tar dependency to patched 8.0.4 with a tested compatibility adapter for existing Node writable-stream build tooling.
 - [ ] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head.
-- [ ] Keep manual Windows/Electron checks and owner-controlled legacy-data mapping as explicit release gates.
+- [ ] Complete manual Windows/Electron checks, backup destination ACL verification, and owner-controlled legacy-data/upload mapping.
 
 ### Confirmed findings and non-changes
 
@@ -353,7 +355,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 - The owner-only GET /api/system/backup endpoint changes state by creating a backup. No Settings UI caller was found in the inspected screen; its HTTP-method compatibility is an audit item, not an automatic change.
 - The repository's seed database is not tracked; Phase 13 must not reintroduce it or include local database contents in generated installers.
 
-Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSURANCE.md.
+Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSURANCE.md. Route-by-route middleware and data-scope matrix: docs/PHASE_13_ROUTE_SECURITY_MATRIX.md.
 
 ### Carry-over gates
 
