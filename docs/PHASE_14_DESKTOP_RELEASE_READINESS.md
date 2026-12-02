@@ -1,5 +1,7 @@
 # Phase 14 — Desktop release readiness and recovery confidence
 
+**Status: Merged through PR #35. Same-head Linux/Windows CI and CodeQL passed on commit `ea5c71e`; Windows package verification wrote the SHA-256 manifest. GitHub's optional artifact upload was unavailable because repository artifact storage quota was full. Owner-controlled Windows manual acceptance remains open.**
+
 ## Goal
 
 Turn the desktop release gates carried forward from Phases 9, 11, 12, and 13 into a repeatable acceptance process. Strengthen automated evidence for Windows packaging and SQLite backup paths, while keeping physical-device and owner-controlled installation checks explicit.
@@ -13,7 +15,7 @@ A successful CI build is not equivalent to an installed, upgraded, printed, or r
 - Verify that both configured deliverables exist after the Windows build: Magic-Eye-ERP-Setup.exe and Magic-Eye-ERP-Portable.exe.
 - Inspect the packaged app.asar inventory and reject developer/local state: .env, SQLite databases/seeds, backup/log/upload directories, runtime secrets, and build caches.
 - Require the packaged Electron entry point, backend, migrations/utilities, renderer build, role policy, and first-run helper to be present.
-- Write a release manifest with build commit, package names, byte sizes, and SHA-256 digests; upload it alongside the Windows deliverables.
+- Write a release manifest with build commit, package names, byte sizes, and SHA-256 digests. Attempt an optional artifact upload; if repository storage quota prevents retention, preserve the successful build/verification result and report the artifact limitation explicitly.
 - Keep package verification in the same Windows CI job and on the same PR head as tests and CodeQL.
 
 ### 2. Windows filesystem and backup recovery
@@ -52,9 +54,9 @@ Record and execute, on a disposable Windows test profile:
 ## Acceptance criteria
 
 - [x] Phase 13 is merged to main; same-head CI and CodeQL passed before Phase 14 started.
-- [ ] Windows package verifier passes after both installer and portable builds on the same final Phase 14 head.
-- [ ] Backup-path regression passes on Linux and Windows with spaces/non-ASCII path segments and a separate APP_DATA_DIR.
-- [ ] Backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, Windows package builds, and package-content verification pass on one final Phase 14 PR head.
+- [x] Windows package verifier passes after both installer and portable builds on the same final Phase 14 head (PR #35; commit ea5c71e).
+- [x] Backup-path regression passes on Linux and Windows with spaces/non-ASCII path segments and a separate APP_DATA_DIR.
+- [x] Backend tests (264/264), Electron interaction tests, frontend build, root/backend dependency audits (zero known vulnerabilities), CodeQL, Windows package builds, and package-content verification pass on one final Phase 14 PR head (PR #35; commit ea5c71e).
 - [ ] Manual fresh-install, restart, upgrade, file-picker, printer, keyboard/screen-reader, scaling, and Arabic/English checks are recorded on a disposable Windows installation.
 - [ ] Backup destination permissions and recovery are recorded on a real supported Windows profile using synthetic data only.
 - [ ] Phase 9 saved-search/export/report checklist is updated with actual results; no manual item is marked complete without execution.
