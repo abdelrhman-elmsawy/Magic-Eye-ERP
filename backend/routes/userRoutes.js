@@ -555,7 +555,14 @@ router.put(
         }
 
         if (id === 1) {
-          role = "admin";
+          if (role !== normalizeRole(row.role)) {
+            return {
+              error: {
+                status: 400,
+                message: "The primary administrator role cannot be changed"
+              }
+            };
+          }
           if (isActive === 0) {
             return {
               error: {
