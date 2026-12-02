@@ -431,79 +431,75 @@ router.post(
         });
       }
 
-      // Existing validation checks for uniqueness, keep these as they are database-specific logic.
-      const exists = db.get(
-        `
-        SELECT id
-        FROM products
-        WHERE LOWER(name)=LOWER(?) AND branch_id=?
-        LIMIT 1
-        `,
-        [name, req.branchId]
-      );
-
-      if (exists) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Product already exists"
-          });
+      if (!name) {
+        return res.status(400).json({
+          success: false,
+          message: "Product name is required"
+        });
       }
 
-      if (barcode) {
-        const bc = db.get(
+      // Serialize uniqueness checks with the insert so concurrent requests
+      // cannot both pass the same preflight and create duplicate master rows.
+      const result = db.transaction(() => {
+        const exists = db.get(
           `
           SELECT id
           FROM products
-          WHERE barcode=? AND branch_id=?
+          WHERE LOWER(name)=LOWER(?) AND branch_id=?
           LIMIT 1
           `,
-          [
+          [name, req.branchId]
+        );
+        if (exists) return { error: "Product already exists" };
+
+        if (barcode) {
+          const duplicateBarcode = db.get(
+            `
+            SELECT id
+            FROM products
+            WHERE barcode=? AND branch_id=?
+            LIMIT 1
+            `,
+            [barcode, req.branchId]
+          );
+          if (duplicateBarcode) return { error: "Barcode already exists" };
+        }
+
+        const info = db.run(
+          `
+          INSERT INTO products
+          (
+            name,
             barcode,
+            category,
+            price,
+            cost_price,
+            quantity,
+            min_quantity,
+            branch_id
+          )
+          VALUES (?,?,?,?,?,?,?,?)
+          `,
+          [
+            name,
+            barcode,
+            category,
+            price,
+            cost_price,
+            quantity,
+            min_quantity,
             req.branchId
           ]
         );
+        return { info };
+      }).immediate();
 
-        if (bc) {
-          return res
-            .status(400)
-            .json({
-              success: false,
-              message:
-                "Barcode already exists"
-            });
-        }
+      if (result.error) {
+        return res.status(400).json({
+          success: false,
+          message: result.error
+        });
       }
-
-      const info = db.run(
-        `
-        INSERT INTO products
-        (
-          name,
-          barcode,
-          category,
-          price,
-          cost_price,
-          quantity,
-          min_quantity,
-          branch_id
-        )
-        VALUES
-        (?,?,?,?,?,?,?,?)
-        `,
-        [
-          name,
-          barcode,
-          category,
-          price,
-          cost_price,
-          quantity,
-          min_quantity,
-          req.branchId
-        ]
-      );
 
       logActivity(
         req.user,
@@ -518,7 +514,7 @@ router.post(
       return res.json({
         success: true,
         productId:
-          info.lastInsertRowid,
+          result.info.lastInsertRowid,
         message:
           "Product created successfully"
       });
