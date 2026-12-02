@@ -381,18 +381,18 @@ test("new user creation preserves the exact password entered", async () => {
   assert.equal(await bcrypt.compare(password.trim(), saved.password), false);
 });
 
-test("last active owner cannot be demoted, disabled, or soft-deleted", async () => {
+test("owner self-demotion, self-disable, and self-delete are rejected", async () => {
   const demotion = await request("PUT", "/" + ownerId, ownerToken, { role: "admin" });
   assert.equal(demotion.response.status, 400);
   assert.match(demotion.body.message, /last active owner/i);
 
   const disabling = await request("PUT", "/" + ownerId, ownerToken, { is_active: false });
   assert.equal(disabling.response.status, 400);
-  assert.match(disabling.body.message, /last active owner/i);
+  assert.match(disabling.body.message, /cannot disable yourself/i);
 
   const deletion = await request("DELETE", "/" + ownerId, ownerToken);
   assert.equal(deletion.response.status, 400);
-  assert.match(deletion.body.message, /last active owner/i);
+  assert.match(deletion.body.message, /cannot delete yourself/i);
 
   assert.deepEqual(
     db.get("SELECT role, is_active FROM users WHERE id=?", [ownerId]),
