@@ -378,6 +378,29 @@ test("reversing a purchase-created product is blocked if its stock was changed l
   assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [product.id]).quantity, 4);
 });
 
+test("purchase with a missing supplier is rejected without creating product or purchase rows", async () => {
+  const productCount = db.get("SELECT COUNT(*) AS count FROM products").count;
+  const purchaseCount = db.get("SELECT COUNT(*) AS count FROM purchases").count;
+
+  const result = await request("/purchases", "POST", {
+    supplier_id: 999999,
+    product_name: "Missing Supplier Atomic Product",
+    quantity: 2,
+    cost_price: 10,
+    price: 20
+  });
+
+  assert.equal(result.response.status, 404, JSON.stringify(result.body));
+  assert.equal(result.body.success, false);
+  assert.match(result.body.message, /supplier not found/i);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM products").count, productCount);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM purchases").count, purchaseCount);
+  assert.equal(
+    db.get("SELECT id FROM products WHERE name=?", ["Missing Supplier Atomic Product"]),
+    undefined
+  );
+});
+
 test.after(async () => {
   if (server?.listening) {
     await new Promise((resolve) => server.close(resolve));
