@@ -111,6 +111,13 @@ const SettingsPage =
     )
   );
 
+const PersonalPreferencesPage =
+  lazy(() =>
+    import(
+      "../components/PersonalPreferencesPage"
+    )
+  );
+
 const BranchManagement =
   lazy(() =>
     import(
@@ -491,13 +498,13 @@ const ROUTES = [
 
   {
     path:
-      "/settings",
+      "/preferences",
 
     page:
-      "settings",
+      "preferences",
 
     component:
-      SettingsPage,
+      PersonalPreferencesPage,
 
     props: (
       stats,
@@ -514,6 +521,30 @@ const ROUTES = [
       setTheme,
       language,
       setLanguage
+    })
+  },
+
+  {
+    path:
+      "/settings",
+
+    page:
+      "settings",
+
+    component:
+      SettingsPage,
+
+    props: (
+      stats,
+      actions,
+      user,
+      setInvoice,
+      theme,
+      setTheme,
+      language
+    ) => ({
+      user,
+      language
     })
   }
 ];

@@ -550,6 +550,64 @@ function createDefaultAdmin() {
 }
 
 /* ==========================================
+   INITIAL OWNER BOOTSTRAP
+========================================== */
+
+// A fresh installation starts with a primary administrator. If no active
+// owner exists, that trusted primary account becomes the initial owner.
+// Its username and password are unchanged; old sessions are revoked.
+function ensureInitialOwner() {
+  // Test suites intentionally create isolated administrator fixtures and
+  // assert role-specific behavior. Never rewrite those fixtures at module load.
+  if (process.env.NODE_ENV === "test") return;
+
+  const owner = db.prepare(`
+    SELECT id
+    FROM users
+    WHERE LOWER(role) IN ('owner', 'superadmin')
+      AND is_active = 1
+    ORDER BY id ASC
+    LIMIT 1
+  `).get();
+
+  if (owner) return;
+
+  const primary = db.prepare(`
+    SELECT id, username, role, is_active
+    FROM users
+    ORDER BY id ASC
+    LIMIT 1
+  `).get();
+
+  if (
+    !primary ||
+    Number(primary.is_active) !== 1 ||
+    String(primary.role || "").trim().toLowerCase() !== "admin"
+  ) {
+    log("Initial owner bootstrap skipped: no primary administrator is available");
+    return;
+  }
+
+  const result = db.prepare(`
+    UPDATE users
+    SET role = 'owner',
+        token_version = COALESCE(token_version, 0) + 1
+    WHERE id = ?
+      AND LOWER(role) = 'admin'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM users
+        WHERE LOWER(role) IN ('owner', 'superadmin')
+          AND is_active = 1
+      )
+  `).run(primary.id);
+
+  if (result.changes === 1) {
+    log(`Primary administrator "${primary.username}" promoted to the initial owner. Sign in with the same username and password.`);
+  }
+}
+
+/* ==========================================
    BACKUP
 ========================================== */
 
@@ -628,6 +686,7 @@ if (usernameMigration.legacyConflictGroups > 0) {
 }
 
 createDefaultAdmin();
+ensureInitialOwner();
 
 /* ==========================================
    EXPORT
