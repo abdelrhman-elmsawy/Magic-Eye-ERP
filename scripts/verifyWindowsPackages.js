@@ -51,10 +51,13 @@ function walkFiles(directory) {
 }
 
 function normalizeArchivePath(value) {
-  const parts = String(value).replace(/\\\\/g, "/").split("/").filter((part) => part && part !== ".");
+  const rawPath = String(value)
+    .replaceAll("\\\\", "/")
+    .replace(/^\\uFEFF/, "")
+    .trim();
+  const parts = rawPath.split("/").filter((part) => part && part !== ".");
   return "/" + parts.join("/").toLowerCase();
 }
-
 function isForbiddenPath(value) {
   const parts = normalizeArchivePath(value).split("/").filter(Boolean);
   if (parts.some((part) =>
@@ -169,9 +172,13 @@ function main() {
   process.stdout.write(JSON.stringify(manifest, null, 2) + "\n");
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error.stack || error.message || String(error));
-  process.exitCode = 1;
+module.exports = { normalizeArchivePath };
+
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error.stack || error.message || String(error));
+    process.exitCode = 1;
+  }
 }
