@@ -557,6 +557,10 @@ function createDefaultAdmin() {
 // owner exists, that trusted primary account becomes the initial owner.
 // Its username and password are unchanged; old sessions are revoked.
 function ensureInitialOwner() {
+  // Test suites intentionally create isolated administrator fixtures and
+  // assert role-specific behavior. Never rewrite those fixtures at module load.
+  if (process.env.NODE_ENV === "test") return;
+
   const owner = db.prepare(`
     SELECT id
     FROM users
