@@ -254,6 +254,153 @@ function validRecordSelections(value) {
   );
 }
 
+
+const LEGACY_RELATIONSHIPS = Object.freeze({
+  sales: [
+    { column: "product_id", table: "products" },
+    { column: "customer_id", table: "customers" }
+  ],
+  purchases: [
+    { column: "product_id", table: "products" },
+    { column: "supplier_id", table: "suppliers" }
+  ],
+  installments: [
+    { column: "customer_id", table: "customers" }
+  ]
+});
+
+/**
+ * Read-only validation shared by preflight and the final assignment transaction.
+ * A parent record is valid only when it already belongs to the target branch
+ * or is explicitly included in this same mapping batch.
+ */
+function inspectLegacyAssignment(branchId, selections) {
+  const targetBranch = db.get(
+    "SELECT id, name FROM branches WHERE id=? AND is_active=1",
+    [branchId]
+  );
+  if (!targetBranch) {
+    return {
+      ready: false,
+      targetBranch: null,
+      totalRecords: selections.reduce((sum, item) => sum + item.ids.length, 0),
+      counts: selections.map((item) => ({ table: item.table, count: item.ids.length })),
+      blockers: [{ code: "target_branch_inactive", targetBranchId: branchId }]
+    };
+  }
+
+  const selectedIds = new Map(
+    Object.keys(LEGACY_TABLES).map((table) => [
+      table,
+      new Set(selections.find((item) => item.table === table)?.ids || [])
+    ])
+  );
+  const records = new Map();
+  const blockers = [];
+
+  for (const selection of selections) {
+    const relationColumns = (LEGACY_RELATIONSHIPS[selection.table] || [])
+      .map((item) => item.column);
+    const columns = ["id", "branch_id", ...relationColumns].join(", ");
+
+    for (const id of selection.ids) {
+      const row = db.get(
+        "SELECT " + columns + " FROM " + selection.table + " WHERE id=?",
+        [id]
+      );
+      records.set(selection.table + ":" + id, row || null);
+
+      if (!row) {
+        blockers.push({
+          code: "record_missing",
+          table: selection.table,
+          recordId: id
+        });
+        continue;
+      }
+
+      if (row.branch_id !== null && row.branch_id !== undefined) {
+        blockers.push({
+          code: "record_already_assigned",
+          table: selection.table,
+          recordId: id,
+          currentBranchId: Number(row.branch_id)
+        });
+      }
+    }
+  }
+
+  for (const selection of selections) {
+    const relationships = LEGACY_RELATIONSHIPS[selection.table] || [];
+    if (!relationships.length) continue;
+
+    for (const id of selection.ids) {
+      const row = records.get(selection.table + ":" + id);
+      if (!row || (row.branch_id !== null && row.branch_id !== undefined)) continue;
+
+      for (const relationship of relationships) {
+        const relatedId = row[relationship.column];
+        if (relatedId === null || relatedId === undefined || relatedId === "") continue;
+
+        const related = db.get(
+          "SELECT id, branch_id FROM " + relationship.table + " WHERE id=?",
+          [relatedId]
+        );
+        if (!related) {
+          blockers.push({
+            code: "related_record_missing",
+            table: selection.table,
+            recordId: id,
+            relation: relationship.column,
+            relatedTable: relationship.table,
+            relatedId: Number(relatedId)
+          });
+          continue;
+        }
+
+        if (Number(related.branch_id) === branchId) continue;
+
+        if (
+          (related.branch_id === null || related.branch_id === undefined) &&
+          selectedIds.get(relationship.table)?.has(Number(relatedId))
+        ) {
+          continue;
+        }
+
+        blockers.push({
+          code: related.branch_id === null || related.branch_id === undefined
+            ? "dependency_not_selected"
+            : "cross_branch_dependency",
+          table: selection.table,
+          recordId: id,
+          relation: relationship.column,
+          relatedTable: relationship.table,
+          relatedId: Number(relatedId),
+          currentBranchId: related.branch_id === null || related.branch_id === undefined
+            ? null
+            : Number(related.branch_id),
+          targetBranchId: branchId
+        });
+      }
+    }
+  }
+
+  return {
+    ready: blockers.length === 0,
+    targetBranch: {
+      id: targetBranch.id,
+      name: targetBranch.name
+    },
+    totalRecords: selections.reduce((sum, item) => sum + item.ids.length, 0),
+    counts: selections.map((item) => ({
+      table: item.table,
+      count: item.ids.length
+    })),
+    blockerCount: blockers.length,
+    blockers: blockers.slice(0, 200)
+  };
+}
+
 /**
  * Lists counts of legacy records that have not yet been explicitly assigned.
  * This is intentionally restricted to owner-controlled roles.
@@ -333,6 +480,37 @@ router.get("/legacy/preview/:table", auth, ownerOnly, (req, res) => {
   }
 });
 
+
+/**
+ * Read-only preview of the exact legacy assignment batch. It deliberately
+ * creates no backup, audit event, or branch ownership update.
+ */
+router.post("/legacy/preflight", auth, ownerOnly, (req, res) => {
+  const branchId = Number(req.body.branch_id);
+  const selections = validRecordSelections(req.body.records);
+
+  if (!Number.isSafeInteger(branchId) || branchId <= 0 || !selections) {
+    return res.status(400).json({
+      success: false,
+      message: "Select one active branch and explicit record IDs"
+    });
+  }
+
+  try {
+    const result = inspectLegacyAssignment(branchId, selections);
+    return res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error("Preflight legacy assignment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to validate the selected legacy records"
+    });
+  }
+});
+
 /**
  * Explicit owner-only legacy assignment:
  * - creates a verified pre-assignment backup
@@ -368,6 +546,24 @@ router.post("/legacy/assign", auth, ownerOnly, async (req, res) => {
   try {
     const backupPath = await db.backup();
     const assigned = db.transaction(() => {
+      const currentTarget = db.get(
+        "SELECT id, name FROM branches WHERE id=? AND is_active=1",
+        [branchId]
+      );
+      if (!currentTarget) {
+        const error = new Error("The target branch is no longer active");
+        error.status = 409;
+        throw error;
+      }
+
+      const validation = inspectLegacyAssignment(branchId, selections);
+      if (!validation.ready) {
+        const error = new Error("The selected records changed or have unresolved branch dependencies. Validate the selection again.");
+        error.status = 409;
+        error.code = "LEGACY_PREFLIGHT_STALE";
+        throw error;
+      }
+
       const results = [];
 
       for (const item of selections) {
@@ -432,7 +628,7 @@ router.post("/legacy/assign", auth, ownerOnly, async (req, res) => {
     if (error.status === 409 || String(error.code || "").includes("CONSTRAINT")) {
       return res.status(409).json({
         success: false,
-        code: "LEGACY_ASSIGNMENT_CONFLICT",
+        code: error.code || "LEGACY_ASSIGNMENT_CONFLICT",
         message: error.status ? error.message
           : "The selection contains linked records owned by a different branch"
       });
