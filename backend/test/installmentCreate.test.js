@@ -213,6 +213,31 @@ test("rejects an initial payment larger than the contract total", async () => {
   assert.equal(db.get("SELECT COUNT(*) AS count FROM installments").count, before);
 });
 
+test("rejects a missing or cross-branch customer without creating an installment", async () => {
+  const before = db.get("SELECT COUNT(*) AS count FROM installments").count;
+  const response = await fetch(baseUrl, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({
+      customer_id: 999999,
+      customer_name: "Missing Linked Customer",
+      product_name: "Linked Contract Product",
+      total: 100,
+      paid: 0,
+      months: 2
+    })
+  });
+
+  const body = await response.json();
+  assert.equal(response.status, 404, JSON.stringify(body));
+  assert.equal(body.success, false);
+  assert.match(body.message, /customer not found/i);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM installments").count, before);
+});
+
 test.after(async () => {
   if (server?.listening) {
     await new Promise((resolve) => server.close(resolve));

@@ -229,6 +229,49 @@ router.get(
 );
 
 /* =======================================
+   GET USER
+======================================= */
+
+router.get(
+  "/:id",
+  auth,
+  branchContext,
+  fullAdmin,
+  (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid user id"
+        });
+      }
+
+      const row = getUser(
+        id,
+        isOwnerRole(req.user.role) ? null : req.branchId
+      );
+      if (!row) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found"
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: row
+      });
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load user"
+      });
+    }
+  }
+);
+
+/* =======================================
    ADD USER
 ======================================= */
 
@@ -244,10 +287,9 @@ router.post(
           req.body.username
         );
 
-      const password =
-        clean(
-          req.body.password
-        );
+      const password = typeof req.body?.password === "string"
+        ? req.body.password
+        : "";
 
       const role = req.body.role === undefined
         ? "staff"
@@ -416,170 +458,259 @@ router.put(
   fullAdmin,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid user id" });
+      }
 
-      const row =
-        getUser(id, isOwnerRole(req.user.role) ? null : req.branchId);
+      const body = req.body || {};
+      const actorCanManageOwners = isOwnerRole(req.user.role);
+      const hasUsername = Object.prototype.hasOwnProperty.call(body, "username");
+      const hasActiveStatus = Object.prototype.hasOwnProperty.call(body, "is_active");
+      const requestedUsername = hasUsername ? clean(body.username) : null;
+      const parsedActiveStatus = hasActiveStatus
+        ? parseActiveStatus(body.is_active)
+        : null;
 
-      if (!row) {
-        return res.status(404).json({
+      if (hasUsername && !validUsername(requestedUsername)) {
+        return res.status(400).json({
           success: false,
-          message:
-            "User not found"
+          message: "Invalid username"
         });
       }
 
-      const actorCanManageOwners =
-        isOwnerRole(req.user.role);
-
-      if (
-        isOwnerRole(row.role) &&
-        !actorCanManageOwners
-      ) {
-        return res.status(403).json({
+      if (hasActiveStatus && parsedActiveStatus === undefined) {
+        return res.status(400).json({
           success: false,
-          message: "Only an owner or superadmin can manage owner accounts"
+          message: "is_active must be a boolean or 0/1"
         });
       }
 
-      let role = req.body.role === undefined
-        ? normalizeRole(row.role || "staff")
-        : normalizeRole(req.body.role);
-
-      if (!role) {
-        return res.status(400).json({ success: false, message: "Unsupported role. Select a supported role." });
-      }
-
-      if (
-        ["owner", "superadmin"].includes(role) &&
-        !["owner", "superadmin"].includes(String(req.user.role || "").toLowerCase())
-      ) {
-        return res.status(403).json({
-          success: false,
-          message: "Only an owner or superadmin can assign this role"
-        });
-      }
-
-      let isActive = Number(row.is_active) === 0 ? 0 : 1;
-      if (req.body.is_active !== undefined) {
-        const parsedActiveStatus = parseActiveStatus(req.body.is_active);
-        if (parsedActiveStatus === undefined) {
-          return res.status(400).json({
-            success: false,
-            message: "is_active must be a boolean or 0/1"
-          });
+      // Keep target lookup, privilege invariants, username uniqueness, and the
+      // write in one IMMEDIATE transaction. This prevents concurrent admin
+      // requests from demoting/disabling the final active administrator.
+      const result = db.transaction(() => {
+        const row = getUser(id, actorCanManageOwners ? null : req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "User not found" } };
         }
-        isActive = parsedActiveStatus;
-      }
 
-      const branchResolution = resolveTargetBranch(
-        req,
-        req.body.branch_id,
-        row.branch_id
-      );
-      if (branchResolution.error) {
-        return res.status(branchResolution.status).json({
+        if (isOwnerRole(row.role) && !actorCanManageOwners) {
+          return {
+            error: {
+              status: 403,
+              message: "Only an owner or superadmin can manage owner accounts"
+            }
+          };
+        }
+
+        let role = body.role === undefined
+          ? normalizeRole(row.role || "staff")
+          : normalizeRole(body.role);
+
+        if (!role) {
+          return {
+            error: {
+              status: 400,
+              message: "Unsupported role. Select a supported role."
+            }
+          };
+        }
+
+        if (isOwnerRole(role) && !actorCanManageOwners) {
+          return {
+            error: {
+              status: 403,
+              message: "Only an owner or superadmin can assign this role"
+            }
+          };
+        }
+
+        const isActive = hasActiveStatus
+          ? parsedActiveStatus
+          : (Number(row.is_active) === 0 ? 0 : 1);
+
+        const branchResolution = resolveTargetBranch(
+          req,
+          body.branch_id,
+          row.branch_id
+        );
+        if (branchResolution.error) {
+          return {
+            error: {
+              status: branchResolution.status,
+              message: branchResolution.error
+            }
+          };
+        }
+        const branchId = branchResolution.branchId;
+
+        if (id === 1 && branchId !== Number(row.branch_id)) {
+          return {
+            error: {
+              status: 400,
+              message: "The primary administrator cannot be moved to another branch"
+            }
+          };
+        }
+
+        if (id === 1) {
+          if (role !== normalizeRole(row.role)) {
+            return {
+              error: {
+                status: 400,
+                message: "The primary administrator role cannot be changed"
+              }
+            };
+          }
+          if (isActive === 0) {
+            return {
+              error: {
+                status: 400,
+                message: "The primary administrator cannot be disabled"
+              }
+            };
+          }
+        }
+
+        if (id === 1 && hasUsername && requestedUsername !== row.username) {
+          return {
+            error: {
+              status: 400,
+              message: "The primary administrator username cannot be changed"
+            }
+          };
+        }
+
+        if (Number(req.user.id) === id && isActive === 0) {
+          return {
+            error: {
+              status: 400,
+              message: "You cannot disable yourself"
+            }
+          };
+        }
+
+        if (Number(req.user.id) === id && !isFullAdminRole(role)) {
+          return {
+            error: {
+              status: 400,
+              message: "You cannot remove your own full-admin access"
+            }
+          };
+        }
+
+        if (
+          Number(row.is_active) === 1 &&
+          isOwnerRole(row.role) &&
+          (!isOwnerRole(role) || isActive === 0) &&
+          countOtherActiveUsersWithRoles(id, ["owner", "superadmin"]) === 0
+        ) {
+          return {
+            error: {
+              status: 400,
+              message: "The last active owner cannot be demoted or disabled"
+            }
+          };
+        }
+
+        if (
+          Number(row.is_active) === 1 &&
+          isFullAdminRole(row.role) &&
+          (!isFullAdminRole(role) || isActive === 0) &&
+          countOtherActiveUsersWithRoles(id, ["admin", "owner", "superadmin"]) === 0
+        ) {
+          return {
+            error: {
+              status: 400,
+              message: "The last active administrator cannot be demoted or disabled"
+            }
+          };
+        }
+
+        const username = hasUsername ? requestedUsername : row.username;
+        if (hasUsername) {
+          const duplicate = db.get(
+            "SELECT id FROM users WHERE LOWER(username)=LOWER(?) AND id<>? LIMIT 1",
+            [username, id]
+          );
+          if (duplicate) {
+            return {
+              error: {
+                status: 400,
+                message: "Username already exists"
+              }
+            };
+          }
+        }
+
+        const updated = db.run(
+          `
+          UPDATE users
+          SET
+            username=?,
+            role=?,
+            branch_id=?,
+            is_active=?,
+            token_version=COALESCE(token_version, 0) + 1
+          WHERE id=?${actorCanManageOwners ? "" : " AND branch_id=?"}
+          `,
+          [
+            username,
+            role,
+            branchId,
+            isActive,
+            id,
+            ...(!actorCanManageOwners ? [req.branchId] : [])
+          ]
+        );
+
+        if (updated.changes !== 1) {
+          return { error: { status: 404, message: "User not found" } };
+        }
+
+        return {
+          row,
+          username,
+          branchId
+        };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
           success: false,
-          message: branchResolution.error
+          message: result.error.message
         });
       }
-      const branchId = branchResolution.branchId;
-
-      if (id === 1 && branchId !== Number(row.branch_id)) {
-        return res.status(400).json({
-          success: false,
-          message: "The primary administrator cannot be moved to another branch"
-        });
-      }
-
-      if (id === 1) {
-        role = "admin";
-        isActive = 1;
-      }
-
-      if (
-        req.user.id === id &&
-        isActive === 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "You cannot disable yourself"
-        });
-      }
-
-      if (
-        req.user.id === id &&
-        !isFullAdminRole(role)
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "You cannot remove your own full-admin access"
-        });
-      }
-
-      if (
-        isOwnerRole(row.role) &&
-        (!isOwnerRole(role) || isActive === 0) &&
-        countOtherActiveUsersWithRoles(id, ["owner", "superadmin"]) === 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "The last active owner cannot be demoted or disabled"
-        });
-      }
-
-      if (
-        isFullAdminRole(row.role) &&
-        (!isFullAdminRole(role) || isActive === 0) &&
-        countOtherActiveUsersWithRoles(id, ["admin", "owner", "superadmin"]) === 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "The last active administrator cannot be demoted or disabled"
-        });
-      }
-
-      db.run(
-        `
-        UPDATE users
-        SET
-          role=?,
-          branch_id=?,
-          is_active=?,
-          token_version=COALESCE(token_version, 0) + 1
-        WHERE id=?${isOwnerRole(req.user.role) ? "" : " AND branch_id=?"}
-        `,
-        [
-          role,
-          branchId,
-          isActive,
-          id,
-          ...(!isOwnerRole(req.user.role) ? [req.branchId] : [])
-        ]
-      );
 
       logActivity(
         req.user,
         "UPDATE_USER",
-        row.username,
+        result.username === result.row.username
+          ? result.row.username
+          : result.row.username + " -> " + result.username,
         req.ip,
         req.branchId
       );
 
-      emit(req, [row.branch_id, branchId]);
+      emit(req, [result.row.branch_id, result.branchId]);
 
       return res.json({
         success: true,
-        message:
-          "User updated successfully"
+        message: "User updated successfully"
       });
-    } catch {
+    } catch (error) {
+      const message = String(error?.message || "");
+      if (/Username already exists \(case-insensitive\)|UNIQUE constraint failed: users\.username/i.test(message)) {
+        return res.status(400).json({
+          success: false,
+          message: "Username already exists"
+        });
+      }
+
       return res.status(500).json({
         success: false,
-        message:
-          "Failed to update user"
+        message: "Failed to update user"
       });
     }
   }
@@ -596,86 +727,93 @@ router.put(
   fullAdmin,
   async (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid user id" });
+      }
 
-      const password =
-        clean(
-          req.body.password
-        );
-
-      if (
-        !validPassword(
-          password
-        )
-      ) {
+      const password = typeof req.body?.password === "string"
+        ? req.body.password
+        : "";
+      if (!validPassword(password)) {
         return res.status(400).json({
           success: false,
-          message:
-            "Weak password"
+          message: "Password must be at least 8 chars and contain letters + numbers"
         });
       }
 
-      const row =
-        getUser(id, isOwnerRole(req.user.role) ? null : req.branchId);
-
-      if (!row) {
+      const actorCanManageOwners = isOwnerRole(req.user.role);
+      const existing = getUser(id, actorCanManageOwners ? null : req.branchId);
+      if (!existing) {
         return res.status(404).json({
           success: false,
-          message:
-            "User not found"
+          message: "User not found"
         });
       }
-
-      if (
-        isOwnerRole(row.role) &&
-        !isOwnerRole(req.user.role)
-      ) {
+      if (isOwnerRole(existing.role) && !actorCanManageOwners) {
         return res.status(403).json({
           success: false,
           message: "Only an owner or superadmin can reset an owner account password"
         });
       }
 
-      const hash =
-        await bcrypt.hash(
-          password,
-          ROUNDS
-        );
+      const hash = await bcrypt.hash(password, ROUNDS);
+      const result = db.transaction(() => {
+        const row = getUser(id, actorCanManageOwners ? null : req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "User not found" } };
+        }
+        if (isOwnerRole(row.role) && !actorCanManageOwners) {
+          return {
+            error: {
+              status: 403,
+              message: "Only an owner or superadmin can reset an owner account password"
+            }
+          };
+        }
 
-      db.run(
-        `
-        UPDATE users
-        SET password=?,
-            token_version=COALESCE(token_version, 0) + 1
-        WHERE id=?${isOwnerRole(req.user.role) ? "" : " AND branch_id=?"}
-        `,
-        [
-          hash,
-          id,
-          ...(!isOwnerRole(req.user.role) ? [req.branchId] : [])
-        ]
-      );
+        const updated = db.run(
+          `
+          UPDATE users
+          SET password=?,
+              token_version=COALESCE(token_version, 0) + 1
+          WHERE id=?${actorCanManageOwners ? "" : " AND branch_id=?"}
+          `,
+          [
+            hash,
+            id,
+            ...(!actorCanManageOwners ? [req.branchId] : [])
+          ]
+        );
+        if (updated.changes !== 1) {
+          return { error: { status: 404, message: "User not found" } };
+        }
+        return { row };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
+          success: false,
+          message: result.error.message
+        });
+      }
 
       logActivity(
         req.user,
         "RESET_PASSWORD",
-        row.username,
+        result.row.username,
         req.ip,
         req.branchId
       );
 
       return res.json({
         success: true,
-        message:
-          "Password reset successfully"
+        message: "Password reset successfully"
       });
     } catch {
       return res.status(500).json({
         success: false,
-        message:
-          "Failed to reset password"
+        message: "Failed to reset password"
       });
     }
   }
@@ -692,99 +830,115 @@ router.delete(
   fullAdmin,
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      if (
-        req.user.id === id
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "You cannot delete yourself"
-        });
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid user id" });
       }
 
-      if (id === 1) {
-        return res.status(400).json({
+      const actorCanManageOwners = isOwnerRole(req.user.role);
+      const result = db.transaction(() => {
+        const row = getUser(id, actorCanManageOwners ? null : req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "User not found" } };
+        }
+
+        if (Number(req.user.id) === id) {
+          return {
+            error: {
+              status: 400,
+              message: "You cannot delete yourself"
+            }
+          };
+        }
+
+        if (id === 1) {
+          return {
+            error: {
+              status: 400,
+              message: "Main admin cannot be deleted"
+            }
+          };
+        }
+
+        if (isOwnerRole(row.role) && !actorCanManageOwners) {
+          return {
+            error: {
+              status: 403,
+              message: "Only an owner or superadmin can disable an owner account"
+            }
+          };
+        }
+
+        if (
+          Number(row.is_active) === 1 &&
+          isOwnerRole(row.role) &&
+          countOtherActiveUsersWithRoles(id, ["owner", "superadmin"]) === 0
+        ) {
+          return {
+            error: {
+              status: 400,
+              message: "The last active owner cannot be disabled"
+            }
+          };
+        }
+
+        if (
+          Number(row.is_active) === 1 &&
+          isFullAdminRole(row.role) &&
+          countOtherActiveUsersWithRoles(id, ["admin", "owner", "superadmin"]) === 0
+        ) {
+          return {
+            error: {
+              status: 400,
+              message: "The last active administrator cannot be disabled"
+            }
+          };
+        }
+
+        const updated = db.run(
+          `
+          UPDATE users
+          SET is_active=0,
+              token_version=COALESCE(token_version, 0) + 1
+          WHERE id=?${actorCanManageOwners ? "" : " AND branch_id=?"}
+          `,
+          [
+            id,
+            ...(!actorCanManageOwners ? [req.branchId] : [])
+          ]
+        );
+        if (updated.changes !== 1) {
+          return { error: { status: 404, message: "User not found" } };
+        }
+
+        return { row };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
           success: false,
-          message:
-            "Main admin cannot be deleted"
+          message: result.error.message
         });
       }
-
-      const row =
-        getUser(id, isOwnerRole(req.user.role) ? null : req.branchId);
-
-      if (!row) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "User not found"
-        });
-      }
-
-      if (
-        isOwnerRole(row.role) &&
-        !isOwnerRole(req.user.role)
-      ) {
-        return res.status(403).json({
-          success: false,
-          message: "Only an owner or superadmin can disable an owner account"
-        });
-      }
-
-      if (
-        isOwnerRole(row.role) &&
-        countOtherActiveUsersWithRoles(id, ["owner", "superadmin"]) === 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "The last active owner cannot be disabled"
-        });
-      }
-
-      if (
-        isFullAdminRole(row.role) &&
-        countOtherActiveUsersWithRoles(id, ["admin", "owner", "superadmin"]) === 0
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "The last active administrator cannot be disabled"
-        });
-      }
-
-      db.run(
-        `
-        UPDATE users
-        SET is_active=0,
-            token_version=COALESCE(token_version, 0) + 1
-        WHERE id=?${isOwnerRole(req.user.role) ? "" : " AND branch_id=?"}
-        `,
-        [id, ...(!isOwnerRole(req.user.role) ? [req.branchId] : [])]
-      );
 
       logActivity(
         req.user,
         "DELETE_USER",
-        row.username,
+        result.row.username,
         req.ip,
         req.branchId
       );
 
-      emit(req, [row.branch_id]);
+      emit(req, [result.row.branch_id]);
 
       return res.json({
         success: true,
-        message:
-          "User disabled successfully"
+        message: "User disabled successfully"
       });
     } catch {
       return res.status(500).json({
         success: false,
-        message:
-          "Failed to delete user"
+        message: "Failed to delete user"
       });
     }
   }

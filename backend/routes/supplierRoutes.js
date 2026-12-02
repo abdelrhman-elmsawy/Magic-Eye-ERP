@@ -273,111 +273,56 @@ router.get(
 router.post(
   "/",
   auth,
-
   branchContext,
   admin,
   requirePage("suppliers"),
   (req, res) => {
     try {
-      const name =
-        clean(
-          req.body.name
-        );
-
-      const phone =
-        clean(
-          req.body.phone
-        );
-
-      const company =
-        clean(
-          req.body.company
-        );
-
-      const address =
-        clean(
-          req.body.address
-        );
+      const name = clean(req.body.name);
+      const phone = clean(req.body.phone);
+      const company = clean(req.body.company);
+      const address = clean(req.body.address);
 
       if (!name) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Supplier name required"
-        });
+        return res.status(400).json({ success: false, message: "Supplier name required" });
+      }
+      if (!validPhone(phone)) {
+        return res.status(400).json({ success: false, message: "Invalid phone" });
       }
 
-      if (
-        !validPhone(
-          phone
-        )
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Invalid phone"
-        });
-      }
-
-      if (phone) {
-        const exists =
-          db.get(
-            `
-            SELECT id
-            FROM suppliers
-            WHERE phone=? AND branch_id=?
-            LIMIT 1
-            `,
+      const result = db.transaction(() => {
+        if (phone) {
+          const duplicate = db.get(
+            "SELECT id FROM suppliers WHERE phone=? AND branch_id=? LIMIT 1",
             [phone, req.branchId]
           );
-
-        if (exists) {
-          return res.status(400).json({
-            success: false,
-            message:
-              "Phone already exists"
-          });
+          if (duplicate) return { error: "Phone already exists" };
         }
-      }
 
-      const info =
-        db.run(
+        const info = db.run(
           `
-          INSERT INTO suppliers
-          (name, phone, company, address, branch_id)
+          INSERT INTO suppliers (name, phone, company, address, branch_id)
           VALUES (?,?,?,?,?)
           `,
-          [
-            name,
-            phone,
-            company,
-            address,
-            req.branchId
-          ]
+          [name, phone, company, address, req.branchId]
         );
+        return { supplierId: info.lastInsertRowid };
+      }).immediate();
 
-      addLog(
-        req.user.id,
-        "ADD_SUPPLIER",
-        name,
-        req.branchId
-      );
+      if (result.error) {
+        return res.status(400).json({ success: false, message: result.error });
+      }
 
+      addLog(req.user.id, "ADD_SUPPLIER", name, req.branchId);
       emit(req);
-
       return res.json({
         success: true,
-        supplierId:
-          info.lastInsertRowid,
-        message:
-          "Supplier added successfully"
+        supplierId: result.supplierId,
+        message: "Supplier added successfully"
       });
-    } catch {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Failed to add supplier"
-        });
+    } catch (error) {
+      console.error("Add supplier error:", error);
+      return res.status(500).json({ success: false, message: "Failed to add supplier" });
     }
   }
 );
@@ -389,134 +334,75 @@ router.post(
 router.put(
   "/:id",
   auth,
-
   branchContext,
   admin,
   requirePage("suppliers"),
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const row =
-        getSupplier(id, req.branchId);
-
-      if (!row) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "Supplier not found"
-        });
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid supplier id" });
       }
 
-      const name =
-        clean(
-          req.body.name
-        );
-
-      const phone =
-        clean(
-          req.body.phone
-        );
-
-      const company =
-        clean(
-          req.body.company
-        );
-
-      const address =
-        clean(
-          req.body.address
-        );
-
+      const name = clean(req.body.name);
+      const phone = clean(req.body.phone);
+      const company = clean(req.body.company);
+      const address = clean(req.body.address);
       if (!name) {
-        return res.status(400).json({
+        return res.status(400).json({ success: false, message: "Supplier name required" });
+      }
+      if (!validPhone(phone)) {
+        return res.status(400).json({ success: false, message: "Invalid phone" });
+      }
+
+      const result = db.transaction(() => {
+        const row = getSupplier(id, req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "Supplier not found" } };
+        }
+
+        if (phone) {
+          const duplicate = db.get(
+            `
+            SELECT id
+            FROM suppliers
+            WHERE phone=? AND id<>? AND branch_id=?
+            LIMIT 1
+            `,
+            [phone, id, req.branchId]
+          );
+          if (duplicate) {
+            return { error: { status: 400, message: "Phone already exists" } };
+          }
+        }
+
+        const update = db.run(
+          `
+          UPDATE suppliers
+          SET name=?, phone=?, company=?, address=?
+          WHERE id=? AND branch_id=?
+          `,
+          [name, phone, company, address, id, req.branchId]
+        );
+        if (update.changes !== 1) {
+          return { error: { status: 409, message: "Supplier changed before update; refresh and try again" } };
+        }
+        return { updated: true };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
           success: false,
-          message:
-            "Supplier name required"
+          message: result.error.message
         });
       }
 
-      if (
-        !validPhone(
-          phone
-        )
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Invalid phone"
-        });
-      }
-
-      const exists =
-        phone
-          ? db.get(
-              `
-              SELECT id
-              FROM suppliers
-              WHERE phone=?
-              AND id<>?
-              AND branch_id=?
-              LIMIT 1
-              `,
-              [
-                phone,
-                id,
-                req.branchId
-              ]
-            )
-          : null;
-
-      if (exists) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Phone already exists"
-        });
-      }
-
-      db.run(
-        `
-        UPDATE suppliers
-        SET
-          name=?,
-          phone=?,
-          company=?,
-          address=?
-        WHERE id=? AND branch_id=?
-        `,
-        [
-          name,
-          phone,
-          company,
-          address,
-          id,
-          req.branchId
-        ]
-      );
-
-      addLog(
-        req.user.id,
-        "UPDATE_SUPPLIER",
-        `ID ${id}`,
-        req.branchId
-      );
-
+      addLog(req.user.id, "UPDATE_SUPPLIER", `ID ${id}`, req.branchId);
       emit(req);
-
-      return res.json({
-        success: true,
-        message:
-          "Supplier updated successfully"
-      });
-    } catch {
-      return res.status(500).json({
-        success: false,
-        message:
-          "Failed to update supplier"
-      });
+      return res.json({ success: true, message: "Supplier updated successfully" });
+    } catch (error) {
+      console.error("Update supplier error:", error);
+      return res.status(500).json({ success: false, message: "Failed to update supplier" });
     }
   }
 );

@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   UserPlus,
+  UserCheck,
   Users as UsersIcon,
   Eye,
   EyeOff,
@@ -45,7 +46,8 @@ export default function Users({
   addUser,
   updateUser,
   deleteUser,
-  resetPassword
+  resetPassword,
+  toggleUserStatus
 }) {
   // isAdmin check is now centralized
   const adminAccess =
@@ -100,6 +102,16 @@ open,
 setOpen
 ]=useState(false);
 const { dialogRef, titleId } = useAccessibleDialog(open, () => setOpen(false));
+
+const [resetPasswordOpen, setResetPasswordOpen] = useState(false);
+const [resetPasswordTarget, setResetPasswordTarget] = useState(null);
+const [resetPasswordValue, setResetPasswordValue] = useState("");
+const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
+const [showResetPassword, setShowResetPassword] = useState(false);
+const {
+  dialogRef: resetDialogRef,
+  titleId: resetDialogTitleId
+} = useAccessibleDialog(resetPasswordOpen, () => setResetPasswordOpen(false));
 
 const[
 editMode,
@@ -365,7 +377,7 @@ active:
 
 users.filter(
 x=>
-x.last_seen
+Number(x.is_active) === 1
 ).length
 
 };
@@ -443,121 +455,51 @@ true
 
 }
 
-async function save(){
+async function save() {
+  if (!roleOptions.includes(form.role)) {
+    alert(isArabic ? "اختر صلاحية صحيحة" : "Select a supported role");
+    return;
+  }
 
-if (!roleOptions.includes(form.role)) {
-  alert("Select a supported role");
-  return;
-}
+  const username = form.username.trim();
+  if (!username) {
+    alert(isArabic ? "اسم المستخدم مطلوب" : "Username required");
+    return;
+  }
 
-const username=
-form.username
-.trim();
+  if (!editMode && (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) {
+    alert(isArabic ? "كلمة المرور يجب ألا تقل عن 8 أحرف وتحتوي على حروف وأرقام" : "Password must be at least 8 characters and contain letters and numbers");
+    return;
+  }
 
-if(
-!username
-){
+  const exists = users.some((item) =>
+    item.username?.toLowerCase() === username.toLowerCase() &&
+    item.id !== currentId
+  );
+  if (exists) {
+    alert(isArabic ? "اسم المستخدم موجود بالفعل" : "Username already exists");
+    return;
+  }
 
-alert(
-"Username required"
-);
+  const action = editMode ? updateUser : addUser;
+  if (typeof action !== "function") {
+    alert(isArabic ? "إجراء حفظ المستخدم غير متاح" : "User save action is unavailable");
+    return;
+  }
 
-return;
+  try {
+    setLoading(true);
+    const result = editMode
+      ? await action(currentId, { username, role: form.role })
+      : await action({ ...form, username });
 
-}
+    if (result?.success === false) return;
 
-if(
-
-!editMode &&
-
-form.password
-.length<8
-
-){
-
-alert(
-"Password minimum 8 characters"
-);
-
-return;
-
-}
-
-const exists=
-
-users.some(
-
-x=>
-
-x.username
-?.toLowerCase()
-
-===
-
-username
-.toLowerCase()
-
-&&
-
-x.id
-!==currentId
-
-);
-
-if(
-exists
-){
-
-alert(
-"Username already exists"
-);
-
-return;
-
-}
-
-try{
-
-setLoading(
-true
-);
-
-if(
-editMode
-){
-
-await updateUser?.(
-
-currentId,
-
-form
-
-);
-
-}
-else{
-
-await addUser?.(
-form
-);
-
-}
-
-setOpen(
-false
-);
-
-resetForm();
-
-}
-finally{
-
-setLoading(
-false
-);
-
-}
-
+    setOpen(false);
+    resetForm();
+  } finally {
+    setLoading(false);
+  }
 }
 
 /* =====================================
@@ -595,23 +537,49 @@ id
 
 }
 
-async function resetPass(
-id
-){
+async function reactivate(id) {
+  if (typeof toggleUserStatus !== "function") {
+    alert(isArabic ? "إجراء إعادة التفعيل غير متاح" : "Reactivate action is unavailable");
+    return;
+  }
 
-const ok=
-window.confirm(
-"Reset password?"
-);
+  const result = await toggleUserStatus(id, true);
+  if (result?.success === false) return;
+}
 
-if(
-!ok)
-return;
+function resetPass(id) {
+  const target = users.find((item) => Number(item.id) === Number(id));
+  if (!target || typeof resetPassword !== "function") return;
 
-await resetPassword?.(
-id
-);
+  setResetPasswordTarget(target);
+  setResetPasswordValue("");
+  setShowResetPassword(false);
+  setResetPasswordOpen(true);
+}
 
+async function submitPasswordReset() {
+  if (!resetPasswordTarget || typeof resetPassword !== "function") return;
+
+  const password = resetPasswordValue;
+  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    alert(isArabic
+      ? "كلمة المرور يجب ألا تقل عن 8 أحرف وتحتوي على حروف وأرقام"
+      : "Password must be at least 8 characters and contain letters and numbers");
+    return;
+  }
+
+  try {
+    setResetPasswordLoading(true);
+    const result = await resetPassword(resetPasswordTarget.id, password);
+    if (result?.success === false) return;
+
+    setResetPasswordOpen(false);
+    setResetPasswordTarget(null);
+    setResetPasswordValue("");
+    setShowResetPassword(false);
+  } finally {
+    setResetPasswordLoading(false);
+  }
 }
 
 /* =====================================
@@ -776,6 +744,8 @@ UI
                             item.id !==
                             user?.id && (
                               <button
+                                type="button"
+                                aria-label={isArabic ? `تعديل المستخدم ${item.username}` : `Edit user ${item.username}`}
                                 onClick={() =>
                                   openEdit(item)
                                 }
@@ -787,6 +757,8 @@ UI
 
                           {adminAccess && canManageItem && (
                             <button
+                              type="button"
+                              aria-label={isArabic ? `إعادة تعيين كلمة مرور ${item.username}` : `Reset password for ${item.username}`}
                               onClick={() =>
                                 resetPass(
                                   item.id
@@ -800,17 +772,26 @@ UI
 
                           {adminAccess &&
                             canManageItem &&
-                            item.id !==
-                            user?.id && (
+                            item.id !== user?.id &&
+                            (isActive ? (
                               <button
-                                onClick={() =>
-                                  remove(item.id)
-                                }
+                                type="button"
+                                aria-label={isArabic ? `تعطيل المستخدم ${item.username}` : `Disable user ${item.username}`}
+                                onClick={() => remove(item.id)}
                                 className="p-2 rounded-xl bg-red-500/20"
                               >
                                 <Trash2 size={16} />
                               </button>
-                            )}
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={isArabic ? `إعادة تفعيل المستخدم ${item.username}` : `Reactivate user ${item.username}`}
+                                onClick={() => reactivate(item.id)}
+                                className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300"
+                              >
+                                <UserCheck size={16} />
+                              </button>
+                            ))}
 
                         </div>
                       </td>
@@ -1033,6 +1014,7 @@ UI
               className="input"
               placeholder="Username"
               value={form.username}
+              readOnly={editMode && Number(currentId) === 1}
               onChange={(e) =>
                 updateField(
                   "username",
@@ -1113,6 +1095,89 @@ UI
 
           </div>
 
+        </section>
+      </div>
+
+      <div
+        aria-hidden={!resetPasswordOpen}
+        inert={resetPasswordOpen ? undefined : ""}
+        className={`fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4 transition-all duration-200 ${
+          resetPasswordOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
+      >
+        <section
+          ref={resetDialogRef}
+          role={resetPasswordOpen ? "dialog" : undefined}
+          aria-modal={resetPasswordOpen ? "true" : undefined}
+          aria-labelledby={resetDialogTitleId}
+          tabIndex={-1}
+          className="app-dialog-panel w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6"
+        >
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <h2 id={resetDialogTitleId} className="text-xl font-bold">
+              {isArabic ? "إعادة تعيين كلمة المرور" : "Reset password"}
+            </h2>
+            <button
+              type="button"
+              aria-label={isArabic ? "إغلاق نافذة إعادة تعيين كلمة المرور" : "Close reset password dialog"}
+              onClick={() => setResetPasswordOpen(false)}
+              className="p-2 rounded-xl bg-white/5"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <p className="text-sm text-slate-400 mb-4">
+            {resetPasswordTarget?.username || ""}
+          </p>
+
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitPasswordReset();
+            }}
+          >
+            <div className="relative">
+              <input
+                autoComplete="new-password"
+                required
+                minLength={8}
+                type={showResetPassword ? "text" : "password"}
+                value={resetPasswordValue}
+                onChange={(event) => setResetPasswordValue(event.target.value)}
+                placeholder={isArabic ? "كلمة المرور الجديدة" : "New password"}
+                aria-label={isArabic ? "كلمة المرور الجديدة" : "New password"}
+                className="input w-full"
+              />
+              <button
+                type="button"
+                aria-label={showResetPassword
+                  ? (isArabic ? "إخفاء كلمة المرور" : "Hide password")
+                  : (isArabic ? "إظهار كلمة المرور" : "Show password")}
+                onClick={() => setShowResetPassword((value) => !value)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+              >
+                {showResetPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              {isArabic
+                ? "8 أحرف على الأقل، مع حرف واحد ورقم واحد على الأقل."
+                : "At least 8 characters, including a letter and a number."}
+            </p>
+
+            <button
+              type="submit"
+              disabled={resetPasswordLoading}
+              className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-50"
+            >
+              {resetPasswordLoading
+                ? (isArabic ? "جارٍ الحفظ..." : "Saving...")
+                : (isArabic ? "حفظ كلمة المرور" : "Save password")}
+            </button>
+          </form>
         </section>
       </div>
     </div>

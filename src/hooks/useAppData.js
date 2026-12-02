@@ -120,6 +120,16 @@ export default function useAppData(
       createEmptyStats()
     );
 
+  const [statsContextKey, setStatsContextKey] = useState(null);
+  const contextKey = `${user?.id ?? "anonymous"}:${String(user?.role || "staff").trim().toLowerCase()}:branch:${Number(branchId) || "none"}`;
+  const hasValidBranch = branchReady &&
+    Number.isSafeInteger(Number(branchId)) &&
+    Number(branchId) > 0;
+  const visibleStats = hasValidBranch && statsContextKey === contextKey
+    ? stats
+    : createEmptyStats();
+  const contextLoading = hasValidBranch && statsContextKey !== contextKey;
+
   /* =====================================
      SAFE SET
   ===================================== */
@@ -159,7 +169,7 @@ export default function useAppData(
         }
 
         const now = Date.now();
-        const roleKey = `${user?.id ?? "anonymous"}:${String(user?.role || "staff").trim().toLowerCase()}:branch:${Number(branchId)}`;
+        const roleKey = contextKey;
 
         /* CACHE */
 
@@ -174,6 +184,8 @@ if (
             setStats,
             cacheRef.current.data
           );
+          safeSet(setStatsContextKey, roleKey);
+          safeSet(setLoading, false);
 
           return;
         }
@@ -315,6 +327,8 @@ const results =
             role: roleKey
           };
 
+          setStatsContextKey(roleKey);
+
           setStats(
             previous=>{
 
@@ -379,6 +393,8 @@ const results =
               err
             );
 
+            safeSet(setStats, createEmptyStats());
+            safeSet(setStatsContextKey, roleKey);
             safeSet(
               setConnected,
               false
@@ -426,6 +442,7 @@ const results =
     abortRef.current?.abort();
     cacheRef.current = { data: null, time: 0, role: null };
     setStats(createEmptyStats());
+    setStatsContextKey(null);
     setRefreshing(false);
     setLoading(Boolean(branchReady && branchId));
   }, [user?.id, user?.role, branchId, branchReady]);
@@ -461,9 +478,9 @@ const results =
 
   return {
 
-    stats,
+    stats: visibleStats,
 
-    loading,
+    loading: loading || contextLoading,
 
     refreshing,
 

@@ -431,79 +431,75 @@ router.post(
         });
       }
 
-      // Existing validation checks for uniqueness, keep these as they are database-specific logic.
-      const exists = db.get(
-        `
-        SELECT id
-        FROM products
-        WHERE LOWER(name)=LOWER(?) AND branch_id=?
-        LIMIT 1
-        `,
-        [name, req.branchId]
-      );
-
-      if (exists) {
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              "Product already exists"
-          });
+      if (!name) {
+        return res.status(400).json({
+          success: false,
+          message: "Product name is required"
+        });
       }
 
-      if (barcode) {
-        const bc = db.get(
+      // Serialize uniqueness checks with the insert so concurrent requests
+      // cannot both pass the same preflight and create duplicate master rows.
+      const result = db.transaction(() => {
+        const exists = db.get(
           `
           SELECT id
           FROM products
-          WHERE barcode=? AND branch_id=?
+          WHERE LOWER(name)=LOWER(?) AND branch_id=?
           LIMIT 1
           `,
-          [
+          [name, req.branchId]
+        );
+        if (exists) return { error: "Product already exists" };
+
+        if (barcode) {
+          const duplicateBarcode = db.get(
+            `
+            SELECT id
+            FROM products
+            WHERE barcode=? AND branch_id=?
+            LIMIT 1
+            `,
+            [barcode, req.branchId]
+          );
+          if (duplicateBarcode) return { error: "Barcode already exists" };
+        }
+
+        const info = db.run(
+          `
+          INSERT INTO products
+          (
+            name,
             barcode,
+            category,
+            price,
+            cost_price,
+            quantity,
+            min_quantity,
+            branch_id
+          )
+          VALUES (?,?,?,?,?,?,?,?)
+          `,
+          [
+            name,
+            barcode,
+            category,
+            price,
+            cost_price,
+            quantity,
+            min_quantity,
             req.branchId
           ]
         );
+        return { info };
+      }).immediate();
 
-        if (bc) {
-          return res
-            .status(400)
-            .json({
-              success: false,
-              message:
-                "Barcode already exists"
-            });
-        }
+      if (result.error) {
+        return res.status(400).json({
+          success: false,
+          message: result.error
+        });
       }
-
-      const info = db.run(
-        `
-        INSERT INTO products
-        (
-          name,
-          barcode,
-          category,
-          price,
-          cost_price,
-          quantity,
-          min_quantity,
-          branch_id
-        )
-        VALUES
-        (?,?,?,?,?,?,?,?)
-        `,
-        [
-          name,
-          barcode,
-          category,
-          price,
-          cost_price,
-          quantity,
-          min_quantity,
-          req.branchId
-        ]
-      );
 
       logActivity(
         req.user,
@@ -518,7 +514,7 @@ router.post(
       return res.json({
         success: true,
         productId:
-          info.lastInsertRowid,
+          result.info.lastInsertRowid,
         message:
           "Product created successfully"
       });
@@ -604,246 +600,112 @@ router.put(
 );
 
 router.put(
-"/:id",
-auth,
+  "/:id",
+  auth,
+  branchContext,
+  admin,
+  required("name", "price", "cost_price", "min_quantity"),
+  maxLength("name", MAX_NAME_LENGTH),
+  isNumber("price", "cost_price", "min_quantity"),
+  min("price", 0),
+  min("cost_price", 0),
+  min("min_quantity", 0),
+  max("min_quantity", 999999),
+  (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid product id" });
+      }
 
-branchContext,
-admin,
-required("name", "price", "cost_price", "min_quantity"),
-maxLength("name", MAX_NAME_LENGTH),
-isNumber("price", "cost_price", "min_quantity"),
-min("price", 0),
-min("cost_price", 0),
-min("min_quantity", 0),
-max("min_quantity", 999999),
+      const name = clean(req.body.name);
+      const barcode = clean(req.body.barcode);
+      const category = clean(req.body.category);
+      const { price, cost_price: costPrice, min_quantity: minQuantity } = req.body;
 
-(req,res)=>{
+      if (!name) {
+        return res.status(400).json({ success: false, message: "Product name is required" });
+      }
+      if (!isSafeMoney(price) || !isSafeMoney(costPrice)) {
+        return res.status(400).json({
+          success: false,
+          message: "Price and cost price must be valid monetary amounts"
+        });
+      }
 
-try{
+      const result = db.transaction(() => {
+        const current = getProduct(id, req.branchId);
+        if (!current) return { error: { status: 404, message: "Product not found" } };
 
-const id=
-num(
-req.params.id
-);
+        const duplicateName = db.get(
+          `
+          SELECT id
+          FROM products
+          WHERE LOWER(name)=LOWER(?) AND id<>? AND branch_id=?
+          LIMIT 1
+          `,
+          [name, id, req.branchId]
+        );
+        if (duplicateName) {
+          return { error: { status: 400, message: "Product already exists" } };
+        }
 
-const old=
-getProduct(
-id,
-req.branchId
-);
+        if (barcode) {
+          const duplicateBarcode = db.get(
+            `
+            SELECT id
+            FROM products
+            WHERE barcode=? AND id<>? AND branch_id=?
+            LIMIT 1
+            `,
+            [barcode, id, req.branchId]
+          );
+          if (duplicateBarcode) {
+            return { error: { status: 400, message: "Barcode already exists" } };
+          }
+        }
 
-if(
-!old
-){
+        const update = db.run(
+          `
+          UPDATE products
+          SET name=?, barcode=?, category=?, price=?, cost_price=?, min_quantity=?
+          WHERE id=? AND branch_id=?
+          `,
+          [
+            name,
+            barcode,
+            category,
+            money(price),
+            money(costPrice),
+            qty(minQuantity),
+            id,
+            req.branchId
+          ]
+        );
+        if (update.changes !== 1) {
+          return { error: { status: 409, message: "Product changed before update; refresh and try again" } };
+        }
+        return { updated: true };
+      }).immediate();
 
-return res
-.status(404)
-.json({
+      if (result.error) {
+        return res.status(result.error.status).json({
+          success: false,
+          message: result.error.message
+        });
+      }
 
-success:false,
-
-message:
-"Product not found"
-
-});
-
-}
-
-let{
-name,
-barcode,
-category,
-price,
-cost_price,
-min_quantity
-}=req.body;
-
-name=
-clean(
-name
-);
-
-barcode=
-clean(
-barcode
-);
-
-if (!isSafeMoney(price) || !isSafeMoney(cost_price)) {
-  return res.status(400).json({
-    success: false,
-    message: "Price and cost price must be valid monetary amounts"
-  });
-}
-
-if(
-name.length>
-MAX_NAME_LENGTH
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Name too long"
-
-});
-
-}
-
-const dup=
-db.get(
-
-`
-SELECT id
-FROM products
-WHERE LOWER(name)=LOWER(?)
-AND id<>?
-AND branch_id=?
-LIMIT 1
-`,
-
-[
-name,
-id,
-req.branchId
-]
-
-);
-
-if(
-dup
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Product already exists"
-
-});
-
-}
-
-const duplicateBarcode=
-db.get(
-
-`
-SELECT id
-FROM products
-WHERE barcode=?
-AND id<>?
-AND branch_id=?
-LIMIT 1
-`,
-
-[
-barcode,
-id,
-req.branchId
-]
-
-);
-
-if(
-barcode &&
-duplicateBarcode
-){
-
-return res
-.status(400)
-.json({
-
-success:false,
-
-message:
-"Barcode already exists"
-
-});
-
-}
-
-db.run(
-
-`
-UPDATE products
-SET
-name=?,
-barcode=?,
-category=?,
-price=?,
-cost_price=?,
-min_quantity=?
-WHERE id=? AND branch_id=?
-`,
-
-[
-name,
-barcode,
-clean(
-category
-),
-money(
-price
-),
-money(
-cost_price
-),
-qty(
-min_quantity
-),
-id,
-req.branchId
-]
-
-);
-
-logActivity(
-req.user,
-"UPDATE_PRODUCT",
-name,
-req.ip,
-req.branchId
-);
-
-emit(req);
-
-return res.json({
-
-success:true,
-
-message:
-"Product updated successfully"
-
-});
-
-}
-catch(err){
-
-console.error(
-"Update product error:",
-err
-);
-
-return res
-.status(500)
-.json({
-
-success:false,
-
-message:
-"Failed to update product"
-
-});
-
-}
-
-}
+      logActivity(req.user, "UPDATE_PRODUCT", name, req.ip, req.branchId);
+      emit(req);
+      return res.json({ success: true, message: "Product updated successfully" });
+    } catch (error) {
+      console.error("Update product error:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update product"
+      });
+    }
+  }
 );
 
 /* ==========================================
