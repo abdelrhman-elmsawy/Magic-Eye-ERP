@@ -7,9 +7,11 @@ on:
     branches:
       - main
       - fix/security-role-escalation
+    tags:
+      - "v*.*.*"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -98,7 +100,7 @@ jobs:
           retention-days: 14
 
   windows-package:
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
     needs: test-and-build
     runs-on: windows-latest
     timeout-minutes: 25
@@ -145,3 +147,14 @@ jobs:
             dist/release-manifest.json
           if-no-files-found: error
           retention-days: 3
+
+      - name: Publish GitHub Release assets
+        if: success() && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Magic Eye ERP ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/Magic-Eye-ERP-Setup.exe
+            dist/Magic-Eye-ERP-Portable.exe
+            dist/release-manifest.json
