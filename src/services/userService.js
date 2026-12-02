@@ -61,7 +61,7 @@ function payloadOf(data = {}, isUpdate = false) {
   }
 
   if (has("role") || !isUpdate) {
-    payload.role = validateRole(data.role || "staff");
+    payload.role = validateRole(has("role") ? data.role : "staff");
   }
 
   // Partial updates must not turn an omitted status into false.
