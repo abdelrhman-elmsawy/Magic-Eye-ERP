@@ -285,6 +285,7 @@ function inspectLegacyAssignment(branchId, selections) {
       targetBranch: null,
       totalRecords: selections.reduce((sum, item) => sum + item.ids.length, 0),
       counts: selections.map((item) => ({ table: item.table, count: item.ids.length })),
+      blockerCount: 1,
       blockers: [{ code: "target_branch_inactive", targetBranchId: branchId }]
     };
   }
