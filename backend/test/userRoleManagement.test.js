@@ -366,6 +366,21 @@ test("password reset uses its dedicated route, preserves whitespace, and revokes
   assert.equal(oldSession.response.status, 401);
 });
 
+test("new user creation preserves the exact password entered", async () => {
+  const username = "password_whitespace_target";
+  const password = "  OriginalPassword123  ";
+  const created = await request("POST", "/", adminToken, {
+    username,
+    password,
+    role: "staff"
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+
+  const saved = db.get("SELECT password FROM users WHERE username=?", [username]);
+  assert.equal(await bcrypt.compare(password, saved.password), true);
+  assert.equal(await bcrypt.compare(password.trim(), saved.password), false);
+});
+
 test.after(async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   if (db.raw?.open) db.raw.close();
