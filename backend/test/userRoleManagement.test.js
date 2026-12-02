@@ -382,6 +382,13 @@ test("new user creation preserves the exact password entered", async () => {
 });
 
 test("owner self-demotion, self-disable, and self-delete are rejected", async () => {
+  // Earlier role-creation coverage added a second owner-controlled account.
+  // Deactivate those fixtures so this test exercises the last-active-owner guard.
+  db.run(
+    "UPDATE users SET is_active=0 WHERE username IN (?, ?)",
+    ["owner_created_owner", "owner_created_superadmin"]
+  );
+
   const demotion = await request("PUT", "/" + ownerId, ownerToken, { role: "admin" });
   assert.equal(demotion.response.status, 400);
   assert.match(demotion.body.message, /last active owner/i);
