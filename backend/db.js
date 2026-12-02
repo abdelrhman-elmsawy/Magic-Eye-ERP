@@ -234,6 +234,21 @@ function createTables() {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS installment_payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      installment_id INTEGER NOT NULL,
+      branch_id INTEGER,
+      amount REAL NOT NULL CHECK (amount > 0),
+      paid_before REAL NOT NULL,
+      paid_after REAL NOT NULL,
+      remaining_after REAL NOT NULL,
+      entry_type TEXT NOT NULL CHECK (entry_type IN ('opening', 'payment')),
+      created_by INTEGER,
+      created_by_username TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (installment_id) REFERENCES installments(id) ON DELETE RESTRICT
+    );
+
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT
@@ -258,8 +273,22 @@ function createTables() {
     CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_name);
 
     CREATE INDEX IF NOT EXISTS idx_purchase_product ON purchases(product_name);
+    CREATE INDEX IF NOT EXISTS idx_installment_payments_contract
+      ON installment_payments(branch_id, installment_id, id DESC);
 
     CREATE INDEX IF NOT EXISTS idx_logs_created ON logs(created_at);
+
+    CREATE TRIGGER IF NOT EXISTS prevent_installment_payment_update
+    BEFORE UPDATE ON installment_payments
+    BEGIN
+      SELECT RAISE(ABORT, 'Installment payment ledger entries are immutable');
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS prevent_installment_payment_delete
+    BEFORE DELETE ON installment_payments
+    BEGIN
+      SELECT RAISE(ABORT, 'Installment payment ledger entries are immutable');
+    END;
   `);
 
   log(

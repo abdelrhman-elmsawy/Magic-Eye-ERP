@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 is active on feature/phase-13-security-operational-assurance.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 merged through PR #34. Phase 14 merged through PR #35 on 2026-12-02 after same-head Linux/Windows CI and CodeQL passed; Phase 15 is active on feature/phase-15-core-workflow-integrity.
 
 ## Delivery model
 
@@ -363,7 +363,7 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 
 ## Phase 14 — Desktop release readiness and recovery confidence
 
-**Status: Active — package verification and Windows backup-path regression added; disposable Windows manual acceptance remains open.**
+**Status: Merged through PR #35 — automated Linux/Windows CI and CodeQL passed on final commit ea5c71e (264/264 backend tests; Windows installer/portable builds and app.asar verifier passed). Optional artifact retention was blocked by the GitHub Actions storage quota. Owner-controlled Windows manual acceptance remains open.**
 
 ### Goals
 
@@ -374,11 +374,11 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 
 ### Workstreams
 
-- [x] Merge Phase 13 through PR #34 after same-head CI, CodeQL, Windows backend tests, Electron interaction tests, installer/portable builds, and artifact upload succeeded.
+- [x] Merge Phase 13 through PR #34 after same-head CI, CodeQL, Windows backend tests, Electron interaction tests, and installer/portable builds passed. (GitHub Actions artifact retention was unavailable on Phase 14 because the storage quota was full.)
 - [x] Add pinned @electron/asar inspection as a direct build dependency.
 - [x] Add Windows package verification for expected executables, required app.asar entries, forbidden local state, and a SHA-256 release manifest.
 - [x] Add a file-backed backup regression using an Arabic path with spaces and an independent APP_DATA_DIR; verify integrity and committed data in the snapshot.
-- [ ] Pass the new verifier and backup-path test on the final Phase 14 head, including Windows CI.
+- [x] Pass the new verifier and backup-path test on the final Phase 14 head, including Windows CI (PR #35; commit ea5c71e).
 - [ ] Complete fresh install, one-time credential display, restart, and upgrade-over-existing-data on a disposable Windows profile.
 - [ ] Complete backup destination ACL and recovery-copy rehearsal on Windows using synthetic data.
 - [ ] Complete settings file-selection, standard/thermal invoice, actual printer, contrast, Windows scaling, keyboard-only, screen-reader, and Arabic RTL/English LTR checks.
@@ -396,3 +396,34 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 - Do not make a restore-over-active-database endpoint or automatically remap legacy data as part of this phase.
 - A green CI run does not close manual hardware, Windows ACL, or owner-controlled legacy-data gates.
 - No production release without explicit owner approval.
+
+
+## Phase 15 — Installment collection integrity and payment history
+
+**Status: Active on `feature/phase-15-core-workflow-integrity`; implementation adds an append-only payment ledger for new entries while preserving the existing aggregate balance contract.**
+
+### Goals
+
+- Make the Installments screen's collect-payment action usable with either a user-entered amount or the backend's existing automatic split calculation.
+- Record every new installment payment atomically with the balance update, branch, timestamp, and actor identity.
+- Show a paginated payment history without exposing records from another branch.
+- Make the treatment of pre-existing paid balances explicit: never invent historical amounts, dates, or users.
+
+### Workstreams
+
+- [x] Start the phase on an isolated branch from merged Phase 14 main.
+- [x] Add an additive SQLite ledger table and indexed branch/contract lookup.
+- [x] Record non-zero opening payments made at contract creation.
+- [x] Record subsequent payments inside the same immediate transaction as the aggregate balance change.
+- [x] Add a branch-scoped, resource-authorized payment history endpoint with pagination and legacy-balance reconciliation metadata.
+- [x] Restore the frontend's optional-amount payment path and add payment-entry/history dialogs.
+- [ ] Verify ledger rollback, opening entries, payment history, branch isolation, frontend build, backend tests, dependency audits, Windows packaging, and CodeQL on one final PR head.
+- [ ] Confirm payment collection and history behavior manually in the packaged Windows app using synthetic contracts.
+
+### Data and compatibility controls
+
+- Existing `installments.paid` and `installments.remaining` values remain authoritative for balances.
+- The ledger records only entries created after this feature is installed. Existing paid amounts with no ledger rows are shown as **unrecorded legacy balance**; no backfill or fabricated transaction history is performed.
+- Payment ledger entries have no update/delete application route. A failed ledger insert rolls back the payment balance update.
+- Payment history is filtered by the authenticated branch and installment ID. It follows the existing Installments data-resource permission; payment mutation still requires the Installments page and resource.
+- No production database, user backup, or generated installer is committed.

@@ -292,8 +292,8 @@ router.post(
       }
       const remainingCents = totalCents - paidCents;
 
-      const info =
-        db.transaction(() => db.run(
+      const info = db.transaction(() => {
+        const created = db.run(
           `
           INSERT INTO installments
           (
@@ -320,7 +320,32 @@ router.post(
             months,
             req.branchId
           ]
-        )).immediate();
+        );
+
+        if (paidCents > 0) {
+          db.run(
+            `
+            INSERT INTO installment_payments
+            (
+              installment_id, branch_id, amount, paid_before, paid_after,
+              remaining_after, entry_type, created_by, created_by_username
+            )
+            VALUES (?, ?, ?, 0, ?, ?, 'opening', ?, ?)
+            `,
+            [
+              created.lastInsertRowid,
+              req.branchId,
+              fromCents(paidCents),
+              fromCents(paidCents),
+              fromCents(remainingCents),
+              req.user.id,
+              String(req.user.username || "").trim().slice(0, 100) || null
+            ]
+          );
+        }
+
+        return created;
+      }).immediate();
 
       logActivity( // Use centralized logger
         req.user,
@@ -349,6 +374,92 @@ router.post(
   }
 );
 
+
+/* ==========================================
+   PAYMENT HISTORY
+========================================== */
+
+router.get(
+  "/:id/payments",
+  auth,
+  branchContext,
+  requireResource("installments"),
+  (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid installment id"
+        });
+      }
+
+      const item = getItem(id, req.branchId);
+      if (!item) {
+        return res.status(404).json({
+          success: false,
+          message: "Installment not found"
+        });
+      }
+
+      const { limit, page, offset } = getPagination(req.query, {
+        defaultLimit: 25,
+        maxLimit: 100
+      });
+      const data = db.query(
+        `
+        SELECT
+          id, installment_id, amount, paid_before, paid_after,
+          remaining_after, entry_type, created_by_username, created_at
+        FROM installment_payments
+        WHERE installment_id=? AND branch_id=?
+        ORDER BY id DESC
+        LIMIT ? OFFSET ?
+        `,
+        [id, req.branchId, limit, offset]
+      );
+
+      const total = db.get(
+        `
+        SELECT COUNT(*) AS total
+        FROM installment_payments
+        WHERE installment_id=? AND branch_id=?
+        `,
+        [id, req.branchId]
+      )?.total || 0;
+      const recorded = db.get(
+        `
+        SELECT COALESCE(SUM(amount), 0) AS amount
+        FROM installment_payments
+        WHERE installment_id=? AND branch_id=?
+        `,
+        [id, req.branchId]
+      )?.amount || 0;
+
+      const currentPaidCents = toCents(item.paid || 0);
+      const recordedPaidCents = toCents(recorded);
+      const unrecordedPaidCents = Math.max(0, currentPaidCents - recordedPaidCents);
+
+      return res.json({
+        success: true,
+        data,
+        pagination: { page, limit, total },
+        summary: {
+          currentPaid: fromCents(currentPaidCents),
+          recordedPaid: fromCents(recordedPaidCents),
+          unrecordedPaid: fromCents(unrecordedPaidCents),
+          historyMismatch: recordedPaidCents > currentPaidCents
+        }
+      });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false,
+        message: error.status ? error.message : "Failed to load payment history"
+      });
+    }
+  }
+);
+
 /* ==========================================
    PAY
 ========================================== */
@@ -366,7 +477,8 @@ router.put(
         db.raw,
         req.params.id,
         req.body.amount,
-        req.branchId
+        req.branchId,
+        req.user
       );
 
       logActivity(
