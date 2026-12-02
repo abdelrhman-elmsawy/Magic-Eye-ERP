@@ -227,6 +227,51 @@ test("owner can preview unassigned legacy records without exposing another branc
   assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, 1);
 });
 
+test("preflight accepts dependencies already owned by the target branch and blocks missing or assigned selections", async () => {
+  const product = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 25, 10, 4, 0, 1)",
+    ["Existing Target Product"]
+  ).lastInsertRowid;
+  const customer = db.run(
+    "INSERT INTO customers (name, phone, address, branch_id) VALUES (?, ?, ?, 1)",
+    ["Existing Target Customer", "01000000003", "Target branch"]
+  ).lastInsertRowid;
+  const sale = db.run(
+    "INSERT INTO sales (product_id, customer_id, product_name, customer_name, quantity, unit_price, total, profit, branch_id) VALUES (?, ?, ?, ?, 1, 25, 25, 15, NULL)",
+    [product, customer, "Existing Target Product", "Existing Target Customer"]
+  ).lastInsertRowid;
+
+  const ready = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "sales", ids: [sale] }]
+  });
+  assert.equal(ready.response.status, 200);
+  assert.equal(ready.body.data.ready, true);
+  assert.equal(ready.body.data.blockerCount, 0);
+
+  const missing = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "products", ids: [99999999] }]
+  });
+  assert.equal(missing.response.status, 200);
+  assert.equal(missing.body.data.ready, false);
+  assert.ok(missing.body.data.blockers.some((item) =>
+    item.code === "record_missing" && item.recordId === 99999999
+  ));
+
+  const alreadyAssigned = await request("/legacy/preflight", "owner", "POST", {
+    branch_id: 1,
+    records: [{ table: "products", ids: [product] }]
+  });
+  assert.equal(alreadyAssigned.response.status, 200);
+  assert.equal(alreadyAssigned.body.data.ready, false);
+  assert.ok(alreadyAssigned.body.data.blockers.some((item) =>
+    item.code === "record_already_assigned" && item.recordId === product
+  ));
+
+  assert.equal(db.get("SELECT branch_id FROM sales WHERE id=?", [sale]).branch_id, null);
+});
+
 test("legacy assignment rejects invalid tables, duplicate IDs, and oversized payloads", async () => {
   const invalidTable = await request("/legacy/assign", "owner", "POST", {
     branch_id: 1,
