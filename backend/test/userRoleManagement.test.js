@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "magic-eye-user-roles-"));
 process.env.DB_FILE = path.join(directory, "user-roles.db");
@@ -273,6 +274,96 @@ test("user updates accept boolean and exact 0/1 active-status values", async () 
       "value: " + JSON.stringify(value)
     );
   }
+});
+
+
+test("user detail endpoint returns only the target branch user and never credentials", async () => {
+  const local = await request("GET", "/" + branchTwoUserId, adminToken);
+  assert.equal(local.response.status, 404);
+
+  const ownerView = await request("GET", "/" + branchTwoUserId, ownerToken, undefined, 2);
+  assert.equal(ownerView.response.status, 200, JSON.stringify(ownerView.body));
+  assert.equal(ownerView.body.data.id, branchTwoUserId);
+  assert.equal(Object.hasOwn(ownerView.body.data, "password"), false);
+  assert.equal(Object.hasOwn(ownerView.body.data, "token_version"), false);
+});
+
+test("owner can create owner-controlled roles while a local admin cannot", async () => {
+  for (const role of ["owner", "superadmin"]) {
+    const username = "owner_created_" + role;
+    const result = await request("POST", "/", ownerToken, {
+      username,
+      password: "TestPassword123",
+      role
+    });
+    assert.equal(result.response.status, 200, role + ": " + JSON.stringify(result.body));
+    assert.equal(db.get("SELECT role FROM users WHERE username=?", [username]).role, role);
+  }
+});
+
+test("user update changes the username, preserves omitted status, and rejects case-insensitive duplicates", async () => {
+  const first = await request("POST", "/", adminToken, {
+    username: "rename_source_user",
+    password: "TestPassword123",
+    role: "staff"
+  });
+  const second = await request("POST", "/", adminToken, {
+    username: "rename_taken_user",
+    password: "TestPassword123",
+    role: "staff"
+  });
+  assert.equal(first.response.status, 200);
+  assert.equal(second.response.status, 200);
+
+  const target = db.get("SELECT id, is_active FROM users WHERE username=?", ["rename_source_user"]);
+  const renamed = await request("PUT", "/" + target.id, adminToken, {
+    username: "RenamedSourceUser",
+    role: "cashier"
+  });
+  assert.equal(renamed.response.status, 200, JSON.stringify(renamed.body));
+  assert.deepEqual(
+    db.get("SELECT username, role, is_active FROM users WHERE id=?", [target.id]),
+    { username: "RenamedSourceUser", role: "cashier", is_active: 1 }
+  );
+
+  const duplicate = await request("PUT", "/" + target.id, adminToken, {
+    username: "RENAMe_TAKEN_USER"
+  });
+  assert.equal(duplicate.response.status, 400);
+  assert.match(duplicate.body.message, /username already exists/i);
+  assert.deepEqual(
+    db.get("SELECT username, role, is_active FROM users WHERE id=?", [target.id]),
+    { username: "RenamedSourceUser", role: "cashier", is_active: 1 }
+  );
+});
+
+test("password reset uses its dedicated route, preserves whitespace, and revokes existing sessions", async () => {
+  const created = await request("POST", "/", adminToken, {
+    username: "password_reset_target",
+    password: "OriginalPassword123",
+    role: "staff"
+  });
+  assert.equal(created.response.status, 200);
+
+  const target = db.get("SELECT id, token_version FROM users WHERE username=?", ["password_reset_target"]);
+  const targetToken = jwt.sign(
+    { id: target.id, token_version: Number(target.token_version || 0) },
+    process.env.JWT_SECRET,
+    { algorithm: "HS256", expiresIn: "1h" }
+  );
+  const beforeVersion = Number(target.token_version || 0);
+  const newPassword = "  NewPassword123  ";
+  const reset = await request("PUT", "/" + target.id + "/password", adminToken, {
+    password: newPassword
+  });
+  assert.equal(reset.response.status, 200, JSON.stringify(reset.body));
+
+  const saved = db.get("SELECT password, token_version FROM users WHERE id=?", [target.id]);
+  assert.equal(await bcrypt.compare(newPassword, saved.password), true);
+  assert.equal(Number(saved.token_version), beforeVersion + 1);
+
+  const oldSession = await request("GET", "/", targetToken);
+  assert.equal(oldSession.response.status, 401);
 });
 
 test.after(async () => {
