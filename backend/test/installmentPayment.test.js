@@ -284,6 +284,52 @@ test("rolls back the balance update when the audit insert fails", () => {
   }
 });
 
+test("ledger entries cannot be edited or deleted", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE installment_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        installment_id INTEGER NOT NULL,
+        branch_id INTEGER,
+        amount REAL NOT NULL,
+        paid_before REAL NOT NULL,
+        paid_after REAL NOT NULL,
+        remaining_after REAL NOT NULL,
+        entry_type TEXT NOT NULL,
+        created_by INTEGER,
+        created_by_username TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TRIGGER prevent_installment_payment_update
+      BEFORE UPDATE ON installment_payments
+      BEGIN
+        SELECT RAISE(ABORT, 'Installment payment ledger entries are immutable');
+      END;
+      CREATE TRIGGER prevent_installment_payment_delete
+      BEFORE DELETE ON installment_payments
+      BEGIN
+        SELECT RAISE(ABORT, 'Installment payment ledger entries are immutable');
+      END;
+      INSERT INTO installment_payments
+        (installment_id, branch_id, amount, paid_before, paid_after, remaining_after, entry_type)
+      VALUES (1, 1, 10, 0, 10, 90, 'payment');
+    `);
+
+    assert.throws(
+      () => db.prepare("UPDATE installment_payments SET amount=20 WHERE id=1").run(),
+      /immutable/
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM installment_payments WHERE id=1").run(),
+      /immutable/
+    );
+    assert.equal(db.prepare("SELECT amount FROM installment_payments WHERE id=1").get().amount, 10);
+  } finally {
+    db.close();
+  }
+});
+
 test("refuses to modify a contract whose total does not equal paid plus remaining", () => {
   const db = new Database(":memory:");
   try {
