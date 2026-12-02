@@ -726,7 +726,9 @@ router.put(
         return res.status(400).json({ success: false, message: "Invalid user id" });
       }
 
-      const password = clean(req.body?.password);
+      const password = typeof req.body?.password === "string"
+        ? req.body.password
+        : "";
       if (!validPassword(password)) {
         return res.status(400).json({
           success: false,
