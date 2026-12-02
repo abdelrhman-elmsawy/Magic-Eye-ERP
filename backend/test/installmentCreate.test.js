@@ -140,6 +140,17 @@ test("records subsequent payments and serves a branch-scoped payment history", a
   assert.equal(history.summary.recordedPaid, 50);
   assert.equal(history.summary.unrecordedPaid, 0);
   assert.equal(history.summary.historyMismatch, false);
+  const crossBranch = await fetch(
+    baseUrl + "/" + createdBody.installmentId + "/payments",
+    {
+      headers: {
+        authorization: `Bearer ${token}`,
+        "x-branch-id": "2"
+      }
+    }
+  );
+  assert.equal(crossBranch.status, 403);
+
   assert.deepEqual(
     {
       amount: history.data[0].amount,
