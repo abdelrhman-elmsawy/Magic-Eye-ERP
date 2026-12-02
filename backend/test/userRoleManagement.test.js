@@ -233,6 +233,48 @@ test("local administrators cannot switch the user list with a branch header", as
   assert.equal(result.response.status, 403);
 });
 
+test("user updates reject invalid is_active values without changing the account", async () => {
+  const created = await request("POST", "/", adminToken, {
+    username: "active_flag_invalid_target",
+    password: "TestPassword123",
+    role: "staff"
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  const target = db.get("SELECT id, role, is_active FROM users WHERE username=?", ["active_flag_invalid_target"]);
+  assert.deepEqual({ role: target.role, is_active: target.is_active }, { role: "staff", is_active: 1 });
+
+  for (const invalidValue of ["inactive", null, 2, -1, 0.5]) {
+    const result = await request("PUT", "/" + target.id, adminToken, { is_active: invalidValue });
+    assert.equal(result.response.status, 400, "value: " + JSON.stringify(invalidValue));
+    assert.match(result.body.message, /is_active must be a boolean or 0\/1/i);
+    assert.deepEqual(
+      db.get("SELECT role, is_active FROM users WHERE id=?", [target.id]),
+      { role: "staff", is_active: 1 },
+      "invalid value must not mutate the target account"
+    );
+  }
+});
+
+test("user updates accept boolean and exact 0/1 active-status values", async () => {
+  const created = await request("POST", "/", adminToken, {
+    username: "active_flag_valid_target",
+    password: "TestPassword123",
+    role: "staff"
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  const target = db.get("SELECT id FROM users WHERE username=?", ["active_flag_valid_target"]);
+
+  for (const [value, expected] of [["0", 0], [true, 1], [0, 0], ["1", 1], [false, 0]]) {
+    const result = await request("PUT", "/" + target.id, adminToken, { is_active: value });
+    assert.equal(result.response.status, 200, "value: " + JSON.stringify(value));
+    assert.equal(
+      db.get("SELECT is_active FROM users WHERE id=?", [target.id]).is_active,
+      expected,
+      "value: " + JSON.stringify(value)
+    );
+  }
+});
+
 test.after(async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   if (db.raw?.open) db.raw.close();
