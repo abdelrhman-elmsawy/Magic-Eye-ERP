@@ -93,6 +93,29 @@ return window
 
 }
 
+function readUserPreferences(userId) {
+  const key = `magic_eye_preferences:${userId ?? "guest"}`;
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(key) || "null");
+  } catch {}
+
+  if (saved && typeof saved === "object") {
+    return {
+      theme: ["dark", "light"].includes(saved.theme) ? saved.theme : getSystemTheme(),
+      language: ["ar", "en"].includes(saved.language) ? saved.language : "ar"
+    };
+  }
+
+  const migrated = localStorage.getItem("magic_eye_preferences_migrated") === "true";
+  const legacyTheme = migrated ? null : localStorage.getItem("theme");
+  const legacyLanguage = migrated ? null : localStorage.getItem("language");
+  return {
+    theme: ["dark", "light"].includes(legacyTheme) ? legacyTheme : getSystemTheme(),
+    language: ["ar", "en"].includes(legacyLanguage) ? legacyLanguage : "ar"
+  };
+}
+
 /* =====================================
    LOADING
 ===================================== */
@@ -137,37 +160,30 @@ useState(
 getStoredUser()
 );
 
-const[
-theme,
-setTheme
-]=
-useState(
+const [preferences, setPreferences] = useState(() => {
+  const initialUser = getStoredUser();
+  return {
+    userId: String(initialUser?.id ?? "guest"),
+    ...readUserPreferences(initialUser?.id)
+  };
+});
 
-localStorage.getItem(
-"theme"
-)
+const theme = preferences.theme;
+const language = preferences.language;
 
-||
+function setTheme(value) {
+  setPreferences((current) => ({
+    ...current,
+    theme: typeof value === "function" ? value(current.theme) : value
+  }));
+}
 
-getSystemTheme()
-
-);
-
-const[
-language,
-setLanguage
-]=
-useState(
-
-localStorage.getItem(
-"language"
-)
-
-||
-
-"ar"
-
-);
+function setLanguage(value) {
+  setPreferences((current) => ({
+    ...current,
+    language: typeof value === "function" ? value(current.language) : value
+  }));
+}
 
 const Router=
 useMemo(
@@ -190,50 +206,41 @@ BrowserRouter
 
 );
 
-/* THEME */
+/* Load the selected account's preferences when the authenticated user changes. */
+useEffect(() => {
+  const nextUserId = String(user?.id ?? "guest");
+  setPreferences((current) => {
+    if (current.userId === nextUserId) return current;
+    return {
+      userId: nextUserId,
+      ...readUserPreferences(user?.id)
+    };
+  });
+}, [user?.id]);
 
-useEffect(()=>{
-applyTheme(theme === "dark");
+/* Apply appearance globally, but persist it under the signed-in account only. */
+useEffect(() => {
+  const currentUserId = String(user?.id ?? "guest");
+  if (preferences.userId !== currentUserId) return;
 
-localStorage.setItem(
-"theme",
-theme
-);
+  applyTheme(preferences.theme === "dark");
+  const root = document.documentElement;
+  root.lang = preferences.language;
+  root.dir = preferences.language === "ar" ? "rtl" : "ltr";
 
-},[
-theme
-]);
-
-/* LANGUAGE */
-
-useEffect(()=>{
-
-const root=
-document.documentElement;
-
-root.lang=
-language;
-
-root.dir=
-
-language==="ar"
-
-?
-
-"rtl"
-
-:
-
-"ltr";
-
-localStorage.setItem(
-"language",
-language
-);
-
-},[
-language
-]);
+  if (user?.id != null) {
+    localStorage.setItem(
+      `magic_eye_preferences:${user.id}`,
+      JSON.stringify({
+        theme: preferences.theme,
+        language: preferences.language
+      })
+    );
+    localStorage.setItem("magic_eye_preferences_migrated", "true");
+    localStorage.setItem("theme", preferences.theme);
+    localStorage.setItem("language", preferences.language);
+  }
+}, [preferences, user?.id]);
 
 /* Keep visible interface copy in sync with the selected language, including lazy pages. */
 useEffect(()=>{
