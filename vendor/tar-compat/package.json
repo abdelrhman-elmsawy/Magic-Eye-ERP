@@ -8,6 +8,6 @@
     "node": ">=22"
   },
   "dependencies": {
-    "tar-native": "npm:tar@8.0.4"
+    "tar8": "npm:tar@8.0.4"
   }
 }

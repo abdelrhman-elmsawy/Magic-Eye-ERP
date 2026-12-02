@@ -1,6 +1,6 @@
 "use strict";
 
-const tar = require("tar-native");
+const tar = require("tar8");
 const { Writable } = require("node:stream");
 
 /**
