@@ -179,24 +179,17 @@ function payloadOf(
    PAYMENT PAYLOAD
 ===================================== */
 
-function paymentPayload(
-  amount
-) {
-  const safeAmount =
-    num(amount);
-
-  if (
-    safeAmount <= 0
-  ) {
-    throw new Error(
-      "Payment amount must be greater than zero"
-    );
+function paymentPayload(amount) {
+  if (amount === undefined || amount === null || amount === "") {
+    return {};
   }
 
-  return {
-    amount:
-      safeAmount
-  };
+  const safeAmount = Number(amount);
+  if (!Number.isFinite(safeAmount) || safeAmount <= 0) {
+    throw new Error("Payment amount must be a finite number greater than zero");
+  }
+
+  return { amount: safeAmount };
 }
 
 /* =====================================
@@ -299,6 +292,22 @@ export async function payInstallment(
 }
 
 /* =====================================
+   PAYMENT HISTORY
+===================================== */
+
+export async function getInstallmentPaymentHistory(id, params = {}) {
+  try {
+    const response = await api.get(
+      `${BASE}/${normalizeId(id)}/payments`,
+      { params }
+    );
+    return response?.data ?? null;
+  } catch (error) {
+    throwError(error, "Failed loading payment history");
+  }
+}
+
+/* =====================================
    DELETE
 ===================================== */
 
@@ -325,5 +334,6 @@ export default {
   getActiveInstallments,
   addInstallment,
   payInstallment,
+  getInstallmentPaymentHistory,
   deleteInstallment
 };
