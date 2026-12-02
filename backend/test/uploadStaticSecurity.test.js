@@ -43,6 +43,15 @@ test("legacy uploads stay inside their root and deny hidden, index, and missing 
     fs.writeFileSync(path.join(uploads, ".env"), "HIDDEN_SECRET");
     fs.writeFileSync(path.join(uploads, "index.html"), "DIRECTORY_INDEX");
     fs.writeFileSync(outsideSecret, "OUTSIDE_SECRET");
+    const outsideDirectory = path.join(root, "outside-directory");
+    fs.mkdirSync(outsideDirectory);
+    fs.writeFileSync(path.join(outsideDirectory, "private.txt"), "PRIVATE_OUTSIDE_FILE");
+    let symlinkCreated = false;
+    if (process.platform !== "win32") {
+      fs.symlinkSync(outsideSecret, path.join(uploads, "outside-link.txt"));
+      fs.symlinkSync(outsideDirectory, path.join(uploads, "outside-directory-link"), "dir");
+      symlinkCreated = true;
+    }
 
     app.use("/uploads", createUploadStaticMiddleware(uploads));
     app.use((req, res) => res.status(404).send("Not found"));
@@ -69,10 +78,21 @@ test("legacy uploads stay inside their root and deny hidden, index, and missing 
     const directoryIndex = await request(port, "/uploads/");
     assert.equal(directoryIndex.status, 404);
 
+    if (symlinkCreated) {
+      const fileSymlink = await request(port, "/uploads/outside-link.txt");
+      assert.equal(fileSymlink.status, 404);
+      assert.notEqual(fileSymlink.body, "OUTSIDE_SECRET");
+
+      const directorySymlink = await request(port, "/uploads/outside-directory-link/private.txt");
+      assert.equal(directorySymlink.status, 404);
+      assert.notEqual(directorySymlink.body, "PRIVATE_OUTSIDE_FILE");
+    }
+
     for (const traversalPath of [
       "/uploads/%2e%2e/secret.txt",
       "/uploads/%2e%2e%2fsecret.txt",
       "/uploads/%2e%2e%5csecret.txt"
+      ,"/uploads/%252e%252e%252fsecret.txt"
     ]) {
       const traversal = await request(port, traversalPath);
       assert.notEqual(traversal.status, 200, traversalPath);
