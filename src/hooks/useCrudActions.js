@@ -54,7 +54,8 @@ import {
 import {
   addUser as svcAddUser,
   updateUser as svcUpdateUser,
-  deleteUser as svcDeleteUser
+  deleteUser as svcDeleteUser,
+  resetPassword as svcResetPassword
 } from "../services/userService";
 
 /* =====================================
@@ -170,6 +171,11 @@ const CRUD_CONFIG = {
   deleteUser: [
     svcDeleteUser,
     "User deleted"
+  ],
+
+  resetPassword: [
+    svcResetPassword,
+    "Password reset"
   ],
 
   /* installments */
