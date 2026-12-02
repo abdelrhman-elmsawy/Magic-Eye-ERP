@@ -281,7 +281,6 @@ All Phase 10 batches are merged and CI-verified on `main`. The consolidated PR #
 - [ ] Diff reviewed for scope and regressions.
 - [ ] Documentation updated.
 
-
 ## Phase 11 — Security, data integrity, and operational recovery
 
 **Status: Merged through PR #30 on 2026-12-01. Automated tests, build, audits, CodeQL, Electron interaction tests, and Windows packaging passed. Remaining manual release and detailed route/security reviews are explicitly open in the Phase 11 documents.**
@@ -299,7 +298,6 @@ Phase 11 closes the highest-risk follow-up items from the technical and security
 
 Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.md`.
 
-
 ## Phase 12 — Desktop usability, accessibility, and UI consistency
 
 **Status: Implementation and automated release gates complete; merged through PR #32, with the post-merge Terser audit fix merged through PR #33 on 2026-12-01.** PR #33 passed backend tests, Electron interaction tests, frontend build, root/backend audits, CodeQL, and Windows installer/portable packaging. Manual desktop verification remains open.
@@ -315,7 +313,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 
 ## Phase 13 — Security boundaries and operational resilience
 
-**Status: Active — automated security assurance implemented; final same-head CI and owner-controlled Windows/legacy-installation acceptance remain open.**
+**Status: Merged in PR #34 — all automated gates passed on the final head; owner-controlled Windows and legacy-installation acceptance remains a release gate.**
 
 ### Goals
 
@@ -344,7 +342,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 - [x] Extract Electron first-run bootstrap into a testable helper and verify new-install credentials/secret/seed lifecycle plus existing-database preservation with disposable fixtures.
 - [x] Add a cookie-bearing negative-Origin mutation test; unapproved Origins are rejected before route execution.
 - [x] Update the root tar dependency to patched 8.0.4 with a tested compatibility adapter for existing Node writable-stream build tooling.
-- [ ] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head.
+- [x] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head (PR #34, commit 8b06730; 261/261 backend tests).
 - [ ] Complete manual Windows/Electron checks, backup destination ACL verification, and owner-controlled legacy-data/upload mapping.
 
 ### Confirmed findings and non-changes
@@ -362,3 +360,39 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 - Phase 11 manual installation/upgrade, printer, file-dialog, backup/recovery, and detailed route/security reviews remain open.
 - Phase 9 manual Windows/Electron verification remains open.
 - Phase 12 completion does not waive any earlier phase's manual release gate.
+
+## Phase 14 — Desktop release readiness and recovery confidence
+
+**Status: Active — package verification and Windows backup-path regression added; disposable Windows manual acceptance remains open.**
+
+### Goals
+
+- Turn the manual desktop/recovery gates carried forward from Phases 9, 11, 12, and 13 into a repeatable, evidence-backed acceptance process.
+- Verify the exact Windows installer and portable package contents before release; do not rely on successful compilation alone.
+- Exercise SQLite backup paths using Windows-compatible names containing spaces and non-ASCII characters.
+- Keep real installation, printer, Windows ACL, screen-reader, and historical-upload checks separate from synthetic CI evidence.
+
+### Workstreams
+
+- [x] Merge Phase 13 through PR #34 after same-head CI, CodeQL, Windows backend tests, Electron interaction tests, installer/portable builds, and artifact upload succeeded.
+- [x] Add pinned @electron/asar inspection as a direct build dependency.
+- [x] Add Windows package verification for expected executables, required app.asar entries, forbidden local state, and a SHA-256 release manifest.
+- [x] Add a file-backed backup regression using an Arabic path with spaces and an independent APP_DATA_DIR; verify integrity and committed data in the snapshot.
+- [ ] Pass the new verifier and backup-path test on the final Phase 14 head, including Windows CI.
+- [ ] Complete fresh install, one-time credential display, restart, and upgrade-over-existing-data on a disposable Windows profile.
+- [ ] Complete backup destination ACL and recovery-copy rehearsal on Windows using synthetic data.
+- [ ] Complete settings file-selection, standard/thermal invoice, actual printer, contrast, Windows scaling, keyboard-only, screen-reader, and Arabic RTL/English LTR checks.
+- [ ] Reconcile Phase 9 saved-search/export/report workflows and branch/user switching in the packaged app.
+
+### Evidence and runbook
+
+- Detailed manual acceptance procedure: docs/PHASE_14_DESKTOP_ACCEPTANCE_RUNBOOK.md.
+- Phase scope and automated tests: docs/PHASE_14_DESKTOP_RELEASE_READINESS.md.
+- CI package verifier writes dist/release-manifest.json with package sizes and SHA-256 digests; generated binaries/manifests must not be committed.
+
+### Release controls
+
+- Do not use production shop data or active databases for install, upgrade, backup, or restore rehearsal.
+- Do not make a restore-over-active-database endpoint or automatically remap legacy data as part of this phase.
+- A green CI run does not close manual hardware, Windows ACL, or owner-controlled legacy-data gates.
+- No production release without explicit owner approval.

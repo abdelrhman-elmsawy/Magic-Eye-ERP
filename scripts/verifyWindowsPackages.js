@@ -1,0 +1,176 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { execFileSync } = require("node:child_process");
+
+const root = path.resolve(__dirname, "..");
+const dist = path.join(root, "dist");
+const archive = path.join(dist, "win-unpacked", "resources", "app.asar");
+const installer = path.join(dist, "Magic-Eye-ERP-Setup.exe");
+const portable = path.join(dist, "Magic-Eye-ERP-Portable.exe");
+const manifestPath = path.join(dist, "release-manifest.json");
+
+const packageJson = JSON.parse(
+  fs.readFileSync(path.join(root, "package.json"), "utf8")
+);
+
+function fail(message) {
+  throw new Error("[Windows package verification] " + message);
+}
+
+function sha256File(filePath) {
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+function requireNonEmptyFile(filePath, minimumBytes = 128 * 1024) {
+  if (!fs.existsSync(filePath)) fail("Missing package: " + path.relative(root, filePath));
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile() || stat.size < minimumBytes) {
+    fail("Package is empty or unexpectedly small: " + path.relative(root, filePath));
+  }
+  return {
+    name: path.basename(filePath),
+    bytes: stat.size,
+    sha256: sha256File(filePath)
+  };
+}
+
+function walkFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
+  const files = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...walkFiles(fullPath));
+    else if (entry.isFile()) files.push(fullPath);
+  }
+  return files;
+}
+
+function normalizeArchivePath(value) {
+  return String(value).replace(/\\/g, "/").replace(/^\/+/, "/").toLowerCase();
+}
+
+function isForbiddenPath(value) {
+  const parts = normalizeArchivePath(value).split("/").filter(Boolean);
+  if (parts.some((part) =>
+    part === ".env" ||
+    part === "jwt-secret" ||
+    part === "database" ||
+    part === "database-seed.db" ||
+    /^database.*\.db$/i.test(part)
+  )) return true;
+
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    if (parts[index] === "backend" &&
+      ["backups", "logs", "uploads", "node_modules"].includes(parts[index + 1])) return true;
+    if (parts[index] === "node_modules" && parts[index + 1] === ".cache") return true;
+  }
+  return false;
+}
+
+function readArchiveEntries() {
+  if (!fs.existsSync(archive)) fail("Missing packaged app.asar: " + path.relative(root, archive));
+  const asarCli = path.resolve(
+    path.dirname(require.resolve("@electron/asar")),
+    "..",
+    "bin",
+    "asar.js"
+  );
+  if (!fs.existsSync(asarCli)) fail("The pinned @electron/asar CLI was not found");
+
+  let output;
+  try {
+    output = execFileSync(process.execPath, [asarCli, "list", archive], {
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+  } catch (error) {
+    fail("Could not inspect app.asar: " + (error.stderr || error.message));
+  }
+  return output.split(/\r?\n/).map(normalizeArchivePath).filter(Boolean);
+}
+
+function verifyArchive(entries) {
+  const required = [
+    "/electron.js",
+    "/backend/server.js",
+    "/backend/db.js",
+    "/backend/routes/authroutes.js",
+    "/desktop/firstrunsetup.js",
+    "/build/index.html",
+    "/shared/rolepolicy.json"
+  ];
+
+  for (const expected of required) {
+    if (!entries.includes(expected)) fail("Required app.asar entry is missing: " + expected);
+  }
+
+  const forbidden = entries.filter(isForbiddenPath);
+  if (forbidden.length) {
+    fail("Local data or secret-like content is packaged: " + forbidden.slice(0, 20).join(", "));
+  }
+}
+
+function verifyUnpackedFiles() {
+  const unpacked = path.join(dist, "win-unpacked", "resources", "app.asar.unpacked");
+  const badFiles = walkFiles(unpacked).filter((filePath) =>
+    isForbiddenPath("/" + path.relative(unpacked, filePath).replace(/\\/g, "/"))
+  );
+  if (badFiles.length) {
+    fail("Forbidden local data found in app.asar.unpacked: " +
+      badFiles.map(filePath => path.relative(root, filePath)).slice(0, 20).join(", "));
+  }
+}
+
+function main() {
+  const buildFiles = packageJson.build?.files || [];
+  if (!buildFiles.includes("!backend/database*")) {
+    fail("Electron build configuration must exclude backend/database*");
+  }
+
+  const packages = [
+    requireNonEmptyFile(installer),
+    requireNonEmptyFile(portable)
+  ];
+
+  const archiveEntries = readArchiveEntries();
+  verifyArchive(archiveEntries);
+  verifyUnpackedFiles();
+
+  const manifest = {
+    product: packageJson.build?.productName || packageJson.name,
+    version: packageJson.version,
+    commit: process.env.GITHUB_SHA || null,
+    verifiedAt: new Date().toISOString(),
+    packages,
+    archive: {
+      path: "dist/win-unpacked/resources/app.asar",
+      entries: archiveEntries.length,
+      requiredEntries: [
+        "/electron.js",
+        "/backend/server.js",
+        "/backend/db.js",
+        "/backend/routes/authroutes.js",
+        "/desktop/firstrunsetup.js",
+        "/build/index.html",
+        "/shared/rolepolicy.json"
+      ]
+    }
+  };
+
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  process.stdout.write(JSON.stringify(manifest, null, 2) + "\n");
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(error.stack || error.message || String(error));
+  process.exitCode = 1;
+}
