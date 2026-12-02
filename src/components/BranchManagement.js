@@ -74,6 +74,14 @@ export default function BranchManagement({ language = "en" }) {
     selectPage: "تحديد الصفحة",
     clearPage: "إلغاء تحديد الصفحة",
     assign: "إسناد السجلات المحددة",
+    validateSelection: "فحص الاختيار",
+    validating: "جارٍ فحص الاختيار...",
+    validationReady: "الفحص مكتمل: يمكن محاولة إسناد السجلات المحددة.",
+    validationBlocked: "تعذر اعتماد الاختيار. راجع أسباب التعارض التالية.",
+    validationRequired: "افحص الاختيار الحالي قبل الإسناد.",
+    blockers: "المشكلات المكتشفة",
+    selectedSummary: "ملخص الاختيار",
+    backupNote: "سيتم إنشاء نسخة احتياطية قبل تنفيذ الإسناد، وسيعيد الخادم التحقق من العلاقات أثناء العملية.",
     previous: "السابق",
     next: "التالي",
     noRows: "لا توجد سجلات غير معينة في هذا النوع.",
@@ -114,6 +122,14 @@ export default function BranchManagement({ language = "en" }) {
     selectPage: "Select page",
     clearPage: "Clear page",
     assign: "Assign selected records",
+    validateSelection: "Validate selection",
+    validating: "Validating selection...",
+    validationReady: "Preflight passed. The selected records may be assigned.",
+    validationBlocked: "The selection is blocked. Review the conflicts below.",
+    validationRequired: "Validate the current selection before assigning it.",
+    blockers: "Detected issues",
+    selectedSummary: "Selection summary",
+    backupNote: "A database backup is created before assignment. The server rechecks all relationships inside the write transaction.",
     previous: "Previous",
     next: "Next",
     noRows: "No unassigned records for this type.",
@@ -157,6 +173,9 @@ export default function BranchManagement({ language = "en" }) {
   });
   const [selectionByTable, setSelectionByTable] = useState({});
   const [targetBranchId, setTargetBranchId] = useState("");
+  const [preflight, setPreflight] = useState(null);
+  const [preflightKey, setPreflightKey] = useState("");
+  const [preflightLoading, setPreflightLoading] = useState(false);
 
   const activeBranches = useMemo(
     () => branches.filter((branch) => Number(branch.is_active) === 1),
@@ -174,6 +193,26 @@ export default function BranchManagement({ language = "en" }) {
   const currentSelected = useMemo(
     () => new Set(selectionByTable[selectedType] || []),
     [selectionByTable, selectedType]
+  );
+
+  const selectedRecords = useMemo(
+    () => Object.entries(selectionByTable)
+      .filter(([, ids]) => Array.isArray(ids) && ids.length > 0)
+      .map(([table, ids]) => ({ table, ids: [...ids].sort((a, b) => a - b) }))
+      .sort((a, b) => LEGACY_TYPES.findIndex((item) => item.key === a.table) -
+        LEGACY_TYPES.findIndex((item) => item.key === b.table)),
+    [selectionByTable]
+  );
+
+  const selectionKey = JSON.stringify({
+    branchId: Number(targetBranchId) || null,
+    records: selectedRecords
+  });
+  const preflightMatchesSelection = Boolean(
+    preflight && preflightKey === selectionKey
+  );
+  const preflightReady = Boolean(
+    preflightMatchesSelection && preflight.ready
   );
 
   const loadWorkspace = useCallback(async () => {
@@ -261,6 +300,8 @@ export default function BranchManagement({ language = "en" }) {
       else ids.add(id);
       return { ...previous, [selectedType]: [...ids] };
     });
+    setPreflight(null);
+    setPreflightKey("");
     setError("");
   }
 
@@ -282,6 +323,8 @@ export default function BranchManagement({ language = "en" }) {
       else pageIds.forEach((id) => ids.add(id));
       return { ...previous, [selectedType]: [...ids] };
     });
+    setPreflight(null);
+    setPreflightKey("");
     setError("");
   }
 
@@ -370,11 +413,48 @@ export default function BranchManagement({ language = "en" }) {
     }
   }
 
+  async function validateLegacyRecords() {
+    const branchId = Number(targetBranchId);
+    if (!Number.isSafeInteger(branchId) || !activeBranches.some((item) => Number(item.id) === branchId)) {
+      setError(t.chooseTarget);
+      return;
+    }
+    if (totalSelected < 1 || totalSelected > MAX_ASSIGNMENT) {
+      setError(t.selectRows);
+      return;
+    }
+
+    const requestedKey = selectionKey;
+    setPreflightLoading(true);
+    setPreflight(null);
+    setPreflightKey("");
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await api.post("/branches/legacy/preflight", {
+        branch_id: branchId,
+        records: selectedRecords
+      });
+      const result = response?.data?.data || null;
+      setPreflight(result);
+      setPreflightKey(requestedKey);
+      if (!result?.ready) setError(t.validationBlocked);
+    } catch (validationError) {
+      setError(errorMessage(validationError, t.failedLoad));
+    } finally {
+      setPreflightLoading(false);
+    }
+  }
+
   async function assignLegacyRecords() {
     const branchId = Number(targetBranchId);
-    const records = Object.entries(selectionByTable)
-      .filter(([, ids]) => Array.isArray(ids) && ids.length > 0)
-      .map(([table, ids]) => ({ table, ids }));
+    const records = selectedRecords;
+
+    if (!preflightReady) {
+      setError(t.validationRequired);
+      return;
+    }
 
     if (!Number.isSafeInteger(branchId) || !activeBranches.some((item) => Number(item.id) === branchId)) {
       setError(t.chooseTarget);
@@ -384,7 +464,11 @@ export default function BranchManagement({ language = "en" }) {
       setError(t.selectRows);
       return;
     }
-    if (!window.confirm(t.selectConfirm)) return;
+    const targetBranch = activeBranches.find((item) => Number(item.id) === branchId);
+    const confirmation = isArabic
+      ? `إسناد ${totalSelected} سجل إلى ${targetBranch?.name || "الفرع المحدد"}؟ سيتم إنشاء نسخة احتياطية أولًا.`
+      : `Assign ${totalSelected} records to ${targetBranch?.name || "the selected branch"}? A database backup will be created first.`;
+    if (!window.confirm(confirmation)) return;
 
     setAssigning(true);
     setError("");
@@ -397,6 +481,8 @@ export default function BranchManagement({ language = "en" }) {
       });
 
       setSelectionByTable({});
+      setPreflight(null);
+      setPreflightKey("");
       setNotice(t.successAssign + " " + formatNumber(response?.data?.totalAssigned || totalSelected));
 
       const [branchResponse, summaryResponse] = await Promise.all([
@@ -412,7 +498,13 @@ export default function BranchManagement({ language = "en" }) {
         setOffset(0);
       }
     } catch (assignError) {
-      setError(errorMessage(assignError, t.failedLoad));
+      if (assignError?.response?.data?.code === "LEGACY_PREFLIGHT_STALE") {
+        setPreflight(null);
+        setPreflightKey("");
+        setError(t.validationRequired);
+      } else {
+        setError(errorMessage(assignError, t.failedLoad));
+      }
     } finally {
       setAssigning(false);
     }
@@ -635,7 +727,11 @@ export default function BranchManagement({ language = "en" }) {
             <span className="text-xs text-slate-400">{t.target}</span>
             <select
               value={targetBranchId}
-              onChange={(event) => setTargetBranchId(event.target.value)}
+              onChange={(event) => {
+                setTargetBranchId(event.target.value);
+                setPreflight(null);
+                setPreflightKey("");
+              }}
               className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm"
             >
               <option value="">—</option>
@@ -723,19 +819,93 @@ export default function BranchManagement({ language = "en" }) {
           </div>
         </div>
 
+        {preflightMatchesSelection && (
+          <section
+            aria-live="polite"
+            className={`rounded-2xl border p-4 space-y-3 ${
+              preflight.ready
+                ? "border-emerald-500/30 bg-emerald-500/5"
+                : "border-amber-500/30 bg-amber-500/5"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">{t.selectedSummary}</h3>
+              <span className={`text-xs font-medium ${preflight.ready ? "text-emerald-300" : "text-amber-300"}`}>
+                {preflight.ready ? t.validationReady : t.validationBlocked}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(preflight.counts || []).map((item) => (
+                <span key={item.table} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs">
+                  {tableLabel(item.table)}: {formatNumber(item.count)}
+                </span>
+              ))}
+              <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs tabular-nums">
+                {formatNumber(preflight.totalRecords)} / {MAX_ASSIGNMENT}
+              </span>
+            </div>
+            {!preflight.ready && (
+              <div>
+                <h4 className="mb-2 text-sm font-medium">{t.blockers}</h4>
+                <ul className="space-y-2 text-xs text-amber-200">
+                  {(preflight.blockers || []).map((item, index) => {
+                    const tableName = tableLabel(item.table);
+                    const relatedTable = item.relatedTable ? tableLabel(item.relatedTable) : "";
+                    const detail = item.code === "record_missing"
+                      ? (isArabic ? "السجل لم يعد موجودًا" : "Selected record no longer exists")
+                      : item.code === "record_already_assigned"
+                        ? (isArabic ? "السجل مُسند بالفعل إلى فرع آخر" : "Record is already assigned to a branch")
+                        : item.code === "related_record_missing"
+                          ? (isArabic ? "السجل المرتبط غير موجود" : "Related record does not exist")
+                          : item.code === "dependency_not_selected"
+                            ? (isArabic ? "يجب تحديد السجل المرتبط أو إسناده مسبقًا للفرع المستهدف" : "Select the related record or assign it to the target branch first")
+                            : item.code === "cross_branch_dependency"
+                              ? (isArabic ? "السجل المرتبط يتبع فرعًا آخر" : "Related record belongs to another branch")
+                              : (isArabic ? "الفرع المستهدف غير نشط" : "Target branch is not active");
+                    return (
+                      <li key={item.code + ":" + item.table + ":" + item.recordId + ":" + index}>
+                        {tableName} #{item.recordId}
+                        {relatedTable ? ` → ${relatedTable} #${item.relatedId}: ` : ": "}
+                        {detail}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {Number(preflight.blockerCount || 0) > (preflight.blockers || []).length && (
+                  <p className="mt-2 text-xs text-slate-400">
+                    {isArabic ? "تم إخفاء بعض النتائج لتقليل حجم التقرير." : "Additional blockers were omitted to keep the report concise."}
+                  </p>
+                )}
+              </div>
+            )}
+            <p className="text-xs text-slate-400">{t.backupNote}</p>
+          </section>
+        )}
+
         <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-400">
             {totalSelected} {t.selected}
           </p>
-          <button
-            type="button"
-            onClick={assignLegacyRecords}
-            disabled={assigning || totalSelected === 0 || !targetBranchId}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-medium hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {assigning ? <RefreshCw size={16} className="animate-spin" /> : <ClipboardCheck size={16} />}
-            {assigning ? t.loading : t.assign}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={validateLegacyRecords}
+              disabled={preflightLoading || assigning || totalSelected === 0 || !targetBranchId}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-medium hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {preflightLoading ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+              {preflightLoading ? t.validating : t.validateSelection}
+            </button>
+            <button
+              type="button"
+              onClick={assignLegacyRecords}
+              disabled={assigning || preflightLoading || !preflightReady}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-medium hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {assigning ? <RefreshCw size={16} className="animate-spin" /> : <ClipboardCheck size={16} />}
+              {assigning ? t.loading : t.assign}
+            </button>
+          </div>
         </div>
       </section>
     </div>
