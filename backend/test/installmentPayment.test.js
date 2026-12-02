@@ -38,8 +38,7 @@ test("installment payments update the balance atomically", () => {
     }), {
       amount: 40,
       paid: 40,
-      remaining: 60,
-      paymentId: 1
+      remaining: 60
     });
     assert.deepEqual(
       db.prepare("SELECT amount, paid_before, paid_after, remaining_after, entry_type, branch_id, created_by, created_by_username FROM installment_payments WHERE id=1").get(),
@@ -248,6 +247,19 @@ test("rolls back the balance update when the audit insert fails", () => {
         months INTEGER NOT NULL
       );
       INSERT INTO installments VALUES (1, 100, 0, 100, 4);
+      CREATE TABLE installment_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        installment_id INTEGER NOT NULL,
+        branch_id INTEGER,
+        amount REAL NOT NULL,
+        paid_before REAL NOT NULL,
+        paid_after REAL NOT NULL,
+        remaining_after REAL NOT NULL,
+        entry_type TEXT NOT NULL,
+        created_by INTEGER,
+        created_by_username TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE TRIGGER reject_installment_payment_audit
       BEFORE INSERT ON installment_payments
       BEGIN
