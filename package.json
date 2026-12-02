@@ -145,6 +145,6 @@
     "ws": "8.23.0",
     "cross-spawn": "7.1.1",
     "terser": "^5.51.4",
-    "tar": "^8.0.4"
+    "tar": "file:vendor/tar-compat"
   }
 }
