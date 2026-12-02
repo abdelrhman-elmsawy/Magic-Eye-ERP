@@ -12,7 +12,8 @@
       "id": "admin",
       "label": "Administrator",
       "pages": [
-        "*"
+        "*",
+        "preferences"
       ],
       "resources": [
         "*"
@@ -25,7 +26,8 @@
       "id": "owner",
       "label": "Owner",
       "pages": [
-        "*"
+        "*",
+        "preferences"
       ],
       "resources": [
         "*"
@@ -38,7 +40,8 @@
       "id": "superadmin",
       "label": "Super Administrator",
       "pages": [
-        "*"
+        "*",
+        "preferences"
       ],
       "resources": [
         "*"
@@ -56,7 +59,8 @@
         "products",
         "sales",
         "customers",
-        "suppliers"
+        "suppliers",
+        "preferences"
       ],
       "resources": [
         "dashboard",
@@ -78,7 +82,8 @@
         "dashboard",
         "products",
         "sales",
-        "customers"
+        "customers",
+        "preferences"
       ],
       "resources": [
         "dashboard",
@@ -97,7 +102,8 @@
         "dashboard",
         "products",
         "purchases",
-        "suppliers"
+        "suppliers",
+        "preferences"
       ],
       "resources": [
         "dashboard",
@@ -116,7 +122,8 @@
         "dashboard",
         "reports",
         "customers",
-        "installments"
+        "installments",
+        "preferences"
       ],
       "resources": [
         "dashboard",
@@ -138,7 +145,8 @@
         "products",
         "sales",
         "customers",
-        "installments"
+        "installments",
+        "preferences"
       ],
       "resources": [
         "dashboard",
