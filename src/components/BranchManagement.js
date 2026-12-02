@@ -834,6 +834,10 @@ export default function BranchManagement({ language = "en" }) {
                 {preflight.ready ? t.validationReady : t.validationBlocked}
               </span>
             </div>
+            <div className="text-sm text-slate-400">
+              {isArabic ? "الفرع المستهدف" : "Target branch"}: <span className="font-medium text-slate-200">{preflight.targetBranch?.name || "—"}</span>
+              {preflight.targetBranch?.id ? <span className="ml-1 font-mono text-xs">#{preflight.targetBranch.id}</span> : null}
+            </div>
             <div className="flex flex-wrap gap-2">
               {(preflight.counts || []).map((item) => (
                 <span key={item.table} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs">
@@ -849,9 +853,11 @@ export default function BranchManagement({ language = "en" }) {
                 <h4 className="mb-2 text-sm font-medium">{t.blockers}</h4>
                 <ul className="space-y-2 text-xs text-amber-200">
                   {(preflight.blockers || []).map((item, index) => {
-                    const tableName = tableLabel(item.table);
+                    const tableName = item.table ? tableLabel(item.table) : "";
                     const relatedTable = item.relatedTable ? tableLabel(item.relatedTable) : "";
-                    const detail = item.code === "record_missing"
+                    const detail = item.code === "target_branch_inactive"
+                      ? (isArabic ? "الفرع المستهدف غير نشط" : "Target branch is not active")
+                      : item.code === "record_missing"
                       ? (isArabic ? "السجل لم يعد موجودًا" : "Selected record no longer exists")
                       : item.code === "record_already_assigned"
                         ? (isArabic ? "السجل مُسند بالفعل إلى فرع آخر" : "Record is already assigned to a branch")
@@ -862,9 +868,12 @@ export default function BranchManagement({ language = "en" }) {
                             : item.code === "cross_branch_dependency"
                               ? (isArabic ? "السجل المرتبط يتبع فرعًا آخر" : "Related record belongs to another branch")
                               : (isArabic ? "الفرع المستهدف غير نشط" : "Target branch is not active");
+                    const recordLabel = item.recordId
+                      ? `${tableName} #${item.recordId}`
+                      : (isArabic ? "الفرع المستهدف" : "Target branch");
                     return (
                       <li key={item.code + ":" + item.table + ":" + item.recordId + ":" + index}>
-                        {tableName} #{item.recordId}
+                        {recordLabel}
                         {relatedTable ? ` → ${relatedTable} #${item.relatedId}: ` : ": "}
                         {detail}
                       </li>
