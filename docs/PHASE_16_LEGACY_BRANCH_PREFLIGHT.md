@@ -1,12 +1,12 @@
 # Phase 16 — Legacy branch reconciliation preflight and rollout safety
 
+**Status: Implemented and merged through PR #37 on 2026-12-02.** The final tested head was `54808cca56293b04a8840c062e5d512893828b46`; merge commit: `5c9c39903e74c1d1724d31475fb5f019ffb42a04`.
+
 ## Scope and evidence
 
-Phase 5 already introduced branch ownership, server-resolved branch context, branch-scoped queries and writes, cross-branch relationship guards, owner-only branch administration, and an explicit legacy mapping workflow. The legacy mapping workspace currently supports summary counts, bounded non-financial previews, explicit ID selection, pre-assignment SQLite backup, a transactional assignment operation, and audit logging.
+Phase 5 introduced branch ownership, server-resolved branch context, branch-scoped queries and writes, cross-branch relationship guards, owner-only branch administration, and an explicit legacy mapping workflow. Phase 16 closes the additional preflight gap by validating the exact selected records and target branch before the owner can initiate assignment.
 
-The remaining confirmed engineering gap is that an owner sees a generic confirmation and then attempts assignment. The current workspace does not provide a read-only validation report for the exact selected records and target branch before creating the backup and attempting the write.
-
-Issue #8 remains open with an old baseline description that predates Phase 5. The branch-isolation implementation is already merged. This phase focuses only on safer legacy reconciliation and does not claim that any installed database has been mapped.
+The implementation is merged and its automated gates passed. No installed-shop or production database was accessed or mapped. Actual legacy-data review, backup, owner approval, and mapping remain a separate manual rollout activity.
 
 ## Goals
 
@@ -16,7 +16,7 @@ Issue #8 remains open with an old baseline description that predates Phase 5. Th
 - Keep the assignment write endpoint authoritative by repeating all validation inside the IMMEDIATE transaction.
 - Present the preflight result and backup behavior clearly in the owner branch-management workspace.
 
-## Planned API behavior
+## Implemented API behavior
 
 The preflight endpoint accepts one active target `branch_id` and the same bounded `records` selection format as the assignment endpoint.
 
@@ -47,7 +47,7 @@ The endpoint must not create a backup, insert logs, update `branch_id`, or expos
 - Keep the final confirmation explicit and state that a database backup is created before assignment.
 - Refresh summary and previews after success; clear stale selections and validation state.
 
-## Test plan
+## Automated test evidence and manual acceptance
 
 - Preflight is owner-only and strictly read-only.
 - Preflight for valid parent/master rows and transactions included in the same selection returns ready.
@@ -57,6 +57,19 @@ The endpoint must not create a backup, insert logs, update `branch_id`, or expos
 - If records or branch status change between preflight and assignment, the write transaction rejects the operation and does not partially assign any row.
 - Windows Electron interaction tests cover selection changes invalidating preflight and the confirmation/backup messaging.
 - Backend suite, frontend build, audits, Windows installer/portable verification, and CodeQL pass on the same final PR head.
+
+### Verification on the final PR head
+
+- Backend suite: **270 passed, 0 failed**.
+- Frontend production build: passed.
+- Root and backend dependency audits: **0 known vulnerabilities**.
+- Windows backend tests and Electron interaction tests: passed.
+- Windows installer and portable package builds: passed.
+- Windows package-content verifier and SHA-256 manifest generation: passed.
+- CodeQL: passed on the same final head.
+- CI run: [46810237438](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46810237438); CodeQL run: [46810237256](https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/46810237256).
+
+**Still open:** run the preview against a disposable copy of the actual installed database, review the exact branch mapping with the owner, take and verify a backup, and only then allow the owner to perform any approved mapping. Do not treat passing CI as approval to touch live data.
 
 ## Explicit non-goals
 
