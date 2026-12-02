@@ -1,5 +1,7 @@
 # Phase 15 — Installment collection integrity and payment history
 
+**Status: Merged through PR #36 on 2026-12-02. Same-head Linux/Windows CI and CodeQL passed on commit `db96816`; merge commit `97b6e91`. Packaged Windows manual acceptance remains open.**
+
 ## Confirmed workflow gap
 
 The Installments screen called the payment action with only the contract ID. The frontend service converted an omitted amount to zero and rejected it, even though the backend already supported an omitted amount by calculating the next split from the remaining balance and contract term.
@@ -35,10 +37,10 @@ Legacy balance is shown in the UI as an earlier unrecorded amount. This avoids i
 
 ## Acceptance criteria
 
-- [ ] Payment helper tests prove balance update and ledger insert commit or roll back together.
-- [ ] HTTP tests prove opening entries, subsequent entries, pagination summary, and legacy unrecorded-balance reporting.
-- [ ] Branch-inaccessible contracts return not found from the payment-history endpoint.
-- [ ] Backend suite, frontend production build, root/backend audits, Windows backend/Electron tests, installer/portable build and package verification, and CodeQL pass on the same PR head.
+- [x] Payment helper tests prove balance update and ledger insert commit or roll back together.
+- [x] HTTP tests prove opening entries, subsequent entries, pagination summary, and legacy unrecorded-balance reporting.
+- [x] Branch-inaccessible payment history is denied by the authenticated branch context; the cross-branch request regression returns 403.
+- [x] Backend suite (268/268), frontend production build, root/backend audits (zero known vulnerabilities), Windows backend/Electron tests, installer/portable build and package verification, and CodeQL passed on the same PR head (PR #36; commit `db96816`).
 - [ ] Packaged Windows manual payment collection and history check is recorded with synthetic contracts.
 
 ## Non-goals
