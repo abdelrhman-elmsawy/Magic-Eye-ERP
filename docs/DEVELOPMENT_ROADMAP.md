@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 merged through PR #34. Phase 14 merged through PR #35 on 2026-12-02. Phase 15 merged through PR #36 on 2026-12-02 after same-head Linux/Windows CI, Windows package verification, dependency audits, and CodeQL passed; Phase 16 is active on `feature/phase-16-legacy-branch-reconciliation`.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 merged through PR #34. Phase 14 merged through PR #35 on 2026-12-02. Phase 15 was merged through PR #36 and Phase 16 through PR #37 on 2026-12-02. Phase 16 final tested head `54808cca56293b04a8840c062e5d512893828b46` passed 270/270 backend tests, frontend build, root/backend audits, Windows backend/Electron tests, installer/portable builds, package verification, SHA-256 manifest generation, and CodeQL. The current development branch `feature/major-product-evolution-followup` was synchronized with `main` before this documentation pass; the older `feature/major-product-evolution` branch is divergent and is not the active work base.
 
 ## Delivery model
 
@@ -17,7 +17,7 @@ Deliver each numbered phase as one consolidated pull request. Engineering work m
 - [x] Map the major frontend/backend/Electron/database boundaries.
 - [x] Inventory principal product areas and existing test/CI setup.
 - [x] Record initial technical and security findings.
-- [ ] Complete component/UI/CSS inventory.
+- [x] Record the source-level component/UI/CSS inventory in `docs/FRONTEND_UI_INVENTORY.md`; visual and manual desktop acceptance remains open.
 - [ ] Trace every critical business workflow end-to-end.
 - [x] Obtain CI test/build evidence for the Phase 1 merge: 40/40 backend tests passed, frontend build passed, and npm audits reported zero known vulnerabilities.
 
@@ -34,7 +34,7 @@ Deliver each numbered phase as one consolidated pull request. Engineering work m
 - [x] Prevent hard deletion of installment contracts with recorded payments or inconsistent balances; keep unpaid-contract deletion available and add HTTP regression tests.
 - [x] Trace the core sale, purchase, stock, and installment transaction boundaries and rollback behavior; remaining customer-history and edge-case review continues.
 - [x] Verify legacy upgrade, integrity check, and backup/restore using an isolated file-backed fixture in CI.
-- [ ] Audit upload validation and access control.
+- [x] Review the Settings logo and `/uploads` static-file boundary, including the 2 MiB API limit and traversal/dotfile/index/symlink tests (Phase 13 / PR #34); compatibility review against real installed files remains a manual gate.
 - [ ] Verify Electron first-run, restart, shutdown, and packaged database preservation.
 - [ ] Resolve only confirmed defects; avoid speculative rewrites.
 
@@ -43,13 +43,13 @@ Deliver each numbered phase as one consolidated pull request. Engineering work m
 **Priority: High**
 
 - [x] Align the App language fallback with the existing Arabic boot default; a shared preference module and runtime verification remain follow-up work.
-- [ ] Document and rationalize ErrorBoundary recovery scopes.
+- [x] Document the distinct root, router, and lazy-route ErrorBoundary scopes in `docs/FRONTEND_UI_INVENTORY.md`; defer consolidation until recovery behavior is tested.
 - [x] Add semantic theme tokens and shared page-header/stat-card/surface/table primitives for dark and light modes.
 - [x] Refresh the application shell, sidebar navigation, topbar metric surfaces, Products, Customers, and Dashboard layouts.
 - [x] Complete the Dashboard content area with server-backed summary metrics, recent sales, low-stock attention, top products, and a seven-day revenue view.
 - [x] Apply shared page/header/surface/table primitives to Sales, Purchases, Suppliers, Installments, Reports, and Settings.
 - [x] Enforce role-sensitive financial visibility in Reports cards/table/CSV and Purchase/Supplier detail API projections.
-- [ ] Inventory the remaining shared UI primitives and standardize forms, dialogs, loading/error states, and toast behavior.
+- [x] Inventory shared UI primitives and feedback/dialog infrastructure in `docs/FRONTEND_UI_INVENTORY.md`.\n- [ ] Standardize remaining repeated forms, dialogs, loading/error states, and toast behavior after parity tests.
 - [ ] Audit keyboard access, focus management, contrast, RTL/LTR, and narrow desktop window behavior.
 
 ## Phase 3 — Core ERP workflows and backend quality
@@ -126,7 +126,7 @@ Deliver each numbered phase as one consolidated pull request. Engineering work m
 - [x] Add Ctrl/Cmd+K focus, arrow-key navigation, Enter selection, Escape dismissal, and accessible combobox/listbox semantics.
 - [x] Add backend regression coverage for product/customer/supplier search, role filtering, and purchase-result field minimization.
 - [ ] Verify keyboard, RTL/LTR, narrow-window, no-result, and error states through a real Electron/Windows interaction pass.
-- [ ] Add frontend interaction/E2E coverage; the repository currently has backend Node tests and a production build, but no established frontend interaction test runner.
+- [x] Establish and maintain the Electron frontend interaction runner (Phase 12 / PR #32); the current runner is under `tests/frontend`.\n- [ ] Extend coverage only for specific, evidenced workflow gaps.
 
 ### Batch 2 — Actionable operational alerts
 
@@ -255,7 +255,7 @@ Detailed contract: `docs/PHASE_10_BATCH_1_INVENTORY_HEALTH.md`.
 - [x] Provide authorized Dashboard navigation to the existing Installments module without changing contract or payment state.
 - [x] Explicitly report due-date scheduling and individual payment history as unavailable; no due/overdue dates or amounts are inferred from the `months` field.
 - [x] Add API tests for role/resource access, financial masking, branch selection/isolation, inconsistent and missing balances, and read-only behavior.
-- [ ] A true due/overdue schedule requires approved frequency and first-due-date policy, schedule rows, and an individual payment-event ledger. These data are not present in the existing schema and remain a separately scoped data-model change.
+- [x] Add the individual payment-event ledger in Phase 15 / PR #36; new opening and subsequent payments are recorded transactionally, while historical paid balances remain explicitly unrecorded.\n- [ ] A true due/overdue schedule still requires an approved frequency/first-due-date policy and scheduled due-date rows; the current schema does not define those contractual dates.
 
 ### Batch 4 — Operational alerts and follow-through
 
@@ -287,8 +287,8 @@ All Phase 10 batches are merged and CI-verified on `main`. The consolidated PR #
 
 Phase 11 closes the highest-risk follow-up items from the technical and security reviews through evidence-led inspection and targeted regression fixes. It does not authorize speculative rewrites or production data changes.
 
-- [ ] Build a complete inventory of mounted API routes, methods, authentication, role/resource/page policy, branch scope, returned data, and mutation side effects.
-- [ ] Trace every upload, logo, attachment, and static-file caller; verify path containment, type/size checks, and access policy before changing compatibility behavior.
+- [x] Inventory all 12 mounted API route modules, middleware, branch scope, role/resource/page policy, and key data projections in `docs/PHASE_13_ROUTE_SECURITY_MATRIX.md` (Phase 13 / PR #34).
+- [x] Trace active logo/static-file callers, enforce the logo size limit at the API boundary, and test the public `/uploads` path boundary without breaking legacy URL compatibility (Phase 13 / PR #34). Actual historical file compatibility remains a manual installation check.
 - [ ] Map sale, purchase, installment, customer-history, user-administration, and branch-mapping mutations to transaction boundaries; add injected-failure rollback tests for confirmed gaps.
 - [ ] Verify backup creation and recovery, SQLite integrity, destination permissions, fresh install, and update-over-existing-database behavior using disposable fixtures.
 - [ ] Review access/activity/error logging for duplicate events, spoofable attribution, sensitive values, and retention behavior.
@@ -456,3 +456,19 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 - A successful preflight is not a write authorization token. The assignment endpoint rechecks all constraints atomically.
 - The system never assigns records automatically, and a failed assignment leaves all selected rows unchanged.
 - Issue #8's original branch-isolation finding predates Phase 5 and is not evidence that the branch-isolation implementation is missing; the remaining issue is owner-controlled legacy mapping.
+
+
+## Current release-gate snapshot — 2026-12-02
+
+**Automated mainline status:** Phase 16 / PR #37 passed its same-head automated gates. The 270/270 result is CI evidence for that PR head; it is not manual acceptance of an installed shop.
+
+The remaining open acceptance work is limited to evidence that cannot be produced safely from repository CI:
+
+- [ ] Packaged Windows fresh-install, restart, upgrade-over-existing-data, logo file dialog, real printer, keyboard/screen-reader, scaling, and Arabic RTL/English LTR checks using a disposable Windows profile and synthetic data.
+- [ ] Verify backup destination permissions and restore a backup only into a separate disposable recovery profile.
+- [ ] Verify Phase 9 saved-search, selected-export, reporting, alert, branch/user-switching behavior in the packaged app.
+- [ ] Confirm Phase 15 payment collection/history in the packaged Windows app using synthetic contracts.
+- [ ] For Issue #8, inspect legacy records on a disposable copy of the actual installed database, get approval for the exact ID-to-branch mapping, verify a backup, and only then perform an explicitly approved assignment.
+- [ ] Complete the still-open business-workflow and UI visual reviews listed in Phases 0–3 and 12; do not infer completion from the source inventory alone.
+
+No production database was accessed, no live record was assigned, and no manual Windows check is marked complete by this update.

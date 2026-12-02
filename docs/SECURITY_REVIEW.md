@@ -46,15 +46,15 @@ Initial evidence-based review of Electron configuration, preload exposure, Expre
 
 ## Follow-up security work
 
-| Priority | Review item | Why it matters | Safe next action |
+| Priority | Review item | Current evidence | Remaining action |
 |---|---|---|---|
-| High | Continue route-by-route authorization review, especially less-used and file routes | Existing tests cover the canonical role matrix and branch isolation, but they are not a substitute for reviewing every route and attachment path | Extend the matrix as routes change; test direct API requests and cross-branch ID access for every newly added endpoint |
-| High | Audit file upload and static upload serving | Uploaded files can become an execution/content-hosting risk | Inspect upload creation, type/size checks, generated names, and download authorization |
-| High | Verify all financial mutations are transactional | Partial writes can corrupt balances or inventory | Trace sale/purchase/installment mutations and test rollback on injected failures |
-| Medium | Review CORS/CSRF assumptions for cookie-authenticated requests | Cookie transport can introduce cross-site request risks | Inspect cookie attributes and mutation origin checks; add tests before changing policy |
-| Medium | Review request/error logs for personal or financial data | Logs may outlive operational records | Confirm redaction and retention behavior across logger paths |
-| Medium | Verify packaged seed contents and first-run credential lifecycle | Seed contents and bootstrap credentials are security-sensitive | Inspect the actual seed schema/data and test fresh-install and upgrade paths |
-| Medium | Validate IPC and external-link behavior as the desktop API evolves | Future privileged bridge additions can widen attack surface | Keep allowlisted APIs and add sender/payload validation for any new IPC |
+| High | Route authorization and branch scope | Phase 13 / PR #34 inventories all 12 mounted API modules and documents auth, role/resource/page policy, branch scope, data projections, and route side effects in `docs/PHASE_13_ROUTE_SECURITY_MATRIX.md`. Route-stack, role-matrix, and cross-branch regression suites are present. | Add the same matrix and direct-request tests whenever a new route or mutation is introduced; do not treat the inventory as a penetration test. |
+| High | Upload and static-file boundary | Phase 13 traced the Settings logo data-URL caller, added the API-side 2 MiB bound, and added synthetic traversal, dotfile, directory-index, missing-file, and symlink-escape tests for `/uploads`. No multipart upload route or active renderer `/uploads` caller was found. | Keep the public legacy static mount until historical paths on a disposable installed copy are reviewed. |
+| High | Financial mutation integrity | Sale, purchase, installment, customer-history, supplier-history, and legacy-assignment flows have transaction/rollback coverage in the relevant suites. Phase 15 records each new installment payment atomically with the balance update. | Extend injected-failure tests when a newly reviewed write path lacks rollback evidence; preserve the append-only payment history and legacy balance policy. |
+| Medium | Cookie, CORS, and CSRF assumptions | Auth cookies are HttpOnly and SameSite=Strict, Secure in production; credentialed browser requests use an explicit origin allowlist. Phase 13 tests reject an unapproved Origin before a cookie-bearing mutation handler runs. | This is focused regression evidence, not a complete CSRF penetration test. Reassess if cookie policy, browser origins, or mutation clients change. |
+| Medium | Logs and diagnostics | The active inline server request logger omits query strings and request bodies. The standalone legacy logger is not mounted. Phase 13 records that review. | Retention and deletion policy are not established by this evidence; verify them before claiming lifecycle compliance. |
+| Medium | Seed and first-run lifecycle | Phase 13 added disposable first-run tests for one-time credentials, per-install JWT secret, seed copy only for a new database, and preservation of existing database/admin state. Packaging checks prevent local seed/database state from entering the installer. | Complete real packaged Windows fresh-install and upgrade checks on a disposable profile. |
+| Medium | Electron privilege boundary | The preload exposes a frozen, read-only metadata/API-base object; no renderer-to-main IPC is currently exposed. External navigation is allowlisted. | Re-review sender and payload validation before introducing any privileged IPC. |
 
 ## Important limitations
 
@@ -118,20 +118,20 @@ The UI drills into the existing Products list by product name; it does not add a
 
 ### Remaining security work
 
-- Complete the route-by-route review of uploads, static file access, backup/restore flows, and all less-used mutations.
-- Execute the Phase 9 manual Windows/Electron regression checklist on a disposable installation.
-- Review first-run seed contents and update-over-existing-install behavior with a real packaged build.
-- Keep production legacy branch mapping owner-controlled and rehearse it only on a disposable copy with a verified backup.
+- The Phase 13 route/middleware inventory and static-file boundary review are complete for the current 12 API modules; keep the matrix current as routes change.
+- Manual Phase 9/11/12/14 Windows/Electron acceptance remains open and must use a disposable profile and synthetic data.
+- Real packaged first-run, restart, upgrade, backup destination ACL, recovery-copy, printer, file-dialog, scaling, and accessibility behavior remains unverified by CI.
+- Keep the Phase 16 legacy mapping owner-controlled; use only a disposable copy, verify a backup, and obtain approval for the exact ID-to-branch mapping before any assignment.
 
 
-## Phase 10 — collections and operational alerts security review (PR #28; pending CI)
+## Phase 10 — collections and operational alerts security review (merged through PR #28 on 2026-12-01)
 
 ### Collections endpoint
 
 - Proposed `GET /api/reports/collections` requires authentication, Dashboard resource authorization, and server-resolved branch context. The route returns an unavailable state when the user lacks Installments resource access.
 - The response projects monetary totals only when the shared financial-detail role policy allows it. Non-financial roles can receive contract counts but receive `balances: null`.
 - Contracts are not considered active or settled unless the cent-rounded balance identity holds and all amounts are present/non-negative. Null, negative, or mismatched rows are counted as inconsistent. Inconsistent rows are excluded from the reconciled paid/remaining sums.
-- The existing model has no due-date schedule or individual payment-event ledger. Due/overdue values and historical collection dates are intentionally unavailable, not guessed from contract duration.
+- Phase 15 / PR #36 added the append-only `installment_payments` event ledger for new opening and subsequent payments, plus paginated history and legacy-balance reconciliation. The model still has no due-date schedule or period rows, so due/overdue values and contractual payment dates remain unavailable and are never guessed from contract duration.
 
 ### Alerts Center
 
@@ -143,4 +143,13 @@ The UI drills into the existing Products list by product name; it does not add a
 
 ### Final verification gate
 
-The complete PR #28 head must pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging before merge. Manual packaged Windows regression and Phase 9's existing desktop checklist remain separate open gates.
+PR #28's final head passed backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging before merge. Manual packaged Windows regression and Phase 9's existing desktop checklist remain separate open gates.
+
+
+## Mainline security status — 2026-12-02
+
+- Phase 13 / PR #34 completed the documented route inventory, static-file boundary tests, origin-negative mutation test, first-run fixture coverage, and associated security fixes.
+- Phase 15 / PR #36 added append-only installment payment events without fabricating pre-existing history.
+- Phase 16 / PR #37 added read-only legacy-assignment preflight plus transaction-time revalidation. It does not map or touch any installed database.
+- Phase 16 final tested head `54808cca56293b04a8840c062e5d512893828b46` passed 270/270 backend tests, frontend build, zero-known-vulnerability root/backend audits, Windows backend/Electron tests, installer/portable package verification, SHA-256 manifest generation, and CodeQL.
+- No live attack simulation or actual installed Windows acceptance was performed in this review. Keep those claims separate from automated evidence.
