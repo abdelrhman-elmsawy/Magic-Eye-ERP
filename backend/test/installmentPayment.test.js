@@ -27,9 +27,10 @@ test("installment payments update the balance atomically", () => {
         total REAL NOT NULL,
         paid REAL NOT NULL,
         remaining REAL NOT NULL,
-        months INTEGER NOT NULL
+        months INTEGER NOT NULL,
+        branch_id INTEGER
       );
-      INSERT INTO installments VALUES (1, 100, 0, 100, 4);
+      INSERT INTO installments VALUES (1, 100, 0, 100, 4, 1);
     `);
 
     assert.deepEqual(applyInstallmentPayment(db, 1, 40, 1, {
@@ -244,9 +245,10 @@ test("rolls back the balance update when the audit insert fails", () => {
         total REAL NOT NULL,
         paid REAL NOT NULL,
         remaining REAL NOT NULL,
-        months INTEGER NOT NULL
+        months INTEGER NOT NULL,
+        branch_id INTEGER
       );
-      INSERT INTO installments VALUES (1, 100, 0, 100, 4);
+      INSERT INTO installments VALUES (1, 100, 0, 100, 4, 1);
       CREATE TABLE installment_payments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         installment_id INTEGER NOT NULL,
