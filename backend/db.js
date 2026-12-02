@@ -573,13 +573,17 @@ function ensureInitialOwner() {
   if (owner) return;
 
   const primary = db.prepare(`
-    SELECT id, username, role
+    SELECT id, username, role, is_active
     FROM users
     ORDER BY id ASC
     LIMIT 1
   `).get();
 
-  if (!primary || String(primary.role || "").trim().toLowerCase() !== "admin") {
+  if (
+    !primary ||
+    Number(primary.is_active) !== 1 ||
+    String(primary.role || "").trim().toLowerCase() !== "admin"
+  ) {
     log("Initial owner bootstrap skipped: no primary administrator is available");
     return;
   }
