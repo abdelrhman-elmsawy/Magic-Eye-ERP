@@ -112,13 +112,12 @@
 
 - Those statements describe the pre-Phase-5 baseline only. They are no longer current: PR #15 added the branch registry and nullable ownership columns, branch-resolved API context, branch-scoped queries and mutations, same-branch relationship guards, branch-aware Socket.IO rooms, owner-controlled legacy mapping, and cross-branch authorization tests. Historical rows were intentionally not auto-assigned; production mapping remains an owner-controlled rollout task.
 
-## Immediate next actions (updated 2026-12-01)
+## Immediate next actions (updated 2026-12-02)
 
-1. Complete the Phase 9 Windows/Electron manual verification checklist on a disposable installation.
-2. Continue route-by-route authorization, upload/static-file access, CORS/CSRF, logging, and backup/restore review.
-3. Rehearse the owner-controlled legacy branch mapping on a disposable copy of the installed database after a verified backup.
-4. Continue Phase 10 with source-backed inventory intelligence and role/branch regression coverage.
-5. Close remaining UI/CSS and Electron performance investigations with measurements rather than speculative refactors.
+1. Complete the still-open manual Windows/Electron acceptance checks with a disposable profile and synthetic data; CI is not a substitute for printer, file-dialog, ACL, screen-reader, and upgrade verification.
+2. Keep the owner-controlled legacy branch mapping limited to a disposable copy of the actual installed database, with a verified backup and approval of the exact ID-to-branch mapping (Issue #8).
+3. Continue the end-to-end business workflow review and targeted frontend/CSS work from the current `main` baseline; avoid speculative rewrites.
+4. Preserve Phase 15's explicit legacy payment-history policy: aggregate balances remain authoritative, and no historical payment details are fabricated.
 
 
 ## Phase 3 — transactional workflow hardening
@@ -209,12 +208,12 @@ The initial snapshot above remains a historical description of the 2026-11-24 ba
 
 | Priority | Area | Current status / next evidence |
 |---|---|---|
-| High | Uploads and static file serving | Route and storage audit remains open; inspect type/size validation, generated paths, authorization, and content-serving headers |
+| High | Uploads and static file serving | Phase 13 / PR #34 reviewed the active Settings logo data-URL path, API size limit, and `/uploads` static boundary; traversal, dotfile, index, and symlink tests pass on synthetic fixtures. Public URL compatibility against real installed files remains manual. |
 | High | Packaged Windows lifecycle | CI build is green; manually test fresh install, upgrade over an existing install, restart, shutdown, file dialogs, print, export, and backup destination |
 | High | Legacy branch ownership | Rehearse owner-approved mapping on a disposable copy of an actual installed database after a verified backup |
 | Medium | CORS/CSRF and cookie assumptions | Confirm cookie attributes and mutation origin checks; add negative integration cases |
 | Medium | Logs and diagnostics | Review personal/financial data redaction and retention in all logger paths |
-| Medium | Frontend architecture and CSS | Complete component/CSS inventory; document ErrorBoundary scopes and progressively reduce broad DOM-mutation localization only after parity tests |
+| Medium | Frontend architecture and CSS | Source-level inventory is recorded in `docs/FRONTEND_UI_INVENTORY.md`; shared UI primitives are limited to PageHeader, StatCard, and SkipLink. Duplicate theme declarations, broad light-mode utility overrides, and DOM-mutation localization remain candidates for measured, parity-tested cleanup. |
 | Medium | Electron performance | Measure startup and renderer performance on representative Windows hardware before changing global hardware-acceleration policy |
 
 ## Phase 10 — Batch 1 implementation review (merged PR #26; CI verified 2026-12-01)
@@ -229,18 +228,16 @@ PR #26 merged Inventory Health Intelligence to `main` from `feature/phase-10-inv
 - Backend unit/integration tests cover the rules, branch isolation, role access, read-only behavior, legacy name matching, and top-product revenue redaction. CI run `46700132041` passed backend tests, Electron frontend interaction tests, the frontend production build, root/backend dependency audit gates, and Windows installer/portable build and upload steps. CodeQL run `46700132052` passed.
 
 
-## Phase 10 — collections and operational alerts (PR #28; pending final CI)
+## Phase 10 — collections and operational alerts (merged through PR #28 on 2026-12-01)
 
-**Working branch:** `feature/phase-10-operational-intelligence`  
-**Merged Phase 10 work:** Batch 1 through PR #26; Batch 2 through PR #27.  
-**Status:** Batches 3 and 4 are consolidated in PR #28; final CI, CodeQL, Windows packaging, and merge are pending.
+**Status:** All four Phase 10 batches are merged to `main`. The final PR #28 head passed backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging.
 
 ### Collections API and reconciliation
 
-- Proposed `GET /api/reports/collections` requires authentication, Dashboard resource access, and server-resolved branch context. It returns `available:false` for users without Installments resource access.
+- `GET /api/reports/collections` requires authentication, Dashboard resource access, and server-resolved branch context. It returns `available:false` for users without Installments resource access.
 - Active and settled statuses require cent-rounded `total = paid + remaining`, with non-negative and non-null balance fields. Null, negative, or mismatched rows are classified as inconsistent rather than settled.
 - Paid-to-date and remaining monetary totals include reconciled contracts only and are returned only to roles allowed by `canViewFinancialDetails(role)`.
-- The current schema stores contract-level `total/paid/remaining/months` fields. It has no contractual due dates, periodic schedule rows, or individual payment events. Due/overdue totals and payment-history reconciliation are explicitly unavailable; null values are returned instead of invented estimates.
+- Contract-level `total/paid/remaining/months` fields remain the balance source. Phase 15 / PR #36 separately added the `installment_payments` event ledger for opening and subsequent payments, plus paginated history and legacy-balance reconciliation. The model still has no contractual due dates or periodic schedule rows, so due/overdue estimates remain unavailable and must not be inferred from `months`.
 
 ### Alerts and follow-through
 
@@ -251,6 +248,15 @@ PR #26 merged Inventory Health Intelligence to `main` from `feature/phase-10-inv
 
 ### Outstanding verification
 
-- Pass backend tests, Electron interaction tests, production frontend build, both dependency audit gates, CodeQL, and Windows installer/portable packaging on the latest PR #28 head.
+- Automated verification already passed on the final PR #28 head and is recorded in the merged PR/Phase 10 report. Do not list it as pending.
 - Manually verify Dashboard collections, alert freshness/dismissal, and role/branch behavior in a packaged Windows installation.
 - Phase 9 manual Windows/Electron verification remains open and is not closed by this phase.
+- Phase 15 payment ledger acceptance and Phase 16 owner-controlled legacy-data mapping are separate manual gates.
+
+
+## Current mainline addendum — 2026-12-02
+
+- Phase 15 / PR #36 added the append-only `installment_payments` ledger. The old aggregate contract row remains the balance source; legacy paid balances without event rows are reported as unrecorded rather than backfilled with invented dates, amounts, or actors.
+- Phase 16 / PR #37 added a read-only owner-only preflight for exact legacy-record selections and repeats validation inside the assignment transaction. It is not approval to access or modify an installed database.
+- Phase 16 final tested head `54808cca56293b04a8840c062e5d512893828b46` passed 270/270 backend tests, frontend build, root/backend audits with zero known vulnerabilities, Windows backend/Electron tests, installer/portable builds, package-content verification, SHA-256 manifest generation, and CodeQL.
+- The current open high-priority items are manual installed-Windows acceptance and the owner-approved legacy mapping rehearsal on a disposable copy. No production database was accessed by this review.
