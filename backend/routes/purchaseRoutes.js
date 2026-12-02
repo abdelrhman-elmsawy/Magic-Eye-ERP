@@ -166,11 +166,18 @@ router.post(
   requirePage("purchases"),
   (req, res) => {
     try {
-      const supplierId =
-        num(
-          req.body
-            .supplier_id
-        ) || null;
+      const rawSupplierId = req.body?.supplier_id;
+      const supplierId = rawSupplierId === undefined || rawSupplierId === null ||
+        rawSupplierId === "" || rawSupplierId === 0 || rawSupplierId === "0"
+          ? null
+          : Number(rawSupplierId);
+
+      if (supplierId !== null && (!Number.isSafeInteger(supplierId) || supplierId <= 0)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid supplier id"
+        });
+      }
 
       const productName =
         clean(
@@ -213,35 +220,25 @@ router.post(
 
       const total = roundMoney(quantity * costPrice);
 
-      const supplier =
-        supplierId
-          ? db.get(
-              `
-              SELECT *
-              FROM suppliers
-              WHERE id=? AND branch_id=?
-              LIMIT 1
-              `,
-              [
-                supplierId,
-                req.branchId
-              ]
-            )
-          : null;
-
-      const supplierName =
-        supplier?.name ||
-        "";
-
-      if (supplierId && !supplier) {
-        return res.status(404).json({
-          success: false,
-          message: "Supplier not found"
-        });
-      }
-
       const trx =
         db.transaction(() => {
+          const supplier = supplierId
+            ? db.get(
+                `
+                SELECT id, name
+                FROM suppliers
+                WHERE id=? AND branch_id=?
+                LIMIT 1
+                `,
+                [supplierId, req.branchId]
+              )
+            : null;
+
+          if (supplierId && !supplier) {
+            return { error: "Supplier not found", status: 404 };
+          }
+
+          const supplierName = supplier?.name || "";
           const product =
             db.get(
               `
@@ -371,7 +368,7 @@ router.post(
       const result = trx();
 
       if (result.error) {
-        return res.status(400).json({
+        return res.status(result.status || 400).json({
           success: false,
           message: result.error
         });
