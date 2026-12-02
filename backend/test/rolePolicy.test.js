@@ -39,6 +39,18 @@ test("one canonical role registry defines every supported role exactly once", ()
   }
 });
 
+test("personal preferences are available to every supported role while system settings remain owner-only", () => {
+  for (const role of expectedRoles) {
+    assert.equal(canAccessPage(role, "preferences"), true, role);
+    assert.equal(
+      canAccessPage(role, "settings"),
+      ["owner", "superadmin"].includes(role),
+      role
+    );
+  }
+  assert.equal(canAccessPage("unknown", "preferences"), false);
+});
+
 test("role normalization is case-insensitive but rejects unsupported roles", () => {
   assert.equal(normalizeRole("  CaShIeR "), "cashier");
   assert.equal(normalizeRole("MANAGER"), "manager");
