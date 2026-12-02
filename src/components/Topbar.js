@@ -15,8 +15,7 @@ import {
   Users,
   AlertTriangle,
   Clock3,
-  ShieldCheck,
-  UserCircle2,
+  Languages,
   Sparkles,
   TrendingUp,
   Activity,
@@ -95,8 +94,7 @@ export default function Topbar({
   theme = "dark",
   setTheme,
   language = "en",
-  onProfile,
-  onSecurity,
+  setLanguage,
   onPreferences,
   onSelectSearchResult
 }) {
@@ -371,6 +369,16 @@ export default function Topbar({
               )}
             </button>
 
+            <button
+              onClick={() => setLanguage?.(language === "ar" ? "en" : "ar")}
+              type="button"
+              aria-label={language === "ar" ? "Switch to English" : "التبديل إلى العربية"}
+              title={language === "ar" ? "Switch to English" : "التبديل إلى العربية"}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
+            >
+              <Languages size={18} className="shrink-0" />
+            </button>
+
             {/* ALERTS */}
 
             <div
@@ -478,33 +486,16 @@ export default function Topbar({
                   <div className="mt-3 space-y-1">
 
                     <button
-                      onClick={
-                        onProfile
-                      }
-                      className="w-full px-3 py-2 rounded-xl hover:bg-white/5 text-sm flex gap-2"
-                    >
-                      <UserCircle2 size={15} />
-                      Profile
-                    </button>
-
-                    <button
-                      onClick={
-                        onSecurity
-                      }
-                      className="w-full px-3 py-2 rounded-xl hover:bg-white/5 text-sm flex gap-2"
-                    >
-                      <ShieldCheck size={15} />
-                      Security
-                    </button>
-
-                    <button
-                      onClick={
-                        onPreferences
-                      }
+                      type="button"
+                      onClick={() => {
+                        if (onPreferences) onPreferences();
+                        else navigate("/preferences");
+                        setShowUserMenu(false);
+                      }}
                       className="w-full px-3 py-2 rounded-xl hover:bg-white/5 text-sm flex gap-2"
                     >
                       <Sparkles size={15} />
-                      Preferences
+                      {language === "ar" ? "تفضيلاتي" : "Personal preferences"}
                     </button>
 
                   </div>
