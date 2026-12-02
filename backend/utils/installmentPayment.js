@@ -106,7 +106,7 @@ function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = 
       ? Number(actor.id)
       : null;
     const actorUsername = String(actor?.username || "").trim().slice(0, 100) || null;
-    const ledgerEntry = db.prepare(
+    db.prepare(
       `
       INSERT INTO installment_payments
       (
@@ -129,8 +129,7 @@ function applyInstallmentPayment(db, installmentId, requestedAmount, branchId = 
     return {
       amount: fromCents(amountCents),
       paid: fromCents(nextPaidCents),
-      remaining: fromCents(nextRemainingCents),
-      paymentId: ledgerEntry.lastInsertRowid
+      remaining: fromCents(nextRemainingCents)
     };
   }).immediate();
 }
