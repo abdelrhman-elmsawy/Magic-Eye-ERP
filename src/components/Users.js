@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   UserPlus,
+  UserCheck,
   Users as UsersIcon,
   Eye,
   EyeOff,
@@ -45,7 +46,8 @@ export default function Users({
   addUser,
   updateUser,
   deleteUser,
-  resetPassword
+  resetPassword,
+  toggleUserStatus
 }) {
   // isAdmin check is now centralized
   const adminAccess =
@@ -535,6 +537,16 @@ id
 
 }
 
+async function reactivate(id) {
+  if (typeof toggleUserStatus !== "function") {
+    alert(isArabic ? "إجراء إعادة التفعيل غير متاح" : "Reactivate action is unavailable");
+    return;
+  }
+
+  const result = await toggleUserStatus(id, true);
+  if (result?.success === false) return;
+}
+
 function resetPass(id) {
   const target = users.find((item) => Number(item.id) === Number(id));
   if (!target || typeof resetPassword !== "function") return;
@@ -760,19 +772,26 @@ UI
 
                           {adminAccess &&
                             canManageItem &&
-                            item.id !==
-                            user?.id && (
+                            item.id !== user?.id &&
+                            (isActive ? (
                               <button
                                 type="button"
                                 aria-label={isArabic ? `تعطيل المستخدم ${item.username}` : `Disable user ${item.username}`}
-                                onClick={() =>
-                                  remove(item.id)
-                                }
+                                onClick={() => remove(item.id)}
                                 className="p-2 rounded-xl bg-red-500/20"
                               >
                                 <Trash2 size={16} />
                               </button>
-                            )}
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={isArabic ? `إعادة تفعيل المستخدم ${item.username}` : `Reactivate user ${item.username}`}
+                                onClick={() => reactivate(item.id)}
+                                className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300"
+                              >
+                                <UserCheck size={16} />
+                              </button>
+                            ))}
 
                         </div>
                       </td>
