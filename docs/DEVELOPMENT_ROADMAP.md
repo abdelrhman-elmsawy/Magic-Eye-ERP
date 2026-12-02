@@ -431,39 +431,28 @@ Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSUR
 
 ## Phase 16 — Legacy branch reconciliation preflight and rollout safety
 
-**Status: Active on `feature/phase-16-legacy-branch-reconciliation`; no production records are assigned by this phase.**
+**Status: Implemented and merged through PR #37 on 2026-12-02.** Final tested head: `54808cca56293b04a8840c062e5d512893828b46`; merge commit: `5c9c39903e74c1d1724d31475fb5f019ffb42a04`.
 
-### Confirmed gap
+### Delivered
 
-Phase 5 already provides owner-only legacy record counts, bounded non-financial previews, explicit ID selection, pre-assignment backup, transactional assignment, audit logging, and same-branch relationship guards. The remaining rollout risk is that the current workspace goes from a basic selection directly to a confirmation and write attempt. It does not show a read-only dependency/conflict report for the exact selection before the backup and mutation.
+- [x] Add owner-only, read-only legacy assignment preflight with structured blockers and dependency checks.
+- [x] Require a successful preflight for the current target branch and current selection before enabling assignment in the UI.
+- [x] Re-run all validation inside the actual IMMEDIATE assignment transaction after creating the pre-assignment backup.
+- [x] Verify preflight creates no backup, performs no assignment, does not disclose cost/profit fields, and rejects non-owner access.
+- [x] Test missing/already-assigned IDs, dependencies already in the target branch, dependencies included in the same selection, and cross-branch relationships.
+- [x] Test that a stale preflight cannot bypass transaction-time validation if records or branch status change before assignment.
+- [x] Pass final verification on one PR head: 270/270 backend tests, frontend build, root/backend dependency audits with zero known vulnerabilities, Windows backend/Electron interaction tests, installer/portable builds, package-content verification, SHA-256 manifest generation, and CodeQL.
 
-Issue #8 still contains its original pre-Phase-5 description. Its API isolation claims are historical; live installed-database ownership mapping remains a separate owner-controlled rollout activity.
+### Remaining owner-controlled rollout gate
 
-### Goals
-
-- Add a read-only preflight for an explicitly selected set of legacy records and one active target branch.
-- Show missing, already-assigned, or cross-branch dependencies before the owner can start the write operation.
-- Keep the assignment transaction authoritative: preflight is advisory, and all IDs, branch status, and relationships are revalidated inside the write transaction.
-- Make the selected branch, table counts, record count, and backup-before-write behavior clear in the owner UI.
-- Preserve the existing bounded batch size and the no-guessing rule.
-
-### Workstreams
-
-- [x] Start the phase on an isolated branch from merged Phase 15 main.
-- [ ] Implement owner-only, read-only legacy assignment preflight with structured blockers and dependency checks.
-- [ ] Require a successful preflight for the current target branch and current selection before enabling the assignment action in the UI.
-- [ ] Re-run all validation inside the actual IMMEDIATE assignment transaction after creating the pre-assignment backup.
-- [ ] Test that preflight creates no backup, performs no assignment, does not disclose cost/profit fields, and rejects non-owner access.
-- [ ] Test missing and already-assigned IDs, dependencies already in the target branch, dependencies included in the same selection, and cross-branch relationships.
-- [ ] Test that a stale preflight cannot bypass transaction-time validation if records or branch status change before assignment.
-- [ ] Run backend/frontend tests, dependency audits, Windows Electron interaction tests, installer/portable package verification, and CodeQL on one final PR head.
-- [ ] Keep actual installed-database preview, approval, backup, and branch mapping as a human owner-run acceptance gate; do not execute it from CI or this phase.
+- [ ] On a disposable copy of the actual installed database, inspect the legacy preview and preflight output, reconcile each record-to-branch mapping with the owner, create and verify a backup, and only then allow an explicitly approved assignment.
+- [ ] Record the owner-run acceptance evidence; do not infer historical branch ownership or execute live mapping from CI.
 
 ### Safety controls
 
 - No branch is inferred from the current user, labels, names, IDs, timestamps, or prior localStorage state.
 - Preview/preflight endpoints are read-only and owner-only.
-- No production database, actual customer data, or live installed database is used by automated tests.
+- No production database, actual customer data, or live installed database was used by automated tests.
 - A successful preflight is not a write authorization token. The assignment endpoint rechecks all constraints atomically.
 - The system never assigns records automatically, and a failed assignment leaves all selected rows unchanged.
-- Issue #8 is not treated as a reason to run a production mapping. Its source description must be reconciled with merged Phase 5 evidence and the remaining manual rollout task.
+- Issue #8's original branch-isolation finding predates Phase 5 and is not evidence that the branch-isolation implementation is missing; the remaining issue is owner-controlled legacy mapping.
