@@ -9,7 +9,6 @@ const http = require("http");
 const fs = require("fs");
 const crypto = require("crypto");
 
-const cors = require("cors");
 const helmet = require("helmet");
 const compression = require("compression");
 const rateLimit = require("express-rate-limit");
@@ -20,6 +19,8 @@ const { Server } = require("socket.io");
 
 const db = require("./db");
 const { resolveSocketBranch, branchRoom } = require("./utils/branchSocket");
+const { createUploadStaticMiddleware } = require("./utils/uploadStatic");
+const { createClientCorsMiddleware } = require("./utils/clientCors");
 
 /* ==================================
    CONFIG
@@ -144,33 +145,7 @@ app.use(
   })
 );
 
-app.use(
-  cors({
-    origin(
-      origin,
-      cb
-    ) {
-      if (
-        !origin ||
-        CLIENT_URLS.includes(
-          origin
-        )
-      ) {
-        return cb(
-          null,
-          true
-        );
-      }
-
-      return cb(
-        new Error(
-          "CORS blocked"
-        )
-      );
-    },
-    credentials: true
-  })
-);
+app.use(createClientCorsMiddleware(CLIENT_URLS));
 
 app.use(
   compression()
@@ -328,12 +303,7 @@ app.use(
    STATIC
 ================================== */
 
-app.use(
-  "/uploads",
-  express.static(
-    UPLOADS
-  )
-);
+app.use("/uploads", createUploadStaticMiddleware(UPLOADS));
 
 /* ==================================
    HEALTH

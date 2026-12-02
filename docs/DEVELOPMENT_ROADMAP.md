@@ -2,7 +2,7 @@
 
 ## Working branch
 
-Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 is being completed on `feature/phase-12-complete` after the app-shell navigation foundation merged through PR #31.
+Phase 1 was merged through PR #7, Phase 2 through PR #9, the transactional workflow foundation through PR #11, inventory/reporting hardening through PR #12, and role/resource authorization through PR #13. Phase 5 was merged to `main` through PR #15 (`c8698713b7cd10910f9845ca72ea7e7bf0fbb8a8`). Phase 10 is merged to `main` through PR #28 (`e7d4e3fd85a036e97c978127616265d8d3169a23`). Phase 11 was merged through PR #30 on 2026-12-01. Phase 12 implementation merged through PR #32 and its post-merge dependency-audit remediation merged through PR #33 on 2026-12-01. Phase 13 is active on feature/phase-13-security-operational-assurance.
 
 ## Delivery model
 
@@ -302,7 +302,7 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 
 ## Phase 12 — Desktop usability, accessibility, and UI consistency
 
-**Status: Merged to `main` through consolidated PR #32 on 2026-12-01.** The merge is complete. Post-merge CI exposed one moderate transitive Terser advisory; remediation is tracked in `docs/DEPENDENCY_AUDIT_REMEDIATION_2026-12-01.md` and must pass CI plus Windows packaging before the automated release gate is marked green.
+**Status: Implementation and automated release gates complete; merged through PR #32, with the post-merge Terser audit fix merged through PR #33 on 2026-12-01.** PR #33 passed backend tests, Electron interaction tests, frontend build, root/backend audits, CodeQL, and Windows installer/portable packaging. Manual desktop verification remains open.
 
 - [x] Consolidate mobile navigation ownership, accessible menu state, keyboard focus, Escape behavior, and skip-to-main-content.
 - [x] Add semantic dialogs and shared focus lifecycle to product, customer, supplier, user, installment, purchase, standard invoice, and thermal invoice workflows.
@@ -310,8 +310,52 @@ Detailed scope and acceptance criteria: `docs/PHASE_11_SECURITY_DATA_INTEGRITY.m
 - [x] Add accessible live-region announcements and named dismiss controls for toast feedback.
 - [x] Improve shared focus, invalid, disabled, reduced-motion, responsive dialog, and logical-direction styling.
 - [x] Add Electron regression tests for app-shell navigation, invoice dialog focus/keyboard lifecycle, and toast feedback.
-- [x] Final PR-head checks passed before merge; post-merge CI detected a moderate Terser advisory and therefore skipped Windows packaging. Re-run all gates after remediation.
+- [x] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging after the Terser remediation.
 - [ ] Record manual Windows display-scaling, keyboard-only, screen-reader, RTL/LTR, printer, and file-dialog verification.
+
+## Phase 13 — Security boundaries and operational resilience
+
+**Status: Active — automated security assurance implemented; final same-head CI and owner-controlled Windows/legacy-installation acceptance remain open.**
+
+### Goals
+
+- Close confirmed security and data-handling gaps left by the Phase 11 route/security review.
+- Preserve compatibility unless all callers and historical data dependencies are understood.
+- Keep tests isolated from real customer databases and live installation data.
+- Keep the repository private and exclude local databases, backups, logs, and generated installers from commits and packaged artifacts.
+
+### Workstreams
+
+- [x] Trace the Settings logo path: the UI reads a local image and stores its data URL in the owner-only system settings API; no multipart upload route is mounted.
+- [x] Enforce the existing 2 MiB logo source-file limit at the API boundary, not only in the renderer.
+- [x] Remove the explicit Electron packaging include for backend/database-seed.db; keep the database exclusion so an ignored/local seed file cannot be swept into a Windows installer.
+- [x] Add regression tests for oversized logo rejection and seed-database packaging exclusion.
+- [x] Inventory all 12 mounted route modules against the shared role registry and branch-context middleware; retain a separate checklist for route-level edge cases that still need explicit verification.
+- [x] Add disposable-fixture ID-isolation regression coverage for product/customer/supplier detail, update and delete, sales/purchase reversal, installment deletion, and user update/delete paths.
+- [x] Make customer and supplier history checks plus deletion atomic with SQLite IMMEDIATE transactions; preserve records when dependent sales, installments, or purchases exist.
+- [x] Trace renderer file-handling call sites: Settings logo is converted to a data URL and stored through system settings; no active renderer /uploads, attachment, multipart, or FormData upload caller was found. Keep the static mount until legacy on-disk data is verified.
+- [x] Review existing financial visibility suites for staff, cashier, storekeeper, accountant, manager, admin, owner, and superadmin, alongside the route-level resource/page policies.
+- [x] Review existing online-backup, SQLite integrity, upgrade-preservation, and restore tests; no production database is used by these fixtures.
+- [x] Review cookie and origin behavior: HttpOnly + SameSite=Strict cookies, Secure in production, explicit client-origin allowlist, credentialed requests, and bearer-token support. No compatibility-changing CSRF redesign was made without a demonstrated bypass.
+- [x] Review active logging and desktop data paths: the active server logger excludes query strings and request bodies; the standalone legacy logger is not mounted. Electron stores DB/uploads under app userData and presents first-run credentials in a one-time dialog.
+- [x] Complete a route/middleware inventory for all 12 API modules, including special owner-only system routes, branch-scoped activity/stats, customer history linking, and full-admin user administration.
+- [x] Add cross-branch detail/update/delete/reversal/payment and nested-history checks with disposable fixtures; preserve source rows and stock after rejected mutations.
+- [x] Verify legacy /uploads serving with synthetic public-file, dotfile, directory-index, missing-file, encoded/double-encoded traversal, and symlink-escape fixtures. Keep the public mount pending real installation review.
+- [x] Extract Electron first-run bootstrap into a testable helper and verify new-install credentials/secret/seed lifecycle plus existing-database preservation with disposable fixtures.
+- [x] Add a cookie-bearing negative-Origin mutation test; unapproved Origins are rejected before route execution.
+- [x] Update the root tar dependency to patched 8.0.4 with a tested compatibility adapter for existing Node writable-stream build tooling.
+- [ ] Pass backend tests, Electron interaction tests, frontend build, root/backend dependency audits, CodeQL, and Windows installer/portable packaging on the same final PR head.
+- [ ] Complete manual Windows/Electron checks, backup destination ACL verification, and owner-controlled legacy-data/upload mapping.
+
+### Confirmed findings and non-changes
+
+- Settings logo files are converted to data URLs in the renderer and persisted in the settings table. The renderer already limits source files to 2 MiB; the API now independently enforces the corresponding encoded-value bound.
+- The Electron build configuration previously explicitly included backend/database-seed.db after excluding backend/database*. The seed file is absent from the tracked repository tree, but the explicit include could package a developer's ignored local copy. The explicit include is removed and a regression test protects the exclusion.
+- /uploads is mounted as static content, but the current route modules contain no upload API or multipart handler. The existing Settings UI stores logos in the database as data URLs. The static mount is retained pending a full historical-path compatibility review.
+- The owner-only GET /api/system/backup endpoint changes state by creating a backup. No Settings UI caller was found in the inspected screen; its HTTP-method compatibility is an audit item, not an automatic change.
+- The repository's seed database is not tracked; Phase 13 must not reintroduce it or include local database contents in generated installers.
+
+Detailed scope and acceptance criteria: docs/PHASE_13_SECURITY_OPERATIONAL_ASSURANCE.md. Route-by-route middleware and data-scope matrix: docs/PHASE_13_ROUTE_SECURITY_MATRIX.md.
 
 ### Carry-over gates
 

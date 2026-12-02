@@ -113,8 +113,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install Windows dependencies from the committed lockfile
-        run: npm ci
+      - name: Install Windows dependencies from the committed lockfiles
+        run: |
+          npm ci
+          npm --prefix backend ci
+
+      - name: Run backend tests on Windows
+        run: npm test
 
       - name: Run frontend interaction tests in Electron
         run: npm run test:frontend

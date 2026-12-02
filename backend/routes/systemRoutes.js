@@ -116,6 +116,9 @@ function persistSettings(data) {
   save.immediate();
 }
 
+// Settings logos are data URLs. Bound the API value to the renderer's 2 MiB source-file limit.
+const MAX_LOGO_VALUE_LENGTH = 2_796_332;
+
 const DEFAULTS = {
   company_name:
     "Magic Eye Store",
@@ -176,6 +179,14 @@ router.put(
   ownerOnly,
   (req, res) => {
     try {
+      const logo = clean(req.body.logo);
+      if (logo.length > MAX_LOGO_VALUE_LENGTH) {
+        return res.status(413).json({
+          success: false,
+          message: "Logo must not exceed the 2 MB source-image limit"
+        });
+      }
+
       const data = {
         company_name:
           clean(
@@ -218,10 +229,7 @@ router.put(
           ) ||
           getSetting("printer_width", DEFAULTS.printer_width),
 
-        logo:
-          clean(
-            req.body.logo
-          ),
+        logo,
 
         license_key:
           req.body.license_key === undefined

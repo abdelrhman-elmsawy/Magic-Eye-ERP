@@ -1,0 +1,13 @@
+{
+  "name": "tar",
+  "version": "8.0.4",
+  "description": "Compatibility adapter exposing the Node.js writable extraction stream expected by node-gyp while delegating archive processing to patched node-tar 8.0.4.",
+  "main": "index.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "tar8": "npm:tar@8.0.4"
+  }
+}

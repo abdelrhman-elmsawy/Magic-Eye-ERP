@@ -528,77 +528,81 @@ router.put(
 router.delete(
   "/:id",
   auth,
-
   branchContext,
   admin,
   requirePage("suppliers"),
   (req, res) => {
     try {
-      const id = num(
-        req.params.id
-      );
-
-      const row =
-        getSupplier(id, req.branchId);
-
-      if (!row) {
-        return res.status(404).json({
+      const id = num(req.params.id);
+      if (!id) {
+        return res.status(400).json({
           success: false,
-          message:
-            "Supplier not found"
+          message: "Invalid supplier id"
         });
       }
 
-      const used =
-        db.get(
+      // Serialize the purchase-history guard with deletion to avoid a
+      // concurrent purchase creating a dangling supplier reference.
+      const result = db.transaction(() => {
+        const row = getSupplier(id, req.branchId);
+        if (!row) {
+          return { error: { status: 404, message: "Supplier not found" } };
+        }
+
+        const used = db.get(
           `
           SELECT id
           FROM purchases
           WHERE (supplier_id=? OR supplier_name=?) AND branch_id=?
           LIMIT 1
           `,
-          [
-            id,
-            row.name,
-            req.branchId
-          ]
+          [id, row.name, req.branchId]
         );
 
-      if (used) {
-        return res.status(400).json({
+        if (used) {
+          return {
+            error: {
+              status: 400,
+              message: "Cannot delete supplier with purchase history"
+            }
+          };
+        }
+
+        const deletion = db.run(
+          "DELETE FROM suppliers WHERE id=? AND branch_id=?",
+          [id, req.branchId]
+        );
+        if (deletion.changes !== 1) {
+          return {
+            error: {
+              status: 409,
+              message: "Supplier changed before deletion; refresh and try again"
+            }
+          };
+        }
+
+        return { deleted: true };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({
           success: false,
-          message:
-            "Cannot delete supplier with purchase history"
+          message: result.error.message
         });
       }
 
-      db.run(
-        `
-        DELETE FROM suppliers
-        WHERE id=? AND branch_id=?
-        `,
-        [id, req.branchId]
-      );
-
-      addLog(
-        req.user.id,
-        "DELETE_SUPPLIER",
-        `ID ${id}`,
-        req.branchId
-      );
-
+      addLog(req.user.id, "DELETE_SUPPLIER", `ID ${id}`, req.branchId);
       emit(req);
 
       return res.json({
         success: true,
-        message:
-          "Supplier deleted successfully"
+        message: "Supplier deleted successfully"
       });
-    } catch {
+    } catch (error) {
+      console.error("Delete supplier error:", error);
       return res.status(500).json({
         success: false,
-        message:
-          "Failed to delete supplier"
+        message: "Failed to delete supplier"
       });
     }
   }

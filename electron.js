@@ -28,6 +28,7 @@ const { pathToFileURL } =
 const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
 const { createBackendSupervisor } = require("./desktop/backendSupervisor");
 const { waitForBackendHealth } = require("./desktop/backendHealth");
+const { configureFirstRun } = require("./desktop/firstRunSetup");
 
 const {
   fork
@@ -459,47 +460,13 @@ app.whenReady().then(
     runtimeLogPath = path.join(logDirectory, "desktop.log");
     PORT = await findAvailablePort(5000);
     log(`Using local backend port ${PORT}`);
-    process.env.DB_FILE = path.join(dataDirectory, "database.db");
-    process.env.APP_DATA_DIR = dataDirectory;
-    process.env.ELECTRON_APP_ORIGIN = app.isPackaged
-      ? "magic-eye://erp"
-      : "http://127.0.0.1:3000";
-    delete process.env.RESET_ADMIN_PASSWORD;
 
-    const bundledDatabase = path.join(
-      process.resourcesPath,
-      "app.asar",
-      "backend",
-      "database-seed.db"
-    );
-
-    // Seed a new installation with the reviewed store data. A missing database
-    // also means any token issued against an earlier database must be revoked.
-    const isNewDatabase = !fs.existsSync(process.env.DB_FILE);
-    if (isNewDatabase) {
-      if (app.isPackaged && fs.existsSync(bundledDatabase)) {
-        fs.copyFileSync(
-          bundledDatabase,
-          process.env.DB_FILE
-        );
-        process.env.RESET_ADMIN_PASSWORD = "1";
-      }
-
-      firstRunCredentials = {
-        username: "admin",
-        password: crypto.randomBytes(18).toString("base64url")
-      };
-      process.env.ADMIN_USER = firstRunCredentials.username;
-      process.env.ADMIN_PASS = firstRunCredentials.password;
-    }
-
-    const secretPath = path.join(dataDirectory, "jwt-secret");
-    if (isNewDatabase || !fs.existsSync(secretPath)) {
-      process.env.JWT_SECRET = crypto.randomBytes(48).toString("hex");
-      fs.writeFileSync(secretPath, process.env.JWT_SECRET, { mode: 0o600 });
-    } else {
-      process.env.JWT_SECRET = fs.readFileSync(secretPath, "utf8").trim();
-    }
+    const firstRun = configureFirstRun({
+      dataDirectory,
+      resourcesPath: process.resourcesPath,
+      isPackaged: app.isPackaged
+    });
+    firstRunCredentials = firstRun.firstRunCredentials;
 
     createSplash();
 
