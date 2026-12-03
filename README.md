@@ -2,7 +2,7 @@
 
 Professional ERP & POS Desktop Solution built for stores, companies, and retail businesses.
 
-**Current release: 6.0.0** — Major release consolidating the multi-phase security, data-integrity, operational-workflow, UX, and Windows desktop improvements merged into `main`.
+**Current release: 6.0.1** — Patch release with refreshed security automation, synchronized application version labels, and improved Windows thermal invoice printing.
 
 > Fast • Secure • Offline Ready • Desktop EXE • Modern UI
 
