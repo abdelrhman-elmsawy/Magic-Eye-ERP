@@ -40,3 +40,26 @@ updates:
       actions-updates:
         patterns:
           - "*"
+
+  # Backend npm dependencies
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:15"
+      timezone: "UTC"
+
+    open-pull-requests-limit: 5
+
+    versioning-strategy: "increase"
+
+    groups:
+      backend-npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+      backend-npm-major:
+        update-types:
+          - "major"
