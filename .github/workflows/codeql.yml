@@ -11,7 +11,6 @@ on:
 permissions:
   contents: read
   actions: read
-  security-events: write
 
 concurrency:
   group: codeql-${{ github.event.pull_request.number || github.ref }}
@@ -24,18 +23,31 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           build-mode: none
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
           upload: false
+          upload-database: false
           output: codeql-results
 
+
+      # Keep SARIF available as a workflow artifact when GitHub Code Scanning
+      # is unavailable for this private repository. This does not publish alerts
+      # to the repository Security tab.
+      - name: Upload CodeQL SARIF report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-sarif-results
+          path: codeql-results/*.sarif
+          if-no-files-found: warn
+          retention-days: 14
