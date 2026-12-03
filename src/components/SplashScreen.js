@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import { safeText } from "../utils/strings"; // Import safeText
+import { APP_VERSION } from "../utils/appVersion";
 
 export default function SplashScreen({
   onFinish
@@ -130,7 +131,7 @@ export default function SplashScreen({
         {/* FOOTER */}
 
         <div className="mt-6 text-[11px] text-slate-500">
-          Version 5.0.8 Premium
+          Version {APP_VERSION} Premium
         </div>
 
       </div>
