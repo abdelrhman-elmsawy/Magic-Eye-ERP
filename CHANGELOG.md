@@ -1,5 +1,25 @@
 # Changelog
 
+## [6.0.1] - 2026-12-03
+
+Patch release containing the latest maintenance and Windows desktop fixes merged after v6.0.0.
+
+### Fixes
+- Read the sidebar and splash-screen version labels from the shared application version in the root package metadata, preventing stale hard-coded version numbers.
+- Adjust thermal invoice print CSS to let the Windows printer driver select a supported page size rather than forcing a custom `@page` size that some drivers reject.
+- Keep the thermal invoice print surface visible and unclipped while suppressing the preview dialog controls.
+
+### Security and maintenance
+- Upgrade GitHub Actions and CodeQL actions to current Node.js 24-compatible action releases.
+- Preserve CodeQL SARIF output as a workflow artifact when repository Code Scanning upload is unavailable.
+- Add weekly Dependabot npm update coverage for the backend package directory.
+
+### Validation
+- Backend tests, frontend build, dependency audits, Electron interaction tests, Windows installer/portable packaging, package-content verification, and CodeQL analysis passed in the corresponding pull request workflows.
+- Actual physical-printer compatibility remains subject to a manual check with the target Windows printer and its driver.
+
+---
+
 ## [6.0.0] - 2026-12-02
 
 Major product release consolidating the engineering work merged into `main` across Phases 1–16 and the subsequent owner/preferences improvements.
