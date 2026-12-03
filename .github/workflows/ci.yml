@@ -7,6 +7,8 @@ on:
     branches:
       - main
       - fix/security-role-escalation
+    tags:
+      - "v*.*.*"
 
 permissions:
   contents: read
@@ -23,6 +25,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Verify release tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          expected_tag="v${version}"
+          if [[ "${GITHUB_REF_NAME}" != "${expected_tag}" ]]; then
+            echo "::error::Release tag ${GITHUB_REF_NAME} does not match package version ${version}."
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -98,8 +111,10 @@ jobs:
           retention-days: 14
 
   windows-package:
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
     needs: test-and-build
+    permissions:
+      contents: write
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -145,3 +160,14 @@ jobs:
             dist/release-manifest.json
           if-no-files-found: error
           retention-days: 3
+
+      - name: Publish GitHub Release assets
+        if: success() && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Magic Eye ERP ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/Magic-Eye-ERP-Setup.exe
+            dist/Magic-Eye-ERP-Portable.exe
+            dist/release-manifest.json
