@@ -1,0 +1,42 @@
+
+version: 2
+
+updates:
+  # Root npm dependencies
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+
+    open-pull-requests-limit: 5
+
+    versioning-strategy: "increase"
+
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+      npm-major:
+        update-types:
+          - "major"
+
+  # GitHub Actions dependencies
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:30"
+      timezone: "UTC"
+
+    open-pull-requests-limit: 3
+
+    groups:
+      actions-updates:
+        patterns:
+          - "*"
