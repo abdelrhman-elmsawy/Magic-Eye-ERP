@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import api from "../api";
+import { APP_VERSION } from "../utils/appVersion";
 
 /* =====================================
    CLOCK
@@ -609,7 +610,7 @@ export default function LoginPage({
           </button>
 
           <div className="text-center text-xs text-slate-500 mt-6">
-            Magic Eye ERP v5.0.8 Premium
+            Magic Eye ERP v{APP_VERSION} Premium
           </div>
 
         </form>

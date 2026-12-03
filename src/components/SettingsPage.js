@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import api from "../api";
+import { APP_VERSION } from "../utils/appVersion";
 import { logoOrDefault } from "../utils/branding";
 import PageHeader from "./ui/PageHeader";
 
@@ -383,7 +384,7 @@ export default function SettingsPage({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-slate-400">{t.about}</p>
-            <h2 id="app-about-title" className="mt-1 text-lg font-semibold">Magic Eye ERP <span className="text-sm font-normal text-slate-400">5.0.8</span></h2>
+            <h2 id="app-about-title" className="mt-1 text-lg font-semibold">Magic Eye ERP <span className="text-sm font-normal text-slate-400">{APP_VERSION}</span></h2>
             <p className="mt-2 text-sm text-slate-300">{t.publisher}: <span className="font-medium text-white">Abdelrhman Elmsawy</span></p>
             <p className="mt-1 text-xs text-slate-400">© 2026 Abdelrhman Elmsawy · {t.rights}</p>
           </div>
