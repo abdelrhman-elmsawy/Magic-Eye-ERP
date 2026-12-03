@@ -2,7 +2,7 @@ const AR = {
   Dashboard: "لوحة التحكم", Products: "المنتجات", Sell: "بيع", Sales: "المبيعات", Purchases: "المشتريات",
   Customers: "العملاء", Suppliers: "الموردون", Installments: "الأقساط", Users: "المستخدمون",
   Alerts: "التنبيهات", Reports: "التقارير", Settings: "الإعدادات", NAVIGATION: "القائمة الرئيسية",
-  Logout: "تسجيل الخروج", "System Online": "النظام متصل", "Version 5.0.8 Premium": "الإصدار 5.0.8 المميز",
+  Logout: "تسجيل الخروج", "System Online": "النظام متصل",
   Online: "متصل", Offline: "غير متصل", "Syncing latest data...": "جارٍ مزامنة أحدث البيانات...",
   "Welcome back": "مرحبًا بعودتك", Revenue: "الإيرادات", Products: "المنتجات", Users: "المستخدمون",
   "Low Stock": "مخزون منخفض", "System Healthy": "النظام يعمل جيدًا", "Business Growing": "النشاط التجاري ينمو",

@@ -74,8 +74,9 @@ export default function ThermalInvoice({
     );
 
   const width =
-    settings.printerWidth ||
-    "80mm";
+    ["58mm", "80mm"].includes(settings.printerWidth)
+      ? settings.printerWidth
+      : "80mm";
 
   /* ===============================
      DATA
@@ -471,30 +472,69 @@ Date:${dateText}`,
 
       <style>
         {`
-        @media print{
-          body *{
-            visibility:hidden;
+        @media print {
+          /* Let the installed printer/driver choose its supported media size.
+             The old fixed "80mm auto" @page size is rejected by some Windows
+             printer drivers as an unsupported custom paper format. */
+          @page {
+            size: auto;
+            margin: 0;
+          }
+
+          html,
+          body {
+            width: auto !important;
+            min-width: 0 !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            background: #fff !important;
+          }
+
+          body * {
+            visibility: hidden;
+          }
+
+          .app-dialog-backdrop {
+            position: static !important;
+            display: block !important;
+            width: auto !important;
+            height: auto !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            background: #fff !important;
+            backdrop-filter: none !important;
+          }
+
+          .app-dialog-panel {
+            width: auto !important;
+            max-width: none !important;
+            max-height: none !important;
+            overflow: visible !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
           }
 
           #thermal-print,
-          #thermal-print *{
-            visibility:visible;
+          #thermal-print * {
+            visibility: visible;
           }
 
-          #thermal-print{
-            position:absolute;
-            top:0;
-            left:0;
-            width:${width};
+          #thermal-print {
+            position: relative;
+            inset: auto;
+            width: ${width};
+            max-width: 100%;
+            margin: 0 !important;
+            box-shadow: none !important;
           }
 
-          .no-print{
-            display:none !important;
-          }
-
-          @page{
-            size:${width} auto;
-            margin:0;
+          .no-print {
+            display: none !important;
           }
         }
         `}

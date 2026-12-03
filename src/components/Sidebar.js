@@ -32,6 +32,7 @@ import {
   canAccess
 } from "../utils/permissions";
 import { logoOrDefault } from "../utils/branding";
+import { APP_VERSION } from "../utils/appVersion";
 
 /* =====================================
    MENUS
@@ -541,7 +542,7 @@ export default function Sidebar({
               </div>
 
               <p className="text-center text-xs text-slate-500 mt-3">
-                {language === "ar" ? "الإصدار 5.0.8 المميز" : "Version 5.0.8 Premium"}
+                {language === "ar" ? "الإصدار" : "Version"} {APP_VERSION} {language === "ar" ? "المميز" : "Premium"}
               </p>
               <p className="text-center text-[10px] leading-4 text-slate-500 mt-2" dir="ltr">
                 © 2026 Abdelrhman Elmsawy
