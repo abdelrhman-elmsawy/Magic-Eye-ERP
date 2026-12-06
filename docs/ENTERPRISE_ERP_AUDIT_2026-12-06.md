@@ -149,3 +149,24 @@ No test suite was executed as part of this source-only GitHub review. Existing t
 **Completed in this document:** first detailed pass across the core operational data model and high-value transaction routes, branch isolation foundation, installment ledger, money utility, reporting boundary, and corresponding test intent.
 
 **Still open:** exhaustive review of every route and UI flow; complete route-to-component/service mapping; customer/supplier deletion and history edge cases; auth/session and permissions review; backup restore implementation/acceptance; localization/accessibility review; full CI run on this branch; and real disposable Windows acceptance.
+
+
+## 8. Exact-head CI evidence (2026-12-06)
+
+Two push-triggered CI runs were observed on this development branch after enabling its push trigger. The later run for commit `0850fd7d66809fdbfaba25345becbfb9fc204634` completed with the same result:
+
+- Node setup and dependency installation: passed.
+- Electron runtime syntax checks: passed.
+- Backend test suite: passed.
+- Frontend production build: passed.
+- Root dependency audit: **failed** with 11 reported vulnerabilities (1 low, 10 moderate; 0 high, 0 critical).
+- Backend dependency audit: passed with 0 reported vulnerabilities.
+- Windows package job: skipped because the required Linux job failed at the dependency-audit enforcement step. It was not a Windows build/test pass.
+
+The root audit output identifies a dependency chain involving `@electron/asar@3.4.1`, `glob@7.2.3`, `electron-builder@26.18.1`, and nested `minimatch@11.0.9`. The report says the available fix for the asar/glob chain requires a major-version change; do not apply `npm audit fix --force` or change Electron packaging dependencies blindly. Review supported Electron Builder / asar compatibility, update the lockfile with npm on a controlled development environment, and run the complete Windows packaging and package-content verification before accepting any remediation.
+
+The CI workflow now includes this feature branch in push triggers and includes it in the Windows job condition. Windows remains gated on the Linux job succeeding. Exact run evidence is available at:
+- https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/47598226830
+- https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/47598303531
+
+**Current gate:** the dependency audit is a release blocker. No Windows packaging result is claimed until the Linux gate passes and the Windows job actually executes.
