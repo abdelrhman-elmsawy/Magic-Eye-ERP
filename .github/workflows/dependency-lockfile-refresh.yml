@@ -32,7 +32,7 @@ jobs:
 
       - name: Refresh only the lockfile using npm
         run: |
-          npm audit fix --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only --ignore-scripts || echo "npm audit fix left non-fixable advisories; continuing with compatible lockfile updates."
           git diff --exit-code -- package.json
           node -e "const p=require('./package-lock.json'); if(p.lockfileVersion !== 3) process.exit(1)"
 
