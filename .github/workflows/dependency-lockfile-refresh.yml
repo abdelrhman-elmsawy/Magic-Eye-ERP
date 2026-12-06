@@ -1,0 +1,98 @@
+name: Refresh Dependency Lockfile Safely
+
+on:
+  push:
+    branches:
+      - feature/enterprise-erp-expansion
+    paths:
+      - '.github/workflows/dependency-lockfile-refresh.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-lockfile-refresh-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7
+        with:
+          ref: feature/enterprise-erp-expansion
+          token: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Refresh only the lockfile using npm
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts
+          git diff --exit-code -- package.json
+          node -e "const p=require('./package-lock.json'); if(p.lockfileVersion !== 3) process.exit(1)"
+
+      - name: Install exact resolved dependencies
+        run: |
+          npm ci
+          npm --prefix backend ci
+
+      - name: Verify runtime, backend and frontend
+        run: |
+          node --check electron.js
+          node --check preload.js
+          node --check desktop/runtimeSafety.js
+          node --check desktop/backendSupervisor.js
+          node --check scripts/verifyWindowsPackages.js
+          npm test
+          npm run build
+
+      - name: Record dependency audit without hiding remaining findings
+        if: always()
+        run: |
+          npm audit --json > npm-audit-after-refresh.json || true
+          node -e "const r=require('./npm-audit-after-refresh.json'); console.log(JSON.stringify(r.metadata?.vulnerabilities || {}, null, 2))"
+          npm --prefix backend audit --audit-level=low
+
+      - name: Commit generated lockfile only when checks pass
+        if: success()
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "No lockfile changes were needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "fix(deps): refresh vulnerable lockfile resolutions"
+          git push origin HEAD:feature/enterprise-erp-expansion
+
+  windows-package:
+    needs: refresh-and-verify
+    runs-on: windows-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7
+        with:
+          ref: feature/enterprise-erp-expansion
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix backend ci
+      - name: Run Windows and Electron checks
+        run: |
+          npm test
+          npm run test:frontend
+          npm run installer
+          npm run portable
+          npm run verify:windows-packages
