@@ -170,3 +170,19 @@ The CI workflow now includes this feature branch in push triggers and includes i
 - https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/actions/runs/47598303531
 
 **Current gate:** the dependency audit is a release blocker. No Windows packaging result is claimed until the Linux gate passes and the Windows job actually executes.
+
+
+### Dependency remediation research (read-only)
+
+A follow-up check of the advisory records confirms:
+- The nested `minimatch` 11.0.9 finding is fixed in 11.0.10. The current override in the root package resolves the affected 11.x dependency copies to 11.0.9, so the override and lockfile need a controlled update.
+- The moderate `glob` finding is fixed in glob 14.0.6, but the inspected lockfile shows `@electron/asar@3.4.1` depending on `glob@^7.1.6`, while `app-builder-lib@26.18.1` pins `@electron/asar` exactly at 3.4.1. A direct glob 14 override would cross a major dependency boundary and is not accepted without compatibility evidence.
+- The audit's proposed forced remediation would make a major dependency change. It has not been applied.
+
+References reviewed:
+- https://osv.dev/vulnerability/GHSA-3924-r96c-gp9w (minimatch fix: 11.0.10)
+- https://osv.dev/vulnerability/GHSA-c6wh-w8c3-cv3g (glob fix: 14.0.6)
+- https://github.com/electron-userland/electron-builder/issues/9579 (asar dependency pin discussion)
+- https://github.com/electron-userland/electron-builder/issues/10683 (discussion of newer minimatch/tar compatibility)
+
+**Decision:** do not run `npm audit fix --force`, do not force glob 14 under asar 3, and do not claim the audit is clean. Remediate the isolated minimatch override with a regenerated lockfile first; separately resolve the asar/glob chain through a verified compatible upstream package combination. Re-run backend tests, frontend build, full npm audit, Windows Electron tests, installer/portable builds, and package verification on the exact resulting commit.
