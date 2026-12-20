@@ -5,6 +5,7 @@
 - Maintain the existing React/Vite, Express, SQLite, Socket.IO, and Electron application. Do not replace the stack or rebuild working modules without source-backed evidence that a change is needed.
 - Treat the SQLite database as customer business data. Never reset, overwrite, or inspect an installed production database. Use synthetic or disposable fixtures for workflow validation.
 - Read `docs/ERP_TRANSFORMATION_AUDIT.md` and `docs/AL-RAWDA-FEATURE-PARITY.md` before ERP-domain changes. Treat feature presence as incomplete until the full UI → API → rules → database → accounting/inventory effect → tests path is verified.
+- Read the most relevant `.agents/skills/magic-eye-*/SKILL.md` workflow when it adds task-specific value; project skills supplement, and never override, this guidance.
 
 ## Data, accounting, and authorization
 

@@ -21,7 +21,7 @@ The Codex Security Deep Scan could not start because its host requires a managed
 - Local `main` and `origin/main` both point to `5876e1324f3e6c2f3470ae54bc97b3640f216b22`; the working tree was clean before this report was added.
 - Root package version is `6.0.1`, Node requirement is `>=22.12.0` (required by the patched ASAR CLI), and the runtime stack remains React 18, Vite 7, Tailwind 3, Express 4, SQLite/better-sqlite3, JWT, Socket.IO, and Electron.
 - The repository contains 12 backend route modules, 13 lazy-loaded authenticated application pages, 54 backend test files, and a separate Electron-based frontend interaction harness.
-- No repository `AGENTS.md`, `.codex` directory, `.agents` directory, or project-local `SKILL.md` files were found. The user-level Codex skills catalog is outside the repository.
+- At the initial baseline there was no repository `AGENTS.md` or project-local `.agents/skills/`. The first implementation stage added `AGENTS.md` and ten project-specific Codex skills under `.agents/skills/`; their workflows and format validation are documented in `docs/CODEX-SKILLS-INVENTORY.md`.
 - Existing audit, feature, UI, and roadmap documents mostly describe snapshots from 2026-12-02 or older. For example, `docs/DEVELOPMENT_ROADMAP.md` describes an active feature branch, while the current checkout is on `main`. Historical CI claims in those documents were not re-run against this revision.
 - The complete row-level parity and AI/skills snapshots are recorded in `docs/AL-RAWDA-FEATURE-PARITY.md` and `docs/CODEX-SKILLS-INVENTORY.md`.
 
@@ -117,6 +117,14 @@ The roadmap preserves the current React/Express/SQLite/Electron stack. Each phas
 - Refresh stale current-state documentation and establish current-head CI evidence.
 - Decide and implement the intended global/branch scope for settings audit entries.
 - Preserve first-run, existing-database, backup, and rollback behavior during all schema changes.
+
+### Phase 1A — AI tools and project skill workflows (in progress)
+
+- [x] Inspect the current CyberSec catalog source and classify all 77 entries across seven categories; do not install its catalog indiscriminately.
+- [x] Add ten project-specific Codex skills for architecture, accounting, database, backend, frontend, Electron, security review, testing, code review, and release work.
+- [x] Validate each skill folder, matching frontmatter, trigger description, and completion-evidence section.
+- [ ] Verify automatic skill discovery in a later Codex session; this session did not expose a skill loader/status command.
+- [ ] Re-run the Codex Security Deep Scan when the host provides its required managed filesystem permission profile.
 
 ### Phase 2 — ERP data foundations and accounting core
 
