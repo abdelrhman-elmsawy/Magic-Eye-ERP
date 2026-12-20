@@ -144,6 +144,9 @@
     ]
   },
   "overrides": {
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    },
     "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
     "ws": "8.23.0",
     "cross-spawn": "7.1.1",

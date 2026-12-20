@@ -61,10 +61,10 @@ The backend uses WAL and foreign-key enforcement, startup schema creation/additi
 
 As checked on 2026-12-20 after safe lockfile updates and direct patched package upgrades:
 
-- Root `npm audit`: **11 known vulnerabilities** — 11 moderate, 0 low, 0 high, 0 critical.
+- Root `npm audit`: **10 known vulnerabilities** — 10 moderate, 0 low, 0 high, 0 critical.
 - Backend `npm audit`: **0 known vulnerabilities**.
-- The root's direct `@electron/asar` and `cssnano` dependencies were upgraded to patched 4.3.4 and 10.2.0 releases. The package verifier now resolves the ASAR v4 `.mjs` CLI and retains the v3 `.js` fallback. The npm audit count fell from 18 (17 moderate, 1 low) to 11 moderate; its CSS parser chain and direct asar finding were removed.
-- The remaining root findings are transitive in the Electron packaging chain, including `@electron/asar`, `glob`, `semver`, `rimraf`, and `temp`. `app-builder-lib@26.18.1`, still used by `electron-builder@26.18.1`, pins `@electron/asar` to 3.4.1 and `semver` to `~7.7.3`; forcing incompatible dependency majors would need an upstream release or a packaged Windows compatibility test. The backend's compatible `semver` fix was applied.
+- The root's direct `@electron/asar` and `cssnano` dependencies were upgraded to patched 4.3.4 and 10.2.0 releases. A scoped override moves `app-builder-lib`'s `semver` to patched 7.8.6. The package verifier resolves the ASAR v4 `.mjs` CLI and retains the v3 `.js` fallback. The npm audit count fell from 18 (17 moderate, 1 low) to 10 moderate; the CSS parser chain, direct ASAR, minimatch, and semver findings were removed.
+- The remaining root findings are transitive in the Electron packaging chain, including `@electron/asar`, `glob`, `rimraf`, and `temp`. `app-builder-lib@26.18.1`, still used by `electron-builder@26.18.1`, pins `@electron/asar` to 3.4.1, which brings `glob@7.2.3`. Replacing that dependency with ASAR v4 inside the builder before its published compatibility update risks breaking Windows packaging; an upstream release or compatibility-reviewed dependency change is needed.
 - Older repository documents record zero known vulnerabilities at earlier revisions. Those statements are historical and conflict with the registry result for this current lockfile.
 
 ### Confirmed engineering limitations
@@ -106,14 +106,14 @@ The roadmap preserves the current React/Express/SQLite/Electron stack. Each phas
 - [x] Inventory frontend/backend/Electron/database/security/CI boundaries and record current gaps.
 - [x] Run current root and backend dependency audits.
 - [x] Run backend/frontend tests and production web build on the updated dependency tree.
-- [x] Upgrade direct CSS minification and ASAR inspection dependencies; remove duplicate localization/accessibility attributes.
+- [x] Upgrade direct CSS minification and ASAR inspection dependencies, apply the scoped semver patch, and remove duplicate localization/accessibility attributes.
 - [x] Build Windows NSIS and Portable artifacts and verify required packaged entries with the ASAR v4 CLI.
 - [ ] Trace POS, purchase, stock adjustment/reversal, installment, and legacy branch mapping end-to-end against disposable fixtures and update findings.
 - [ ] Obtain accounting, tax/e-invoice, stock-costing, and Al-Rawda workflow references before locking business behavior.
 
 ### Phase 1 — Security and release baseline
 
-- Resolve the remaining 11 moderate Electron packaging advisories when a compatible upstream dependency set is available; verify packaged Windows targets before changing the pinned chain.
+- Resolve the remaining 10 moderate Electron packaging advisories when a compatible upstream dependency set is available; verify packaged Windows targets before changing the pinned chain.
 - Refresh stale current-state documentation and establish current-head CI evidence.
 - Decide and implement the intended global/branch scope for settings audit entries.
 - Preserve first-run, existing-database, backup, and rollback behavior during all schema changes.
