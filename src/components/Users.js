@@ -884,7 +884,6 @@ UI
               />
             </div>
             <select
-              aria-label="Filter activity by action"
               value={activityAction}
               onChange={(event) => {
                 setActivityAction(event.target.value);

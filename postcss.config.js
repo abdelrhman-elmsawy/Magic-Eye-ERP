@@ -13,18 +13,11 @@ module.exports = {
     ...(isProd
       ? {
           cssnano: {
-            preset: [
-              "default",
-              {
-                discardComments: {
-                  removeAll: true
-                },
-
-                normalizeWhitespace: true,
-
-                mergeLonghand: true
+            options: {
+              discardComments: {
+                removeAll: true
               }
-            ]
+            }
           }
         }
       : {})

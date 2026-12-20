@@ -1,0 +1,163 @@
+# Magic Eye ERP — Current-State Audit and Transformation Roadmap
+
+**Audit date:** 2026-12-20
+**Repository:** `abdelrhman-elmsawy/Magic-Eye-ERP`
+**Reviewed revision:** `5876e1324f3e6c2f3470ae54bc97b3640f216b22` (`Release v6.0.1`)
+**Branch:** `main`
+
+## Scope and evidence
+
+This is the current-state baseline and first verified cleanup for the ERP transformation requested in `Magic-Eye-ERP-Codex-Master-Prompt.md`. It records source-level evidence, a staged implementation plan, and the initial dependency/UI fixes.
+
+The repository root, remote URL, branch, clean working tree, route modules, frontend route configuration, database schema and migrations, core sales/purchase/installment workflows, authorization policy, desktop runtime, CI workflows, documentation, and test inventory were inspected. `git ls-remote` confirmed that remote `main` resolves to the same commit as local `main`. The audit did not inspect or modify an installed customer database.
+
+The initial inventory was a static review; follow-up verification ran the backend suite, frontend interaction harness, production web build, Windows NSIS/Portable packaging, and package-content verifier. Final results after the compatible dependency and warning fixes: `npm test` passed 292/292, `npm run test:frontend` passed 18/18, `npm run build` completed without the duplicate-key/duplicate-attribute warnings found in the initial build, and `npm run dist` plus `npm run verify:windows-packages` succeeded. The verifier checked both generated executables and 13,283 ASAR entries. Interactive install/upgrade, printer output, and customer-machine runtime acceptance remain unverified. Root/backend package audits contacted the configured registries; dry-run audit simulations did not change the working tree.
+
+The Codex Security Deep Scan could not start because its host requires a managed filesystem permission profile that was not available to this session. This is separate from the user's authorization. The exact tool error was reported to the user. Its result is not represented as a completed security scan.
+
+## Repository baseline
+
+- Local root is `D:/Magic-Eye-ERP-Release-Git`; origin is `https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP.git`.
+- Local `main` and `origin/main` both point to `5876e1324f3e6c2f3470ae54bc97b3640f216b22`; the working tree was clean before this report was added.
+- Root package version is `6.0.1`, Node requirement is `>=22.12.0` (required by the patched ASAR CLI), and the runtime stack remains React 18, Vite 7, Tailwind 3, Express 4, SQLite/better-sqlite3, JWT, Socket.IO, and Electron.
+- The repository contains 12 backend route modules, 13 lazy-loaded authenticated application pages, 54 backend test files, and a separate Electron-based frontend interaction harness.
+- No repository `AGENTS.md`, `.codex` directory, `.agents` directory, or project-local `SKILL.md` files were found. The user-level Codex skills catalog is outside the repository.
+- Existing audit, feature, UI, and roadmap documents mostly describe snapshots from 2026-12-02 or older. For example, `docs/DEVELOPMENT_ROADMAP.md` describes an active feature branch, while the current checkout is on `main`. Historical CI claims in those documents were not re-run against this revision.
+- The complete row-level parity and AI/skills snapshots are recorded in `docs/AL-RAWDA-FEATURE-PARITY.md` and `docs/CODEX-SKILLS-INVENTORY.md`.
+
+## Current product inventory
+
+“Implemented” below means the current source contains the feature path; it is not a claim of complete runtime acceptance.
+
+| Area | Current source evidence | State and limits |
+|---|---|---|
+| Authentication and roles | `backend/routes/authRoutes.js`, auth middleware, `shared/rolePolicy.json`, `backend/routes/userRoutes.js` | JWT authentication, active-user/session-version checks, eight supported roles, shared page/resource policy, role-specific financial redaction, and user administration are present. No activity/warehouse/cashbox/bank-specific roles exist. |
+| Branches | `backend/migrations/branchFoundation.js`, `backend/middleware/branchContext.js`, `backend/routes/branchRoutes.js`, `BranchManagement` | Branch registry, server-resolved branch context, owner/superadmin branch switching, local-role branch binding, query scoping, relationship guards, and owner-controlled legacy assignment/preflight exist. Business activities and warehouses do not. Legacy rows deliberately remain unassigned until an owner maps them. |
+| Products and stock | `backend/routes/productRoutes.js`, `Products`, product service | Product name/category, one barcode field, price/cost, current quantity, minimum quantity, barcode lookup, sale decrement, purchase receipt, and manual stock increase exist. No product attribute matrix, multiple units/barcodes, batch/serial/expiry model, warehouse balance, stock movement ledger, stocktake/reconciliation, reorder purchase workflow, or valuation method is present in the schema. |
+| Sales/POS | `backend/routes/salesRoutes.js`, `Sales`, `Products`, invoice components | A sale validates one product and quantity, decrements current stock, snapshots sale fields, records the actor and branch, and supports guarded reversal. The `sales` table is a line-like row, not a document header plus lines. The API does not model multi-line invoices, quotations/orders, document states/conversion, tender/payment method, partial payment, discount, sales expenses, return/refund, or representative commissions. |
+| Purchases | `backend/routes/purchaseRoutes.js`, `Purchases` | Each purchase request receives one product line, increases current stock, updates product price/cost, records snapshots for safer reversal, and checks branch ownership. There is no purchase invoice header/lines workflow, PO conversion, payment ledger, additional-cost allocation, return, or supplier payable account. |
+| Customers and suppliers | customer/supplier route modules and pages | Branch-scoped CRUD, search, customer history linking, relationship guards, and deletion protection for financial history exist. Hierarchical groups, account statements, opening balances, credit limits, and AR/AP ledgers are absent. |
+| Installments | `backend/routes/installmentRoutes.js`, `backend/utils/installmentPayment.js`, `installment_payments` | Contract balances and an append-only payment event ledger with history/reconciliation are present. There are no dated due schedules or payment periods; due/overdue amounts cannot be safely inferred from `months`. |
+| Dashboard, reporting, search, alerts | dashboard/search routes and dashboard/report/alert screens | Branch-scoped summaries, performance reports, collections snapshot, inventory health, global search, saved searches, CSV/Excel/PDF export, selected-row export, and role-aware financial projections exist. These are based on the current operational tables, not a general ledger. |
+| Localization and UI | `src/App.js`, `src/utils/localization.js`, `src/styles.css`, settings/preferences pages | Arabic/English preferences and RTL/LTR document direction exist, with an Arabic string map and mutation-observer translation of rendered copy. There is no owner-maintainable terminology dictionary. Translation coverage and all print/export RTL behavior are not proven complete. The stylesheet has legacy and semantic token layers. |
+| Printing and communications | thermal invoice, invoice modal/PDF, report export, system settings | Thermal invoice and PDF/report output exist; settings include company information, one currency label, logo, and printer width. There are no configurable report layouts/coordinates, per-document/item-group printer routing, communication campaigns, WhatsApp/SMS workflow, or e-invoice service adapter. |
+| Desktop and backup | `electron.js`, `preload.js`, `desktop/*`, `backend/routes/systemRoutes.js` | Electron runs a local backend and SQLite database in per-user data; renderer isolation, navigation restrictions, first-run setup, backend health/restart handling, Windows installer and portable targets exist. Manual backup creation/listing exists, but no restore workflow or scheduled/remote synchronization is implemented. |
+| Accounting and treasury | schema and route inventory | No chart of accounts, journal, journal lines, general ledger, accounting periods, trial balance, balance sheet, income statement, cash/bank accounts, reconciled cash movements, or accounting source-posting service was found. Existing sales profit and installment balance totals are operational calculations, not double-entry accounting. |
+| Additional ERP domains | whole-repository search for corresponding domain tables/routes/components | No fixed assets/depreciation, checks/promissory notes, sales-representative commission, manufacturing/BOM/production orders, tax configuration/returns, or regulatory e-invoice integration was found. |
+
+## Data model and workflow findings
+
+The schema is a compact operational model: users, products, sales, purchases, customers, suppliers, installments, installment payment events, settings, logs, branches, and migration metadata. Core sales and purchase rows store product snapshots and branch ownership, but there is no document header/line abstraction or persistent inventory movement ledger. Branch ownership is additive and safeguards are applied with SQL triggers and server-side branch context; activities, warehouses, cashboxes, banks, and currencies are not first-class scoped entities.
+
+The current POS path creates one sale row for one product and immediately subtracts stock. The purchase path creates one purchase row for one product and immediately adds stock. That is a useful retail foundation, but implementing document conversion, multi-line invoices, payments, returns, and automatic accounting on top of these row shapes requires an additive migration and a carefully rehearsed compatibility plan.
+
+Money helpers round monetary calculations to integer cents at key boundaries. This is a useful base for a single configured display currency. It does not provide currency identifiers, exchange rates, transaction-currency amounts, or per-currency rounding rules.
+
+The backend uses WAL and foreign-key enforcement, startup schema creation/additive migrations, parameterized SQL in reviewed workflow paths, branch/resource middleware, input validation, rate limiting, Helmet, configured CORS, and bounded static upload handling. The existing security review and CI contain useful regression coverage, but the current source revision has live dependency-audit findings and the deep host scan was blocked.
+
+## Security and engineering findings
+
+### Dependency audit — current registry result
+
+As checked on 2026-12-20 after safe lockfile updates and direct patched package upgrades:
+
+- Root `npm audit`: **11 known vulnerabilities** — 11 moderate, 0 low, 0 high, 0 critical.
+- Backend `npm audit`: **0 known vulnerabilities**.
+- The root's direct `@electron/asar` and `cssnano` dependencies were upgraded to patched 4.3.4 and 10.2.0 releases. The package verifier now resolves the ASAR v4 `.mjs` CLI and retains the v3 `.js` fallback. The npm audit count fell from 18 (17 moderate, 1 low) to 11 moderate; its CSS parser chain and direct asar finding were removed.
+- The remaining root findings are transitive in the Electron packaging chain, including `@electron/asar`, `glob`, `semver`, `rimraf`, and `temp`. `app-builder-lib@26.18.1`, still used by `electron-builder@26.18.1`, pins `@electron/asar` to 3.4.1 and `semver` to `~7.7.3`; forcing incompatible dependency majors would need an upstream release or a packaged Windows compatibility test. The backend's compatible `semver` fix was applied.
+- Older repository documents record zero known vulnerabilities at earlier revisions. Those statements are historical and conflict with the registry result for this current lockfile.
+
+### Confirmed engineering limitations
+
+1. Several page components are large single files (for example `Users.js` 992 lines, `Installments.js` 879, `BranchManagement.js` 850, and `Customers.js` 847). This raises change and review cost as accounting, document states, and workflow controls are added.
+2. The database startup path contains schema creation and additive migrations in `backend/db.js`, alongside three dedicated migration modules. New financial/document schemas need explicit versioning, transaction boundaries, rollback/recovery checks, and data-preserving upgrades.
+3. `systemRoutes` records settings changes through a helper that inserts `logs` without a branch ID, while the activity list filters logs by branch. Those global settings events therefore do not appear in branch-scoped activity results; decide whether settings audit is global or branch-addressable and make the behavior explicit.
+4. The current UI localization mechanism mutates rendered text/attributes through a `MutationObserver`. It works as a compatibility layer, but a full bilingual ERP needs component-owned translation keys and explicit coverage for dynamic values, accessibility labels, printing, and exports.
+5. The first current-revision run exposed duplicate translation keys and a duplicate activity-filter `aria-label`. Those warnings were removed while preserving the effective labels. Current backend/frontend/build results are recorded above; packaged Windows acceptance remains pending.
+
+### Manual verification still needed
+
+Interactive Windows install/upgrade, real printer output, Windows display scaling, screen-reader behavior, local-network operation, backup/restore recovery, and offline synchronization are not established by the package build and archive-content check. The NSIS and portable executables were built without code signing because no signing certificate is configured. No production data was used.
+
+## Requirement gap inventory
+
+| Requirement group | Coverage against the master prompt |
+|---|---|
+| Activities, branches, warehouses, cashboxes, banks, currencies | Branch is implemented. Activities, warehouse/cashbox/bank scope, multi-currency accounting, and consolidated activity-level views are missing. |
+| Arabic/English and terminology dictionary | Basic bilingual UI and RTL/LTR exist. Full coverage, user-maintainable terminology, and persisted migration-safe dictionary are missing. |
+| Item attributes, units, barcodes, media, bundles | Basic single barcode/category and scanner input exist. Variant dimensions, multiple identifiers, unit conversions, dimensional quantities, label designer, media library, kits, and traceable stock history are missing. |
+| Sales/purchase documents and conversion | Basic per-product sale/purchase records exist. Multi-line headers, quotes/orders, document states, conversion links, payment methods, discounts, expenses, returns, and price lists are missing. |
+| Representatives and commissions | Missing. |
+| Stocktaking, reorder, warehouse operations, valuation | Minimum-stock/health signals and stock adjustment exist. Count/import/reconcile/approve, transfer, lot/serial/expiry, reorder proposal, warehouse routing, and valuation ledger are missing. |
+| Printing, reports, exports, communications | Basic thermal print, PDF, CSV, Excel, and operational reports exist. Configurable bilingual layouts, per-type printer assignment, document communications, and broadcast workflows are missing. |
+| Checks and promissory notes | Missing. |
+| Manufacturing and composite products | Missing. |
+| Tax, fixed assets, automatic accounting, e-invoicing | Missing. No applicable tax jurisdiction or e-invoice integration details were present in the repository. |
+| Audit trail and user control | Role/branch controls and action logs exist. Complete before/after change history, deletion registry, and accounting audit trail are missing. |
+| Offline, local-network, remote operation | Local desktop runtime exists. Multi-client sync, conflict policy, and tested remote/network deployment are unverified or absent. |
+
+## Evidence-led implementation roadmap
+
+The roadmap preserves the current React/Express/SQLite/Electron stack. Each phase should be delivered as a coherent, migration-safe unit on `main`, with route-level authorization, backend workflow tests, frontend interaction tests, and release checks. No phase should invent accounting or regulatory rules that require business-owner input.
+
+### Phase 0 — Baseline and product decisions (in progress)
+
+- [x] Confirm the correct repository, `main`, origin, clean starting state, and remote revision.
+- [x] Inventory frontend/backend/Electron/database/security/CI boundaries and record current gaps.
+- [x] Run current root and backend dependency audits.
+- [x] Run backend/frontend tests and production web build on the updated dependency tree.
+- [x] Upgrade direct CSS minification and ASAR inspection dependencies; remove duplicate localization/accessibility attributes.
+- [x] Build Windows NSIS and Portable artifacts and verify required packaged entries with the ASAR v4 CLI.
+- [ ] Trace POS, purchase, stock adjustment/reversal, installment, and legacy branch mapping end-to-end against disposable fixtures and update findings.
+- [ ] Obtain accounting, tax/e-invoice, stock-costing, and Al-Rawda workflow references before locking business behavior.
+
+### Phase 1 — Security and release baseline
+
+- Resolve the remaining 11 moderate Electron packaging advisories when a compatible upstream dependency set is available; verify packaged Windows targets before changing the pinned chain.
+- Refresh stale current-state documentation and establish current-head CI evidence.
+- Decide and implement the intended global/branch scope for settings audit entries.
+- Preserve first-run, existing-database, backup, and rollback behavior during all schema changes.
+
+### Phase 2 — ERP data foundations and accounting core
+
+- Define activities, branches, warehouses, base/transaction currencies, numbering, fiscal periods, and scoped permissions.
+- Add a configurable chart of accounts and journal/header-line model with balanced debit/credit validation, source references, idempotency, posting state, reversal entries, and immutable posted history.
+- Add general ledger, trial balance, income statement, balance sheet, and period-close controls.
+- Establish auditable rounding, currency conversion, and migration rules before auto-posting existing operational records.
+
+### Phase 3 — Document and payment architecture
+
+- Add document headers and detail lines for quotes/orders/sales/purchases while preserving links to existing sales/purchase rows.
+- Add document numbering, lifecycle/approval states, conversion history, multi-line totals, discounts, additional costs, and payment/tender allocation.
+- Add customer/supplier account statements and receivable/payable posting rules.
+- Add dated installment schedules and reconciliation without fabricating dates for historical aggregate balances.
+
+### Phase 4 — Inventory and warehouse accounting
+
+- Add item attributes, multiple units/barcodes, conversion rules, bundles, and optional dimensional quantities.
+- Add a stock movement ledger, warehouse-level balances/transfers, valuation method, lot/serial/expiry support, and reconciliation-safe opening balances.
+- Add imported/scanner stocktaking, variance reasons/approval, and reorder suggestions tied to actual supplier history.
+
+### Phase 5 — Treasury and extended operations
+
+- Add cashboxes, bank accounts, cash/bank movement, reconciliation, checks/promissory notes, representatives/commissions, fixed assets/depreciation, expenses, tax configuration, and manufacturing/production workflows.
+- Define automatic accounting mappings for every supported source workflow and reversal path.
+
+### Phase 6 — Localization, reporting, print, and release acceptance
+
+- Replace mutation-based translation for business screens with explicit bilingual message keys and a maintainable terminology dictionary.
+- Add configurable report/document layouts, printer routing, bilingual exports, and verified RTL/LTR output.
+- Complete packaged Windows, local-network/offline, accessibility, backup/restore, and upgrade acceptance using synthetic or disposable data.
+- Add regulatory e-invoice integration only after the country, provider, credentials, certification environment, and legal document requirements are confirmed.
+
+## Decisions and proof required before affected implementation
+
+The following requirements are too consequential to infer from public product copy alone:
+
+1. Accounting basis, account hierarchy/templates, fiscal-year/period rules, opening-balance treatment, stock valuation (FIFO/weighted average/other), and the desired policy for historical transactions.
+2. Egyptian tax settings and e-invoice/e-receipt provider/API, certification mode, required document identifiers, and credentials/process ownership.
+3. Multi-currency transaction and settlement behavior, exchange-rate source, and rounding rules.
+4. Exact Al-Rawda behaviors for quotes/orders, returns, commission bases, check lifecycle, production, report templates, and customer/supplier statements.
+5. The legacy branch mapping should remain owner-reviewed against a disposable copy; production IDs must not be inferred or assigned during feature development.
+
+**Parity progress:** not assigned a percentage. The existing retail/POS foundation is substantial, but the prompt’s highest-priority accounting and several core ERP domains are absent. A defensible percentage requires an approved, testable parity matrix.

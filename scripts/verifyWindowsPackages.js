@@ -78,13 +78,14 @@ function isForbiddenPath(value) {
 
 function readArchiveEntries() {
   if (!fs.existsSync(archive)) fail("Missing packaged app.asar: " + path.relative(root, archive));
-  const asarCli = path.resolve(
+  const asarPackageRoot = path.resolve(
     path.dirname(require.resolve("@electron/asar")),
-    "..",
-    "bin",
-    "asar.js"
+    ".."
   );
-  if (!fs.existsSync(asarCli)) fail("The pinned @electron/asar CLI was not found");
+  const asarCli = ["bin/asar.mjs", "bin/asar.js"]
+    .map((relativePath) => path.join(asarPackageRoot, relativePath))
+    .find((candidate) => fs.existsSync(candidate));
+  if (!asarCli) fail("The pinned @electron/asar CLI was not found");
 
   let output;
   try {
