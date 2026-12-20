@@ -24,6 +24,7 @@ The Codex Security Deep Scan could not start because its host requires a managed
 - At the initial baseline there was no repository `AGENTS.md` or project-local `.agents/skills/`. The first implementation stage added `AGENTS.md` and ten project-specific Codex skills under `.agents/skills/`; their workflows and format validation are documented in `docs/CODEX-SKILLS-INVENTORY.md`.
 - Existing audit, feature, UI, and roadmap documents mostly describe snapshots from 2026-12-02 or older. For example, `docs/DEVELOPMENT_ROADMAP.md` describes an active feature branch, while the current checkout is on `main`. Historical CI claims in those documents were not re-run against this revision.
 - The complete row-level parity and AI/skills snapshots are recorded in `docs/AL-RAWDA-FEATURE-PARITY.md` and `docs/CODEX-SKILLS-INVENTORY.md`.
+- The neutral accounting-core design and owner decisions are recorded in `docs/ACCOUNTING_ARCHITECTURE_PROPOSAL.md`; it is not an approved posting policy.
 
 ## Current product inventory
 
@@ -65,6 +66,7 @@ As checked on 2026-12-20 after safe lockfile updates and direct patched package 
 - Backend `npm audit`: **0 known vulnerabilities**.
 - The root's direct `@electron/asar` and `cssnano` dependencies were upgraded to patched 4.3.4 and 10.2.0 releases. A scoped override moves `app-builder-lib`'s `semver` to patched 7.8.6. The package verifier resolves the ASAR v4 `.mjs` CLI and retains the v3 `.js` fallback. The npm audit count fell from 18 (17 moderate, 1 low) to 10 moderate; the CSS parser chain, direct ASAR, minimatch, and semver findings were removed.
 - The remaining root findings are transitive in the Electron packaging chain, including `@electron/asar`, `glob`, `rimraf`, and `temp`. `app-builder-lib@26.18.1`, still used by `electron-builder@26.18.1`, pins `@electron/asar` to 3.4.1, which brings `glob@7.2.3`. Replacing that dependency with ASAR v4 inside the builder before its published compatibility update risks breaking Windows packaging; an upstream release or compatibility-reviewed dependency change is needed.
+- GitHub Dependabot currently reports one open moderate alert, [`GHSA-c6wh-w8c3-cv3g`](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), for transitive `glob@7.2.3`; the semver alert was cleared after the scoped override. Npm's count of 10 is the number of affected dependency records in that Electron chain, not 10 distinct advisory IDs.
 - Older repository documents record zero known vulnerabilities at earlier revisions. Those statements are historical and conflict with the registry result for this current lockfile.
 
 ### Confirmed engineering limitations

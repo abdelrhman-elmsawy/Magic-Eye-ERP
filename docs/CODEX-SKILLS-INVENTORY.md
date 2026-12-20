@@ -2,7 +2,7 @@
 
 **Review date:** 2026-12-20
 **Initial ERP baseline:** `5876e1324f3e6c2f3470ae54bc97b3640f216b22` on `main`
-**Current verified commits:** `9515886` and `0e3baa1`
+**Current verified commits:** audit/release `9515886`, dependency fix `0e3baa1`, project skills `d223b74`
 
 ## Local Codex setup
 
