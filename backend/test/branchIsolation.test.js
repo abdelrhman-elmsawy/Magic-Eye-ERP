@@ -137,6 +137,28 @@ test("new sales are stamped with the server-resolved branch", async () => {
   );
 });
 
+test("manual stock adjustments enforce branch ownership and the stock ceiling", async () => {
+  const boundaryProduct = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 10, 5, 999998, 0, 1)",
+    ["Stock Adjustment Boundary Product"]
+  ).lastInsertRowid;
+  const branchTwoBefore = db.get("SELECT quantity FROM products WHERE id=?", [productTwo]).quantity;
+
+  const results = await Promise.all([
+    request("/products/" + boundaryProduct + "/stock", "admin", "PUT", { quantity: 1 }),
+    request("/products/" + boundaryProduct + "/stock", "admin", "PUT", { quantity: 1 })
+  ]);
+
+  assert.deepEqual(results.map((result) => result.response.status).sort(), [200, 400]);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [boundaryProduct]).quantity, 999999);
+
+  const invalidAmount = await request("/products/" + boundaryProduct + "/stock", "admin", "PUT", { quantity: 0 });
+  assert.equal(invalidAmount.response.status, 400);
+  const crossBranch = await request("/products/" + productTwo + "/stock", "admin", "PUT", { quantity: 2 });
+  assert.equal(crossBranch.response.status, 404);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productTwo]).quantity, branchTwoBefore);
+});
+
 test.after(async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   if (db.raw?.open) db.raw.close();
