@@ -341,6 +341,18 @@ export async function updateStock(
   );
 }
 
+export async function getStockMovements(id, page = 1) {
+  try {
+    const response = await api.get(
+      `${PRODUCT_BASE}/${normalizeId(id)}/stock-movements`,
+      { params: { page, limit: 25 } }
+    );
+    return response?.data || { data: [], pagination: { page, limit: 25, total: 0 } };
+  } catch (error) {
+    throwError(error, "Failed loading stock history");
+  }
+}
+
 /* =====================================
    SALES
 ===================================== */
@@ -406,6 +418,7 @@ export default {
   updateProduct,
   deleteProduct,
   updateStock,
+  getStockMovements,
   sellProduct,
   getSales,
   deleteSale

@@ -19,6 +19,7 @@ const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
+const { recordStockMovement } = require("../utils/stockMovement");
 
 /* =======================================
    HELPERS
@@ -260,9 +261,8 @@ router.post(
             : (product ? num(product.price) : costPrice);
           const appliedCostPrice = costPrice;
           const createdProduct = product ? 0 : 1;
-          const nextQuantity =
-            num(product?.quantity) +
-            quantity;
+          const previousQuantity = num(product?.quantity);
+          const nextQuantity = previousQuantity + quantity;
 
           if (nextQuantity > 999999) {
             return {
@@ -358,6 +358,19 @@ router.post(
               req.branchId
             ]
           );
+
+          recordStockMovement(db, {
+            productId: savedProduct.id,
+            branchId: req.branchId,
+            productName: savedProduct.name,
+            movementType: "purchase_receipt",
+            quantityDelta: quantity,
+            quantityBefore: previousQuantity,
+            quantityAfter: nextQuantity,
+            sourceType: "purchase",
+            sourceId: purchase.lastInsertRowid,
+            actor: req.user
+          });
 
           return {
             purchase,
@@ -593,6 +606,20 @@ router.delete(
             };
           }
 
+          recordStockMovement(db, {
+            productId: product.id,
+            branchId: req.branchId,
+            productName: product.name || item.product_name,
+            movementType: "purchase_reversal",
+            quantityDelta: -quantity,
+            quantityBefore: currentQuantity,
+            quantityAfter: 0,
+            sourceType: "purchase",
+            sourceId: id,
+            actor: req.user,
+            note: "Reversed receipt removed its newly created product"
+          });
+
           const deletion = db.run("DELETE FROM purchases WHERE id=? AND branch_id=?", [id, req.branchId]);
           if (deletion.changes !== 1) {
             const error = new Error("Purchase could not be removed before its new product");
@@ -644,6 +671,19 @@ router.delete(
             }
           };
         }
+
+        recordStockMovement(db, {
+          productId: product.id,
+          branchId: req.branchId,
+          productName: product.name || item.product_name,
+          movementType: "purchase_reversal",
+          quantityDelta: -quantity,
+          quantityBefore: currentQuantity,
+          quantityAfter: currentQuantity - quantity,
+          sourceType: "purchase",
+          sourceId: id,
+          actor: req.user
+        });
 
         const deletion = db.run("DELETE FROM purchases WHERE id=? AND branch_id=?", [id, req.branchId]);
         if (deletion.changes !== 1) {

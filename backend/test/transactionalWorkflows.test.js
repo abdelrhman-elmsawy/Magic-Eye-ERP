@@ -14,6 +14,7 @@ process.env.ADMIN_PASS = "TransactionalWorkflowsPassword123";
 process.env.NODE_ENV = "test";
 
 const db = require("../db");
+const { recordStockMovement } = require("../utils/stockMovement");
 const adminUser = db.get(
   "SELECT id, token_version FROM users WHERE username=?",
   [process.env.ADMIN_USER]
@@ -29,6 +30,7 @@ const token = jwt.sign(
 
 const app = express();
 app.use(express.json());
+app.use("/api/products", require("../routes/productRoutes"));
 app.use("/api/sales", require("../routes/salesRoutes"));
 app.use("/api/purchases", require("../routes/purchaseRoutes"));
 
@@ -75,11 +77,12 @@ function createSale(productId, productName, quantity = 1) {
   ).lastInsertRowid;
 }
 
-async function request(pathname, method, body) {
+async function request(pathname, method, body, options = {}) {
   const response = await fetch(baseUrl + pathname, {
     method,
     headers: {
-      authorization: "Bearer " + token,
+      authorization: "Bearer " + (options.token || token),
+      ...(options.branchId ? { "x-branch-id": String(options.branchId) } : {}),
       ...(body === undefined ? {} : { "content-type": "application/json" })
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
@@ -115,6 +118,30 @@ test("sale creation decrements stock and records financial values together", asy
     total: 100,
     profit: 60
   });
+  assert.deepEqual(
+    db.get("SELECT movement_type, quantity_delta, quantity_before, quantity_after, source_type, source_id FROM inventory_movements WHERE source_type='sale' AND source_id=?", [result.body.saleId]),
+    {
+      movement_type: "sale_issue",
+      quantity_delta: -2,
+      quantity_before: 5,
+      quantity_after: 3,
+      source_type: "sale",
+      source_id: result.body.saleId
+    }
+  );
+});
+
+test("stock movement failure rolls back a sale and its stock decrement", async () => {
+  const productId = createProduct("Rollback Sale Ledger Widget", { quantity: 4 });
+  db.exec(`CREATE TRIGGER fail_test_sale_movement BEFORE INSERT ON inventory_movements
+    WHEN NEW.movement_type='sale_issue' AND NEW.product_id=${Number(productId)}
+    BEGIN SELECT RAISE(ABORT, 'forced sale movement failure'); END`);
+  const beforeSales = db.get("SELECT COUNT(*) AS count FROM sales").count;
+  const result = await request("/sales/sell", "POST", { id: productId, quantity: 1 });
+  assert.equal(result.response.status, 500);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 4);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM sales").count, beforeSales);
+  db.exec("DROP TRIGGER fail_test_sale_movement");
 });
 
 test("sale insert failure rolls back the stock decrement", async () => {
@@ -180,6 +207,10 @@ test("sale deletion refuses a stock overflow and succeeds after stock is within 
   assert.equal(reversed.response.status, 200, JSON.stringify(reversed.body));
   assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 999999);
   assert.equal(db.get("SELECT id FROM sales WHERE id=?", [saleId]), undefined);
+  assert.deepEqual(
+    db.get("SELECT movement_type, quantity_before, quantity_after FROM inventory_movements WHERE source_type='sale' AND source_id=? ORDER BY id DESC LIMIT 1", [saleId]),
+    { movement_type: "sale_reversal", quantity_before: 999997, quantity_after: 999999 }
+  );
 });
 
 test("purchase creation snapshots previous prices and reversal restores quantity and prices", async () => {
@@ -213,6 +244,107 @@ test("purchase creation snapshots previous prices and reversal restores quantity
     { quantity: 4, price: 20, cost_price: 10 }
   );
   assert.equal(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]), undefined);
+  assert.deepEqual(
+    db.query("SELECT movement_type, quantity_delta, quantity_before, quantity_after FROM inventory_movements WHERE source_type='purchase' AND source_id=? ORDER BY id", [created.body.purchaseId]),
+    [
+      { movement_type: "purchase_receipt", quantity_delta: 3, quantity_before: 4, quantity_after: 7 },
+      { movement_type: "purchase_reversal", quantity_delta: -3, quantity_before: 7, quantity_after: 4 }
+    ]
+  );
+});
+
+test("purchase movement failure rolls back the purchase and stock increase", async () => {
+  const productId = createProduct("Rollback Purchase Ledger Widget", { quantity: 3 });
+  db.exec(`CREATE TRIGGER fail_test_purchase_movement BEFORE INSERT ON inventory_movements
+    WHEN NEW.movement_type='purchase_receipt' AND NEW.product_id=${Number(productId)}
+    BEGIN SELECT RAISE(ABORT, 'forced purchase movement failure'); END`);
+  const result = await request("/purchases", "POST", {
+    product_name: "Rollback Purchase Ledger Widget", quantity: 2, cost_price: 10, price: 20
+  });
+  assert.equal(result.response.status, 500);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 3);
+  assert.equal(db.get("SELECT COUNT(*) AS total FROM purchases WHERE product_id=?", [productId]).total, 0);
+  db.exec("DROP TRIGGER fail_test_purchase_movement");
+});
+
+test("product opening stock, manual receipts, and retirement are recorded and readable after deletion", async () => {
+  const created = await request("/products", "POST", {
+    name: "Ledger Lifecycle Widget", price: 20, cost_price: 10, quantity: 5, min_quantity: 0
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  const productId = created.body.productId;
+  const stock = await request("/products/" + productId + "/stock", "PUT", { quantity: 2 });
+  assert.equal(stock.response.status, 200, JSON.stringify(stock.body));
+  assert.equal(stock.body.quantity, 7);
+
+  const history = await request("/products/" + productId + "/stock-movements?limit=10", "GET");
+  assert.equal(history.response.status, 200, JSON.stringify(history.body));
+  assert.equal(history.body.legacyHistoryAvailable, false);
+  assert.deepEqual(history.body.data.map((movement) => movement.movement_type), ["manual_receipt", "opening_balance"]);
+  assert.equal(Object.hasOwn(history.body.data[0], "cost_price"), false);
+
+  const removed = await request("/products/" + productId, "DELETE");
+  assert.equal(removed.response.status, 200, JSON.stringify(removed.body));
+  const preserved = db.get(
+    "SELECT movement_type, quantity_delta, quantity_before, quantity_after FROM inventory_movements WHERE product_id=? ORDER BY id DESC LIMIT 1",
+    [productId]
+  );
+  assert.deepEqual(preserved, {
+    movement_type: "product_retirement",
+    quantity_delta: -7,
+    quantity_before: 7,
+    quantity_after: 0
+  });
+  const afterDeletion = await request("/products/" + productId + "/stock-movements", "GET");
+  assert.equal(afterDeletion.response.status, 200, JSON.stringify(afterDeletion.body));
+  assert.equal(afterDeletion.body.pagination.total, 3);
+});
+
+test("stock movement history is restricted to the selected owner branch", async () => {
+  const branchId = db.run(
+    "INSERT INTO branches (code, name, is_active, is_default) VALUES ('LEDGER-SECOND', 'Ledger Second', 1, 0)"
+  ).lastInsertRowid;
+  const productId = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES ('Second Branch Ledger Widget', 20, 10, 2, 0, ?)",
+    [branchId]
+  ).lastInsertRowid;
+  recordStockMovement(db, {
+    productId,
+    branchId,
+    productName: "Second Branch Ledger Widget",
+    movementType: "opening_balance",
+    quantityDelta: 2,
+    quantityBefore: 0,
+    quantityAfter: 2,
+    sourceType: "product",
+    sourceId: productId
+  });
+  const ownerId = db.run(
+    "INSERT INTO users (username, password, role, branch_id, is_active) VALUES ('ledger-owner-test', 'unused-test-hash', 'owner', 1, 1)"
+  ).lastInsertRowid;
+  const ownerToken = jwt.sign(
+    { id: ownerId, token_version: 0 },
+    process.env.JWT_SECRET,
+    { algorithm: "HS256", expiresIn: "1h" }
+  );
+
+  const selectedBranch = await request(
+    "/products/" + productId + "/stock-movements",
+    "GET",
+    undefined,
+    { token: ownerToken, branchId }
+  );
+  assert.equal(selectedBranch.response.status, 200, JSON.stringify(selectedBranch.body));
+  assert.equal(selectedBranch.body.data.length, 1);
+  assert.equal(selectedBranch.body.data[0].product_id, productId);
+
+  const otherBranch = await request(
+    "/products/" + productId + "/stock-movements",
+    "GET",
+    undefined,
+    { token: ownerToken, branchId: 1 }
+  );
+  assert.equal(otherBranch.response.status, 404);
 });
 
 test("concurrent purchases cannot exceed the stock quantity ceiling", async () => {
@@ -399,6 +531,13 @@ test("reversing a pristine purchase-created product removes the new product", as
   assert.equal(reversed.response.status, 200, JSON.stringify(reversed.body));
   assert.equal(db.get("SELECT id FROM products WHERE id=?", [product.id]), undefined);
   assert.equal(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]), undefined);
+  assert.deepEqual(
+    db.query("SELECT movement_type, quantity_delta, quantity_before, quantity_after FROM inventory_movements WHERE source_type='purchase' AND source_id=? ORDER BY id", [created.body.purchaseId]),
+    [
+      { movement_type: "purchase_receipt", quantity_delta: 3, quantity_before: 0, quantity_after: 3 },
+      { movement_type: "purchase_reversal", quantity_delta: -3, quantity_before: 3, quantity_after: 0 }
+    ]
+  );
 });
 
 test("reversing a purchase-created product is blocked if its stock was changed later", async () => {

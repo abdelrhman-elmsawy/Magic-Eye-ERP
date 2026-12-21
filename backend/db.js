@@ -20,6 +20,7 @@ const Database =
 const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
 const { migrateBranchFoundation } = require("./migrations/branchFoundation");
 const { migrateBusinessActivities } = require("./migrations/businessActivities");
+const { migrateInventoryMovements } = require("./migrations/inventoryMovements");
 const { migrateUsernames } = require("./migrations/usernames");
 
 /* ==========================================
@@ -677,6 +678,7 @@ migrateCustomerIdentity(db);
 // Add branch ownership columns and a registry without assigning legacy records.
 migrateBranchFoundation(db);
 migrateBusinessActivities(db);
+migrateInventoryMovements(db);
 
 // Enforce case-insensitive username identity while preserving any legacy collisions.
 const usernameMigration = migrateUsernames(db);

@@ -182,3 +182,9 @@ The following requirements are too consequential to infer from public product co
 5. The legacy branch mapping should remain owner-reviewed against a disposable copy; production IDs must not be inferred or assigned during feature development.
 
 **Parity progress:** not assigned a percentage. The existing retail/POS foundation is substantial, but the prompt’s highest-priority accounting and several core ERP domains are absent. A defensible percentage requires an approved, testable parity matrix.
+
+## Follow-up implementation update — quantity movement ledger
+
+The additive `inventory_movements_v1` migration introduces an append-only, branch-scoped quantity ledger. It deliberately does not fabricate entries for pre-migration stock, sales, or purchases. New product opening quantities, purchase receipts/reversals, sales/issues/reversals, manual stock increases, and product retirement are recorded atomically with their source operation. Product history remains available after a product row is deleted and exposes quantity/audit fields without exposing cost data. No valuation method, stocktake variance policy, warehouse model, or accounting posting policy is inferred.
+
+Verification on this implementation: `npm test` passed 306/306, `npm run test:frontend` passed 19/19, `npm run build` succeeded, and Windows NSIS/Portable packaging plus `npm run verify:windows-packages` succeeded with 13,287 ASAR entries. Package verification explicitly requires the new migration and movement utility. Pending acceptance includes installed-customer database upgrade/recovery, manual role/branch interaction, and product-owner decisions for valuation, stocktakes, and warehouse transfers.

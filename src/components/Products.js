@@ -16,6 +16,7 @@ import {
   Boxes,
   DollarSign,
   ScanLine,
+  History,
   X,
   Save
 } from "lucide-react";
@@ -25,7 +26,7 @@ import { money } from "../utils/money"; // Import centralized money helper
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
 import SavedSearches from "./SavedSearches";
-import { getProductByBarcode } from "../services/productService";
+import { getProductByBarcode, getStockMovements } from "../services/productService";
 import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
 import BulkSelectionToolbar from "./BulkSelectionToolbar";
 import { getSelectedRows } from "../../shared/bulkExport.mjs";
@@ -89,6 +90,14 @@ export default function Products({
   const setSearch = externalSetSearch ?? setLocalSearch;
   const [formOpen, setFormOpen] = useState(false);
   const { dialogRef, titleId } = useAccessibleDialog(formOpen, closeForm);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const { dialogRef: historyDialogRef, titleId: historyTitleId } = useAccessibleDialog(historyOpen, closeHistory);
+  const [historyProduct, setHistoryProduct] = useState(null);
+  const [historyRows, setHistoryRows] = useState([]);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -259,6 +268,38 @@ export default function Products({
     setFormOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
+  }
+
+  function closeHistory() {
+    setHistoryOpen(false);
+    setHistoryProduct(null);
+    setHistoryRows([]);
+    setHistoryPage(1);
+    setHistoryTotal(0);
+    setHistoryError("");
+  }
+
+  async function loadStockHistory(product, page = 1) {
+    if (!product) return;
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const result = await getStockMovements(product.id, page);
+      setHistoryRows(Array.isArray(result?.data) ? result.data : []);
+      setHistoryPage(Number(result?.pagination?.page || page));
+      setHistoryTotal(Number(result?.pagination?.total || 0));
+    } catch (error) {
+      setHistoryError(error.message || "Failed loading stock history");
+      setHistoryRows([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  function openStockHistory(product) {
+    setHistoryProduct(product);
+    setHistoryOpen(true);
+    loadStockHistory(product, 1);
   }
 
   async function saveProduct() {
@@ -548,7 +589,17 @@ export default function Products({
                       </td>
                     )}
                     <td className="p-4 font-medium">
-                      {item.name}
+                      <div className="flex items-center gap-2">
+                        <span>{item.name}</span>
+                        <button
+                          onClick={() => openStockHistory(item)}
+                          title={isArabic ? "سجل حركات المخزون" : "Stock movement history"}
+                          aria-label={isArabic ? `سجل مخزون ${item.name}` : `Stock history for ${item.name}`}
+                          className="p-2 rounded-xl bg-white/5 text-slate-300 hover:bg-white/10"
+                        >
+                          <History size={15} />
+                        </button>
+                      </div>
                     </td>
 
                     <td className="p-4">
@@ -730,6 +781,63 @@ export default function Products({
             <button disabled={saving} onClick={saveProduct} className="mt-5 w-full h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 font-semibold flex items-center justify-center gap-2">
               <Save size={18} /> {saving ? "Saving..." : editingId ? "Save Product Changes" : "Save Product"}
             </button>
+          </section>
+        </div>
+      )}
+
+      {historyOpen && (
+        <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <section ref={historyDialogRef} role="dialog" aria-modal="true" aria-labelledby={historyTitleId} tabIndex={-1} className="app-dialog-panel w-full max-w-3xl rounded-3xl border border-white/10 bg-slate-900 p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 id={historyTitleId} className="text-xl font-bold">
+                {isArabic ? "حركات مخزون" : "Stock movements"}: {historyProduct?.name}
+              </h2>
+              <button onClick={closeHistory} aria-label={isArabic ? "إغلاق سجل المخزون" : "Close stock history"} className="p-2 rounded-xl bg-white/5"><X size={18} /></button>
+            </div>
+            <p className="text-sm text-slate-400 mb-4">
+              {isArabic
+                ? "السجل يبدأ من تثبيت هذه الميزة؛ لا تتوفر حركات تاريخية أقدم."
+                : "History starts with this feature; older movements are not available."}
+            </p>
+            {historyLoading ? (
+              <p className="py-8 text-center text-slate-400">{isArabic ? "جارٍ التحميل..." : "Loading..."}</p>
+            ) : historyError ? (
+              <p role="alert" className="py-5 text-center text-red-300">{historyError}</p>
+            ) : historyRows.length === 0 ? (
+              <p className="py-8 text-center text-slate-400">{isArabic ? "لا توجد حركات مسجلة بعد." : "No movements recorded yet."}</p>
+            ) : (
+              <div className="overflow-auto">
+                <table className="app-data-table min-w-[650px] w-full">
+                  <thead><tr>
+                    <th className="p-3">{isArabic ? "التاريخ" : "Date"}</th>
+                    <th className="p-3">{isArabic ? "الحركة" : "Movement"}</th>
+                    <th className="p-3">{isArabic ? "التغير" : "Change"}</th>
+                    <th className="p-3">{isArabic ? "قبل" : "Before"}</th>
+                    <th className="p-3">{isArabic ? "بعد" : "After"}</th>
+                    <th className="p-3">{isArabic ? "المرجع" : "Reference"}</th>
+                  </tr></thead>
+                  <tbody>{historyRows.map((movement) => (
+                    <tr key={movement.id} className="border-t border-white/5">
+                      <td className="p-3">{movement.created_at}</td>
+                      <td className="p-3">{movement.movement_type.replaceAll("_", " ")}</td>
+                      <td className={`p-3 ${Number(movement.quantity_delta) < 0 ? "text-red-300" : "text-emerald-300"}`}>
+                        {Number(movement.quantity_delta) > 0 ? "+" : ""}{movement.quantity_delta}
+                      </td>
+                      <td className="p-3">{movement.quantity_before}</td>
+                      <td className="p-3">{movement.quantity_after}</td>
+                      <td className="p-3">{movement.source_type}{movement.source_id ? ` #${movement.source_id}` : ""}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                <div className="flex items-center justify-between pt-4 text-sm text-slate-400">
+                  <span>{historyTotal} {isArabic ? "حركة" : "movements"}</span>
+                  <div className="flex gap-2">
+                    <button disabled={historyPage <= 1} onClick={() => loadStockHistory(historyProduct, historyPage - 1)} className="px-3 py-2 rounded-xl bg-white/5 disabled:opacity-40">{isArabic ? "السابق" : "Previous"}</button>
+                    <button disabled={historyPage * 25 >= historyTotal} onClick={() => loadStockHistory(historyProduct, historyPage + 1)} className="px-3 py-2 rounded-xl bg-white/5 disabled:opacity-40">{isArabic ? "التالي" : "Next"}</button>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         </div>
       )}

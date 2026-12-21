@@ -12,6 +12,7 @@ const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
+const { recordStockMovement } = require("../utils/stockMovement");
 
 /* ==========================================
    CONFIG
@@ -318,6 +319,53 @@ router.get(
 );
 
 router.get(
+  "/:id/stock-movements",
+  auth,
+  branchContext,
+  requireResource("products"),
+  (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid product id" });
+    }
+
+    try {
+      const { limit, page, offset } = getPagination(req.query, { maxLimit: 100, defaultLimit: 25 });
+      const total = Number(db.get(
+        "SELECT COUNT(*) AS total FROM inventory_movements WHERE product_id=? AND branch_id=?",
+        [id, req.branchId]
+      )?.total || 0);
+      const productExists = Boolean(db.get(
+        "SELECT id FROM products WHERE id=? AND branch_id=?",
+        [id, req.branchId]
+      ));
+      if (!productExists && total === 0) {
+        return res.status(404).json({ success: false, message: "Product history not found" });
+      }
+
+      const data = db.query(
+        `SELECT id, product_id, product_name, movement_type, quantity_delta,
+                quantity_before, quantity_after, source_type, source_id,
+                actor_name, note, created_at
+         FROM inventory_movements
+         WHERE product_id=? AND branch_id=?
+         ORDER BY id DESC LIMIT ? OFFSET ?`,
+        [id, req.branchId, limit, offset]
+      );
+      return res.json({
+        success: true,
+        data,
+        pagination: { page, limit, total },
+        legacyHistoryAvailable: false
+      });
+    } catch (err) {
+      console.error("Load stock movements error:", err);
+      return res.status(500).json({ success: false, message: "Failed to load stock movements" });
+    }
+  }
+);
+
+router.get(
 "/:id",
 auth,
 
@@ -491,6 +539,20 @@ router.post(
             req.branchId
           ]
         );
+        if (quantity > 0) {
+          recordStockMovement(db, {
+            productId: info.lastInsertRowid,
+            branchId: req.branchId,
+            productName: name,
+            movementType: "opening_balance",
+            quantityDelta: quantity,
+            quantityBefore: 0,
+            quantityAfter: quantity,
+            sourceType: "product",
+            sourceId: info.lastInsertRowid,
+            actor: req.user
+          });
+        }
         return { info };
       }).immediate();
 
@@ -550,43 +612,45 @@ router.put(
       });
     }
 
-    const product = getProduct(id, req.branchId);
-
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found"
-      });
-    }
-
     try {
-      const update = db.run(
-        `
-        UPDATE products
-        SET quantity=quantity+?
-        WHERE id=? AND branch_id=? AND quantity+?<=999999
-        `,
-        [amount, id, req.branchId, amount]
-      );
-
-      if (!update.changes) {
-        const current = getProduct(id, req.branchId);
-        return res.status(current ? 400 : 404).json({
-          success: false,
-          message: current
-            ? "Stock quantity cannot exceed 999999"
-            : "Product not found"
+      const result = db.transaction(() => {
+        const product = getProduct(id, req.branchId);
+        if (!product) return { error: { status: 404, message: "Product not found" } };
+        const before = Number(product.quantity);
+        if (!Number.isFinite(before) || before < 0 || before + amount > 999999) {
+          return { error: { status: 400, message: "Stock quantity cannot exceed 999999" } };
+        }
+        const update = db.run(
+          "UPDATE products SET quantity=quantity+? WHERE id=? AND branch_id=? AND quantity=?",
+          [amount, id, req.branchId, before]
+        );
+        if (update.changes !== 1) {
+          return { error: { status: 409, message: "Stock changed before update; refresh and try again" } };
+        }
+        recordStockMovement(db, {
+          productId: id,
+          branchId: req.branchId,
+          productName: product.name,
+          movementType: "manual_receipt",
+          quantityDelta: amount,
+          quantityBefore: before,
+          quantityAfter: before + amount,
+          sourceType: "stock_adjustment",
+          actor: req.user
         });
+        return { product, quantity: before + amount };
+      }).immediate();
+
+      if (result.error) {
+        return res.status(result.error.status).json({ success: false, message: result.error.message });
       }
 
-      const updatedProduct = getProduct(id, req.branchId);
-
-      logActivity(req.user, "ADD_PRODUCT_STOCK", `${product.name} +${amount}`, req.ip, req.branchId);
+      logActivity(req.user, "ADD_PRODUCT_STOCK", `${result.product.name} +${amount}`, req.ip, req.branchId);
       emit(req);
 
       return res.json({
         success: true,
-        quantity: updatedProduct.quantity,
+        quantity: result.quantity,
         message: "Stock increased successfully"
       });
     } catch (err) {
@@ -739,31 +803,54 @@ router.delete(
 
     try {
       const remove = db.transaction(() => {
+        const current = getProduct(id, req.branchId);
+        if (!current) return { error: { status: 404, message: "Product not found" } };
         const history = db.get(
           `
           SELECT
             EXISTS(SELECT 1 FROM sales WHERE (product_id=? OR LOWER(product_name)=LOWER(?)) AND branch_id=?) AS has_sales,
             EXISTS(SELECT 1 FROM purchases WHERE (product_id=? OR LOWER(product_name)=LOWER(?)) AND branch_id=?) AS has_purchases
           `,
-          [id, product.name, req.branchId, id, product.name, req.branchId]
+          [id, current.name, req.branchId, id, current.name, req.branchId]
         );
 
         if (history.has_sales || history.has_purchases) {
-          return false;
+          return { error: { status: 409, message: "Cannot delete a product with sales or purchase history" } };
         }
 
-        db.run("DELETE FROM products WHERE id=? AND branch_id=?", [id, req.branchId]);
-        return true;
+        const currentQuantity = Number(current.quantity);
+        if (!Number.isFinite(currentQuantity) || currentQuantity < 0 || currentQuantity > 999999) {
+          return { error: { status: 409, message: "Product stock is invalid; reconcile it before deletion" } };
+        }
+        if (currentQuantity > 0) {
+          recordStockMovement(db, {
+            productId: id,
+            branchId: req.branchId,
+            productName: current.name,
+            movementType: "product_retirement",
+            quantityDelta: -currentQuantity,
+            quantityBefore: currentQuantity,
+            quantityAfter: 0,
+            sourceType: "product",
+            sourceId: id,
+            actor: req.user,
+            note: "Product deleted with remaining stock"
+          });
+        }
+
+        const deletion = db.run("DELETE FROM products WHERE id=? AND branch_id=?", [id, req.branchId]);
+        if (deletion.changes !== 1) {
+          return { error: { status: 409, message: "Product changed before deletion; refresh and try again" } };
+        }
+        return { success: true, productName: current.name };
       }).immediate;
 
-      if (!remove()) {
-        return res.status(409).json({
-          success: false,
-          message: "Cannot delete a product with sales or purchase history"
-        });
+      const result = remove();
+      if (result.error) {
+        return res.status(result.error.status).json({ success: false, message: result.error.message });
       }
 
-      logActivity(req.user, "DELETE_PRODUCT", product.name, req.ip, req.branchId);
+      logActivity(req.user, "DELETE_PRODUCT", result.productName, req.ip, req.branchId);
       emit(req);
 
       return res.json({

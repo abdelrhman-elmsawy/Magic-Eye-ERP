@@ -19,6 +19,7 @@ const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource, requirePage } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
+const { recordStockMovement } = require("../utils/stockMovement");
 
 /* =======================================
    HELPERS
@@ -289,6 +290,8 @@ const result = db.transaction(() => {
 
   const total = roundMoney(unitPrice * quantity);
   const profit = roundMoney((unitPrice - cost) * quantity);
+  const quantityBefore = availableQuantity;
+  const quantityAfter = quantityBefore - quantity;
   const stockUpdate = db.run(
     "UPDATE products SET quantity=quantity-? WHERE id=? AND branch_id=? AND quantity>=? AND quantity<=999999",
     [quantity, id, req.branchId, quantity]
@@ -321,6 +324,18 @@ const result = db.transaction(() => {
       req.branchId
     ]
   );
+  recordStockMovement(db, {
+    productId: fresh.id,
+    branchId: req.branchId,
+    productName: fresh.name,
+    movementType: "sale_issue",
+    quantityDelta: -quantity,
+    quantityBefore,
+    quantityAfter,
+    sourceType: "sale",
+    sourceId: info.lastInsertRowid,
+    actor: req.user
+  });
   return { info, total, profit, name: fresh.name };
 }).immediate();
 
@@ -395,6 +410,8 @@ const result = db.transaction(() => {
     };
   }
 
+  const quantityBefore = currentQuantity;
+  const quantityAfter = quantityBefore + quantity;
   const stockUpdate = db.run(
     "UPDATE products SET quantity=quantity+? WHERE id=? AND branch_id=? AND quantity>=0 AND quantity+?<=999999",
     [quantity, product.id, req.branchId, quantity]
@@ -407,6 +424,19 @@ const result = db.transaction(() => {
       }
     };
   }
+
+  recordStockMovement(db, {
+    productId: product.id,
+    branchId: req.branchId,
+    productName: product.name,
+    movementType: "sale_reversal",
+    quantityDelta: quantity,
+    quantityBefore,
+    quantityAfter,
+    sourceType: "sale",
+    sourceId: id,
+    actor: req.user
+  });
 
   const deletion = db.run("DELETE FROM sales WHERE id=? AND branch_id=?", [id, req.branchId]);
   if (deletion.changes !== 1) {
