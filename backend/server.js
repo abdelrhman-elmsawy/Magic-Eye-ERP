@@ -551,6 +551,11 @@ load(
 );
 
 load(
+  "/api/warehouses",
+  "./routes/warehouseRoutes"
+);
+
+load(
   "/api/sales",
   "./routes/salesRoutes"
 );

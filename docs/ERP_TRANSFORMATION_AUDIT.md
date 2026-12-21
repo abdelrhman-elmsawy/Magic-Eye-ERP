@@ -301,3 +301,17 @@ Added branch-scoped cashboxes, bank accounts, and append-only treasury movements
 - **Routes (`backend/routes/treasuryRoutes.js`, mounted at `/api/treasury`):** Branch-scoped and RBAC-protected (`owner`, `superadmin`, `admin`, `accountant` read; full admins write). Supports `GET/POST /accounts`, `GET/POST /movements` (`receipt`/`payment` with overdraft guard `409` and auto-posted balanced GL journal entry), and atomic `POST /transfers` (`transfer_out` + `transfer_in` + linked GL entry).
 - **Tests (`backend/test/treasuryCore.test.js`):** Verifies migration idempotency, RBAC (`403` cashier read / `403` accountant write), receipt/payment balance tracking, overdraft rejection (`409`), atomic cashbox-to-bank transfer, balanced GL trial balance sync, and append-only SQLite triggers.
 - **Verification:** Full backend suite `npm test` exited **0** (all **328/328** tests passed). Run `git push origin main` locally to publish.
+
+## Follow-up implementation update — Closing in-progress phases (Phase 7, Phase 12, Phase 14 & Phase 15)
+
+- **Phase 7 — Multi-warehouse inventory & multiple units/barcodes (`backend/migrations/warehouseInventory.js`, `backend/routes/warehouseRoutes.js`, `backend/test/warehouseInventory.test.js`):**
+  - Added additive `warehouse_inventory_v1` migration: `warehouses`, `warehouse_stock`, append-only `warehouse_transfers` (guarded by SQLite `no_update`/`no_delete` triggers), and `product_units` (multiple barcodes & conversion factors). Wired in `backend/db.js`, mounted at `/api/warehouses` in `backend/server.js`, and registered in `scripts/verifyWindowsPackages.js`.
+  - Preserves existing `products.quantity` without fabricating historical warehouse balances.
+- **Phase 12 — Financial statements & treasury UI (`src/components/AccountingReports.js`, `src/components/Reports.js`):**
+  - Added bilingual RTL/LTR-safe `AccountingReports` tab panel (Trial balance, Income statement, Balance sheet, Cashboxes & banks) connected strictly to live posted accrual-basis endpoints (`/api/accounting/*`, `/api/treasury/accounts`), hidden behind `canViewFinancialDetails`.
+- **Phase 14 — Security status:** Dependabot alert `#2` (`GHSA-c6wh-w8c3-cv3g`, transitive `glob@7.2.3` inside `electron-builder@26.18.1` → `app-builder-lib@26.18.1` → `@electron/asar@3.4.1`) remains tracked as an upstream-blocked moderate advisory; no breaking downgrade was applied.
+- **Phase 15 — Verification & packaging alignment:**
+  - `npm test`: exited **0** (**329/329** tests passed, including `warehouseInventory.test.js`).
+  - `npm run build`: succeeded in **9.69s** (`vite build --outDir build`, zero errors).
+  - `scripts/verifyWindowsPackages.js`: updated required archive & manifest lists to include `accountingCore`, `accountingRoutes`, `treasuryCore`, `treasuryRoutes`, `warehouseInventory`, and `warehouseRoutes`.
+  - Local commands pending outside sandbox: `git push origin main`, `npm run test:frontend`, and `npm run dist && npm run verify:windows-packages` (plus manual Windows install/print/restore checks).
