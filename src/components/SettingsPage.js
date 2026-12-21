@@ -16,6 +16,8 @@ import {
 import api from "../api";
 import { APP_VERSION } from "../utils/appVersion";
 import { logoOrDefault } from "../utils/branding";
+import { PALETTES, applyPalette, readPalette } from "../utils/theme";
+import { t as translate } from "../utils/i18n";
 import PageHeader from "./ui/PageHeader";
 
 const DEFAULTS = {
@@ -27,8 +29,18 @@ const DEFAULTS = {
 };
 
 export default function SettingsPage({
-  language = "ar"
+  language = "ar",
+  user = null
 }) {
+  const [palette, setPalette] = useState(() => readPalette(user?.id));
+
+  useEffect(() => {
+    setPalette(readPalette(user?.id));
+  }, [user?.id]);
+
+  function handlePaletteChange(nextPalette) {
+    setPalette(applyPalette(nextPalette, user?.id));
+  }
   const [companyName, setCompanyName] =
     useState(
       DEFAULTS.company_name
@@ -274,7 +286,7 @@ export default function SettingsPage({
 
             <Building2
               size={16}
-              className="absolute left-3 top-3.5 text-slate-400"
+              className="absolute start-3 top-3.5 text-slate-400"
             />
 
             <input
@@ -287,7 +299,7 @@ export default function SettingsPage({
                     .value
                 )
               }
-              className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-4"
+              className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 ps-10 pe-4"
             />
 
           </div>
@@ -379,6 +391,36 @@ export default function SettingsPage({
         )}
 
       </div>
+
+      <section className="app-surface app-section" aria-labelledby="app-appearance-title">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="app-appearance-title" className="app-section-title">
+              {translate(language, "settings.appearance")}
+            </h2>
+            <p className="app-section-description">
+              {translate(language, "palette.description")}
+            </p>
+          </div>
+          <div
+            className="cb-palette-bar"
+            role="group"
+            aria-label={translate(language, "palette.label")}
+          >
+            {PALETTES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={palette === item ? "cb-palette-pill is-active" : "cb-palette-pill"}
+                aria-pressed={palette === item}
+                onClick={() => handlePaletteChange(item)}
+              >
+                {translate(language, `palette.${item}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className="app-surface app-section" aria-labelledby="app-about-title">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

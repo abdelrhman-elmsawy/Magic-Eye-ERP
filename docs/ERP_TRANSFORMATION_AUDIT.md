@@ -260,3 +260,11 @@ Extended the Dashboard with interactive, keyboard-accessible Corbel patterns pow
 - **Verification in this session:**
   - `npm run build`: succeeded in **11.99s** (`vite build --outDir build`, zero errors).
   - `npm run test:frontend` and `git push origin main`: run locally outside the sandbox to confirm 22/22 frontend tests and push to `origin/main`.
+
+## Follow-up implementation update — Phase 13 completion (Settings palette + explicit i18n foundation)
+
+Completed the Corbel UI/UX reference adaptation and explicit localization foundation for **Phase 13** on the existing React/Vite/Tailwind/JS/`framer-motion` stack (zero demo data, zero TypeScript/shadcn churn):
+
+- **Explicit localization helper (`src/utils/i18n.js`):** Added lightweight bilingual `ar`/`en` message dictionary (`MESSAGES`), `normalizeLanguage`, `getDirection`, and `t(language, key, fallback)` helpers so screens can adopt explicit component-owned translation keys alongside the legacy compatibility layer.
+- **Settings appearance & palette panel (`src/components/SettingsPage.js`):** Added a live Appearance & Palette section using `PALETTES`, `readPalette`, `applyPalette`, and `i18n.js`, persisted per user and synced with the Dashboard switcher. Also replaced physical `left-3`/`pl-10` classes on the Company Name input with RTL/LTR-safe logical classes (`start-3`/`ps-10`).
+- **Verification:** `npm run build` succeeded in **11.01s** (`vite build --outDir build`, zero errors); run `git push origin main` and `npm run test:frontend` locally outside the sandbox.
