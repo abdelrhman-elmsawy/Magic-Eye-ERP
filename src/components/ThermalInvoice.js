@@ -270,7 +270,7 @@ Date:${dateText}`,
 
             {logo ? (
               <img
-                src={logo}
+                src={logoOrDefault(logo)}
                 alt="logo"
                 className="w-[72px] h-[72px] mx-auto rounded-xl object-cover"
               />

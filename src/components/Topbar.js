@@ -310,7 +310,7 @@ export default function Topbar({
 
             {logo ? (
               <img
-                src={logo}
+                src={logoOrDefault(logo)}
                 alt="logo"
                 className="w-12 h-12 rounded-2xl object-cover"
               />

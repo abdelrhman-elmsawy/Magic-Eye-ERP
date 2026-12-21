@@ -1,4 +1,6 @@
 const router = require("express").Router();
+const { apiRateLimit } = require("../middleware/rateLimit");
+router.use(apiRateLimit);
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");

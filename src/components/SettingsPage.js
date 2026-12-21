@@ -184,12 +184,12 @@ export default function SettingsPage({
     if (!file) return;
 
     if (
-      !file.type.startsWith(
-        "image/"
+      !["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "image/x-icon"].includes(
+        String(file.type || "").toLowerCase()
       )
     ) {
       alert(
-        "Image only"
+        "Image only (PNG, JPG, GIF, WebP)"
       );
       return;
     }
@@ -212,7 +212,7 @@ export default function SettingsPage({
     reader.onload =
       () =>
         setLogo(
-          reader.result
+          logoOrDefault(reader.result)
         );
 
     reader.readAsDataURL(

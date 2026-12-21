@@ -24,6 +24,7 @@ import {
 
 import api from "../api";
 import { APP_VERSION } from "../utils/appVersion";
+import { logoOrDefault } from "../utils/branding";
 
 /* =====================================
    CLOCK
@@ -192,8 +193,7 @@ export default function LoginPage({
         );
 
         setLogo(
-          s.logo ||
-            "/logo.png"
+          logoOrDefault(s.logo)
         );
       }
 
@@ -358,13 +358,12 @@ export default function LoginPage({
           <div className="flex items-center gap-4 mb-8">
 
             <img
-              src={logo}
+              src={logoOrDefault(logo)}
               alt="logo"
               className="w-20 h-20 rounded-3xl object-cover bg-white"
-              onError={(e) =>
-                (e.target.src =
-                  "/logo.png")
-              }
+              onError={(e) => {
+                e.currentTarget.src = "/logo.png";
+              }}
             />
 
             <div>
@@ -431,13 +430,12 @@ export default function LoginPage({
           <div className="lg:hidden text-center mb-8">
 
             <img
-              src={logo}
+              src={logoOrDefault(logo)}
               alt="logo"
               className="w-20 h-20 mx-auto rounded-3xl object-cover bg-white mb-4"
-              onError={(e) =>
-                (e.target.src =
-                  "/logo.png")
-              }
+              onError={(e) => {
+                e.currentTarget.src = "/logo.png";
+              }}
             />
 
             <h1 className="text-2xl font-bold">

@@ -407,7 +407,7 @@ export default function Sidebar({
 
                 {logo ? (
                   <img
-                    src={logo}
+                    src={logoOrDefault(logo)}
                     alt="logo"
                     className="w-11 h-11 rounded-2xl object-cover"
                   />

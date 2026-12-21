@@ -1,6 +1,8 @@
 "use strict";
 
 const router = require("express").Router();
+const { apiRateLimit } = require("../middleware/rateLimit");
+router.use(apiRateLimit);
 const db = require("../db");
 const auth = require("../middleware/auth");
 const { isOwnerRole, normalizeRole } = require("../utils/rolePolicy");

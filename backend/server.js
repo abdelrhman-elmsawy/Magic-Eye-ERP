@@ -11,7 +11,6 @@ const crypto = require("crypto");
 
 const helmet = require("helmet");
 const compression = require("compression");
-const rateLimit = require("express-rate-limit");
 const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 
@@ -21,6 +20,7 @@ const db = require("./db");
 const { resolveSocketBranch, branchRoom } = require("./utils/branchSocket");
 const { createUploadStaticMiddleware } = require("./utils/uploadStatic");
 const { createClientCorsMiddleware } = require("./utils/clientCors");
+const { uploadsRateLimit } = require("./middleware/rateLimit");
 
 /* ==================================
    CONFIG
@@ -228,46 +228,9 @@ app.use(
 
 /* ==================================
    RATE LIMIT
+   Shared apiRateLimit is mounted inside each router module under /api
+   so static analysis and standalone router mounts both enforce limits.
 ================================== */
-
-const limiter =
-  rateLimit({
-    windowMs:
-      15 *
-      60 *
-      1000,
-
-    max:
-      NODE_ENV ===
-      "production"
-        ? Number(
-            process.env
-              .RATE_LIMIT_MAX
-          ) || 1500
-        : 999999,
-
-    standardHeaders:
-      true,
-
-    legacyHeaders:
-      false,
-
-    message: {
-      success: false,
-      message:
-        "Too many requests"
-    },
-
-    skip:
-      (req) =>
-        req.method ===
-        "OPTIONS"
-  });
-
-app.use(
-  "/api",
-  limiter
-);
 
 /* ==================================
    LOGGER
@@ -303,7 +266,7 @@ app.use(
    STATIC
 ================================== */
 
-app.use("/uploads", createUploadStaticMiddleware(UPLOADS));
+app.use("/uploads", uploadsRateLimit, createUploadStaticMiddleware(UPLOADS));
 
 /* ==================================
    HEALTH
