@@ -11,6 +11,8 @@ const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
 const { buildInventoryHealth } = require("../utils/inventoryHealth");
 const { resolvePerformanceRange, percentageChange } = require("../utils/reportingPerformance");
+const { toCents, fromCents } = require("../utils/money");
+const { getPagination } = require("../utils/pagination");
 
 /* ==========================================
    HELPERS
@@ -643,6 +645,149 @@ router.get(
           message:
             "Failed to load low stock"
         });
+    }
+  }
+);
+
+/* ==========================================
+   REORDER REPORT — SUPPLIER & LATEST PURCHASE HISTORY
+========================================== */
+
+function safeMoneyValue(value) {
+  if (value === null || value === undefined || value === "") return null;
+  try {
+    const cents = toCents(value);
+    return cents >= 0 ? fromCents(cents) : null;
+  } catch {
+    return null;
+  }
+}
+
+router.get(
+  "/reorder-report",
+  auth,
+  branchContext,
+  requireResource("dashboard"),
+  requireResource("products"),
+  (req, res) => {
+    try {
+      const q = String(req.query.q || "").trim();
+      const { page, limit, offset } = getPagination(req.query, { maxLimit: 100, defaultLimit: 50 });
+      const financialDetails = canViewFinancialDetails(req.user.role);
+
+      let where = "WHERE p.branch_id = ? AND p.quantity <= p.min_quantity";
+      const params = [req.branchId];
+      if (q) {
+        where += " AND (p.name LIKE ? OR p.barcode LIKE ? OR p.category LIKE ?)";
+        params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+      }
+
+      const latestPurchaseJoin = `
+        LEFT JOIN purchases pu
+          ON pu.id = (
+            SELECT MAX(pu2.id)
+            FROM purchases pu2
+            WHERE pu2.branch_id = p.branch_id
+              AND (
+                pu2.product_id = p.id
+                OR (
+                  pu2.product_id IS NULL
+                  AND trim(pu2.product_name) COLLATE NOCASE = trim(p.name) COLLATE NOCASE
+                )
+              )
+          )
+        LEFT JOIN suppliers s
+          ON s.id = pu.supplier_id AND s.branch_id = p.branch_id
+      `;
+
+      const summaryRow = db.get(
+        `SELECT
+           COUNT(*) AS totalCandidates,
+           SUM(CASE WHEN pu.id IS NOT NULL THEN 1 ELSE 0 END) AS withSupplierHistory
+         FROM products p
+         ${latestPurchaseJoin}
+         ${where}`,
+        params
+      );
+      const totalCandidates = Number(summaryRow?.totalCandidates || 0);
+      const withSupplierHistory = Number(summaryRow?.withSupplierHistory || 0);
+
+      const rows = db.query(
+        `SELECT
+           p.id,
+           p.name,
+           p.barcode,
+           p.category,
+           p.quantity,
+           p.min_quantity,
+           pu.id AS last_purchase_id,
+           pu.supplier_id AS last_supplier_id,
+           COALESCE(NULLIF(trim(s.name), ''), NULLIF(trim(pu.supplier_name), '')) AS last_supplier_name,
+           pu.unit_price AS last_unit_price,
+           pu.quantity AS last_purchase_quantity,
+           date(pu.created_at, 'localtime') AS last_purchase_date
+         FROM products p
+         ${latestPurchaseJoin}
+         ${where}
+         ORDER BY
+           CASE WHEN p.quantity <= 0 THEN 0 ELSE 1 END ASC,
+           (p.min_quantity - p.quantity) DESC,
+           p.name COLLATE NOCASE ASC
+         LIMIT ? OFFSET ?`,
+        [...params, limit, offset]
+      );
+
+      const data = rows.map((row) => {
+        const quantity = Number(row.quantity || 0);
+        const minQuantity = Math.max(0, Number(row.min_quantity || 0));
+        const shortfall = Math.max(0, Math.round((minQuantity - quantity) * 1000) / 1000);
+        const hasPurchaseHistory = row.last_purchase_id !== null && row.last_purchase_id !== undefined;
+
+        const item = {
+          id: Number(row.id),
+          name: String(row.name || ""),
+          barcode: row.barcode || "",
+          category: row.category || "",
+          quantity,
+          minQuantity,
+          shortfall,
+          lastSupplierId: hasPurchaseHistory && row.last_supplier_id ? Number(row.last_supplier_id) : null,
+          lastSupplierName: hasPurchaseHistory ? (row.last_supplier_name || null) : null,
+          lastPurchaseDate: hasPurchaseHistory ? (row.last_purchase_date || null) : null,
+          lastPurchaseQuantity: hasPurchaseHistory && row.last_purchase_quantity !== null
+            ? Number(row.last_purchase_quantity)
+            : null
+        };
+
+        if (financialDetails) {
+          const lastPurchasePrice = hasPurchaseHistory ? safeMoneyValue(row.last_unit_price) : null;
+          const estimatedReorderCost = lastPurchasePrice !== null && shortfall > 0
+            ? fromCents(Math.round(toCents(lastPurchasePrice) * shortfall))
+            : null;
+          item.lastPurchasePrice = lastPurchasePrice;
+          item.estimatedReorderCost = estimatedReorderCost;
+        }
+
+        return item;
+      });
+
+      return res.json({
+        success: true,
+        data,
+        summary: {
+          totalCandidates,
+          withSupplierHistory,
+          withoutSupplierHistory: Math.max(0, totalCandidates - withSupplierHistory),
+          financialDetailsVisible: financialDetails
+        },
+        pagination: { page, limit, total: totalCandidates }
+      });
+    } catch (error) {
+      console.error("Reorder report query failed:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load reorder report"
+      });
     }
   }
 );

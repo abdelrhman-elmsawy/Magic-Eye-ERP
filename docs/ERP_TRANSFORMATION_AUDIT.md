@@ -208,3 +208,15 @@ Without assuming stocktake approval, variance posting, warehouse, or valuation r
   - `npm run test:frontend`: exited with **`-2147483645`** (`0x80000003`) inside the restricted Windows shell; Vite started cleanly at `http://127.0.0.1:4174/`, and Electron crashed at launch. Still requires a local run outside the restricted Electron ACL sandbox to confirm the 3 stocktake UI cases (2 from `271700a` + 1 new scan case).
   - Dependabot alert `#2`: matches the already-documented open moderate advisory `GHSA-c6wh-w8c3-cv3g` for transitive `glob@7.2.3` inside `electron-builder@26.18.1` → `app-builder-lib@26.18.1` → `@electron/asar@3.4.1`; no forced builder downgrade or unverified override was applied.
   - Session approval/closing and atomic variance posting to `inventory_movements` remain blocked on owner confirmation of stocktake approval, variance posting, warehouse scope, and valuation/accounting rules.
+
+## Follow-up implementation update — INV-04 reorder report enhancements
+
+Without assuming stocktake approval, variance posting, warehouse, or valuation rules, the reporting suite now includes a branch-scoped reorder report showing low- and zero-stock candidates with their latest recorded supplier and purchase history:
+
+- **Backend:** Added `GET /api/reports/reorder-report` (also exposed at `/api/dashboard/reorder-report`) in `backend/routes/dashboardRoutes.js`, protected by `auth`, `branchContext`, `requireResource("dashboard")`, and `requireResource("products")`. Lists products where `quantity <= min_quantity`, joins the latest branch-scoped purchase (falling back to exact case-insensitive product name only when `product_id IS NULL`), resolves the supplier snapshot from branch-scoped `suppliers` or `purchases.supplier_name`, computes `shortfall`, and uses integer-cent helpers (`backend/utils/money.js`) for `lastPurchasePrice` and `estimatedReorderCost`. Cost fields are omitted completely for non-financial roles (`canViewFinancialDetails(req.user.role)`).
+- **Frontend:** Added `src/components/ReorderReport.js` and mounted it inside `src/components/Reports.js` with English/Arabic copy, RTL/LTR logical classes, search filtering, refresh button, candidate/history summary pills, and conditional cost columns based on `financialDetailsVisible`.
+- **Tests and build:** Added `backend/test/reorderReport.test.js` covering latest purchase selection, products without purchase history, integer-cent reorder cost calculation, search filtering, strict financial redaction for non-financial roles (`cashier`), local-admin cross-branch denial (`403`), and owner branch switching.
+- **Verification in this session:**
+  - `npm test`: passed **317/317** (0 failed, 0 skipped, ~7.3s).
+  - `npm run build`: succeeded in **9.09s** (`vite build --outDir build`).
+  - `npm run test:frontend` and `git push origin main`: blocked inside the restricted Windows sandbox (`-2147483645` / `0x80000003` for Electron, `0xC0000022` for Git Credential Manager) and must be run from a normal local terminal.

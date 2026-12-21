@@ -20,6 +20,7 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
 import PageHeader from "./ui/PageHeader";
+import ReorderReport from "./ReorderReport";
 import { canViewFinancialDetails as roleCanViewFinancialDetails } from "../utils/permissions";
 import {
   buildDailySalesTrend,
@@ -717,6 +718,8 @@ export default function Reports({
         />
 
       </div>
+
+      <ReorderReport branchId={branchId} />
 
       <style>
         {`
