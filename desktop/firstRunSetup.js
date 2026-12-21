@@ -1,8 +1,24 @@
 "use strict";
 
+const { execFileSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+
+function restrictWindowsSecretPermissions(secretPath, env = process.env) {
+  if (process.platform !== "win32") return;
+  const username = env.USERNAME || process.env.USERNAME;
+  if (!username) return;
+  try {
+    execFileSync(
+      "icacls",
+      [secretPath, "/inheritance:r", "/grant:r", `${username}:(R,W)`],
+      { stdio: "ignore", windowsHide: true }
+    );
+  } catch {
+    // Non-fatal fallback: keep startup working on restricted environments.
+  }
+}
 
 /**
  * Prepare the per-user desktop data directory before the backend process starts.
@@ -61,6 +77,7 @@ function configureFirstRun({
   if (isNewDatabase || !fileSystem.existsSync(secretPath)) {
     env.JWT_SECRET = cryptoApi.randomBytes(48).toString("hex");
     fileSystem.writeFileSync(secretPath, env.JWT_SECRET, { mode: 0o600 });
+    restrictWindowsSecretPermissions(secretPath, env);
   } else {
     env.JWT_SECRET = fileSystem.readFileSync(secretPath, "utf8").trim();
   }

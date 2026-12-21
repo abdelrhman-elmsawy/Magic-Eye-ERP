@@ -157,6 +157,13 @@ router.get(
           );
       });
 
+      if (data.license_key) {
+        const keyStr = String(data.license_key);
+        data.license_key = keyStr.length > 8
+          ? `****${keyStr.slice(-4)}`
+          : "****";
+      }
+
       return res.json({
         success: true,
         data
@@ -234,7 +241,8 @@ router.put(
         logo,
 
         license_key:
-          req.body.license_key === undefined
+          req.body.license_key === undefined ||
+          clean(req.body.license_key).startsWith("****")
             ? getSetting("license_key", DEFAULTS.license_key)
             : clean(req.body.license_key)
       };
