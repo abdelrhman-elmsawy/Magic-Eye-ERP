@@ -102,3 +102,17 @@
 The Al-Madina page lists product outcomes but does not provide a detailed manual for approval semantics, accounting mappings, stock valuation, return rules, commission bases, or exact screen behavior. Obtain screenshots/manuals or written owner decisions for those items before treating a specific workflow as parity. The TechnoCode URL supplied for electronic-invoicing context could not be opened by the research tool; electronic-invoice integration remains a separate jurisdictional requirement and is not inferred from the Al-Rawda marketing page.
 
 No feature in this matrix is marked accepted or production-ready. Test evidence must be added against the exact implementing commit, and packaged desktop acceptance must use synthetic/disposable data.
+
+## Implementation update — Phases 3–13 backend & UI workspaces (2026-12-21)
+
+Building on `3b572a7` (`main`), the following end-to-end backend + frontend UI modules are now wired in source (manual Windows desktop acceptance, printer routing, and live regulatory e-invoicing remain open):
+
+| Area | Backend API & Migration | Frontend UI | Tests / Status |
+|---|---|---|---|
+| Accounting Core & General Ledger (COA, Journals, Trial Balance, Income Statement, Balance Sheet) | `accountingCore.js`, `accountingRoutes.js` (`/api/accounting`) | `AccountingWorkspace.js` (`/accounting`) & `AccountingReports.js` | `accountingCore.test.js`, `accountingStatements.test.js` / Verified in `npm test` |
+| Treasury (Cashboxes, Banks, Movements, Transfers) | `treasuryCore.js`, `treasuryRoutes.js` (`/api/treasury`) | `AccountingWorkspace.js` (`/accounting` — Treasury tab) & `AccountingReports.js` | `treasuryCore.test.js` / Verified in `npm test` |
+| Multi-warehouse Inventory & Multiple Units/Barcodes | `warehouseInventory.js`, `warehouseRoutes.js` (`/api/warehouses`) | `WarehouseManagement.js` (`/warehouses`) | `warehouseInventory.test.js` / Verified in `npm test` |
+| Commercial Documents (Quotes, Orders, Invoices, Returns, Conversions) | `commercialDocuments.js`, `commercialDocumentRoutes.js` (`/api/documents`) | `CommercialDocuments.js` (`/documents`) | `commercialDocuments.test.js` / Verified in `npm test` |
+| Financial Subledgers (Party Profiles, Credit Limits, Statements, Installment Schedules) | `financialSubledgers.js`, `subledgerRoutes.js` (`/api/subledgers`) | `FinanceOps.js` (`/finance-ops` — Subledgers tab) | `financialSubledgers.test.js` / Verified in `npm test` |
+| Fixed Assets, Depreciation, Checks Register & Operational Expenses | `assetsChecksExpenses.js`, `financeOpsRoutes.js` (`/api/finance-ops`) | `FinanceOps.js` (`/finance-ops`) | `assetsChecksExpenses.test.js` / Verified in `npm test` |
+| Manufacturing & Production (BOMs, Production Orders) | `manufacturingCore.js`, `manufacturingRoutes.js` (`/api/manufacturing`) | `ManufacturingWorkspace.js` (`/manufacturing`) | `manufacturingCore.test.js` / Verified in `npm test` |

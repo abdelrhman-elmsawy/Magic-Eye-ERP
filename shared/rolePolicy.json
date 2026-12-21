@@ -60,6 +60,7 @@
         "sales",
         "customers",
         "suppliers",
+        "warehouses",
         "preferences"
       ],
       "resources": [
@@ -103,6 +104,7 @@
         "products",
         "purchases",
         "suppliers",
+        "warehouses",
         "preferences"
       ],
       "resources": [
@@ -123,6 +125,9 @@
         "reports",
         "customers",
         "installments",
+        "accounting",
+        "documents",
+        "finance-ops",
         "preferences"
       ],
       "resources": [

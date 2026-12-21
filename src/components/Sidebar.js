@@ -25,6 +25,11 @@ import {
   SlidersHorizontal,
   Crown,
   CheckCircle2,
+  BookOpen,
+  FileText,
+  Warehouse,
+  Landmark,
+  Factory,
   X
 } from "lucide-react";
 
@@ -95,6 +100,31 @@ const ALL_MENUS = [
     icon: <BarChart3 size={18} />
   },
   {
+    key: "accounting",
+    label: "Accounting",
+    icon: <BookOpen size={18} />
+  },
+  {
+    key: "documents",
+    label: "Documents",
+    icon: <FileText size={18} />
+  },
+  {
+    key: "warehouses",
+    label: "Warehouses",
+    icon: <Warehouse size={18} />
+  },
+  {
+    key: "finance-ops",
+    label: "Finance Ops",
+    icon: <Landmark size={18} />
+  },
+  {
+    key: "manufacturing",
+    label: "Manufacturing",
+    icon: <Factory size={18} />
+  },
+  {
     key: "preferences",
     label: "Preferences",
     icon: <SlidersHorizontal size={18} />
@@ -148,7 +178,7 @@ const Item = memo(function Item({
       {!collapsed && (
         <>
           <span className="flex-1 text-left truncate font-medium">
-            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Branches:"الفروع",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Settings:"الإعدادات",Preferences:"تفضيلاتي"}[item.label] || item.label) : item.label}
+            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Branches:"الفروع",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Accounting:"المحاسبة",Documents:"المستندات",Warehouses:"المخازن","Finance Ops":"الأصول والشيكات",Manufacturing:"التصنيع",Settings:"الإعدادات",Preferences:"تفضيلاتي"}[item.label] || item.label) : item.label}
           </span>
 
           {active && (

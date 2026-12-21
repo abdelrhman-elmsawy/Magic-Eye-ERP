@@ -125,6 +125,41 @@ const BranchManagement =
     )
   );
 
+const AccountingWorkspace =
+  lazy(() =>
+    import(
+      "../components/AccountingWorkspace"
+    )
+  );
+
+const CommercialDocuments =
+  lazy(() =>
+    import(
+      "../components/CommercialDocuments"
+    )
+  );
+
+const WarehouseManagement =
+  lazy(() =>
+    import(
+      "../components/WarehouseManagement"
+    )
+  );
+
+const FinanceOps =
+  lazy(() =>
+    import(
+      "../components/FinanceOps"
+    )
+  );
+
+const ManufacturingWorkspace =
+  lazy(() =>
+    import(
+      "../components/ManufacturingWorkspace"
+    )
+  );
+
 /* =====================================
    ROUTE CONFIG
 ===================================== */
@@ -544,6 +579,58 @@ const ROUTES = [
       language
     ) => ({
       user,
+      language
+    })
+  },
+
+  {
+    path: "/accounting",
+    page: "accounting",
+    component: AccountingWorkspace,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      user,
+      language
+    })
+  },
+
+  {
+    path: "/documents",
+    page: "documents",
+    component: CommercialDocuments,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      products: stats.products,
+      language
+    })
+  },
+
+  {
+    path: "/warehouses",
+    page: "warehouses",
+    component: WarehouseManagement,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      user,
+      products: stats.products,
+      language
+    })
+  },
+
+  {
+    path: "/finance-ops",
+    page: "finance-ops",
+    component: FinanceOps,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      customers: stats.customers,
+      suppliers: stats.suppliers,
+      language
+    })
+  },
+
+  {
+    path: "/manufacturing",
+    page: "manufacturing",
+    component: ManufacturingWorkspace,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      products: stats.products,
       language
     })
   }
