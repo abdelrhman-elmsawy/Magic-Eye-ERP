@@ -10,8 +10,8 @@ We take the security of Magic Eye ERP seriously. This document explains how to r
 
 Security updates are prioritized for:
 
-- The latest stable release of Magic Eye ERP.
-- The currently maintained development branch.
+- The latest published stable release of Magic Eye ERP (currently `6.0.1`).
+- The currently maintained `main` development branch (preparing upcoming releases such as `7.0.0`).
 - Dependencies and components actively maintained within the project.
 
 Older releases may not receive security fixes. Users are encouraged to upgrade to the latest stable version whenever possible.
@@ -54,6 +54,8 @@ The following components are considered within the security scope:
 
 ### Backend
 - API authentication and authorization.
+- Fine-grained role-based access control (`shared/rolePolicy.json`) and branch-level data isolation.
+- Double-entry accounting, financial ledger integrity, and transactional safeguards.
 - Session and token management.
 - Input validation and sanitization.
 - API access control.

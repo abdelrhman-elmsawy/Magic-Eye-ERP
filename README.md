@@ -2,7 +2,7 @@
 
 Professional ERP & POS Desktop Solution built for stores, companies, and retail businesses.
 
-**Current release: 6.0.1** — Patch release with refreshed security automation, synchronized application version labels, and improved Windows thermal invoice printing.
+**Current release: 6.0.1** — Patch release with refreshed security automation, synchronized application version labels, and improved Windows thermal invoice printing. The `main` branch also includes the newly implemented ERP workspaces preparing for the upcoming `7.0.0` release.
 
 > Fast • Secure • Offline Ready • Desktop EXE • Modern UI
 
@@ -80,6 +80,15 @@ Protected routes with secure login.
 - Sales Reports
 - Product Reports
 
+## 🧮 Expanded ERP Modules (on `main`, preparing `7.0.0`)
+
+- **Accounting & Financial Statements** — Chart of accounts, general journal, general ledger, trial balance, income statement, and balance sheet (`AccountingWorkspace`, `AccountingReports`).
+- **Treasury & Banking** — Cashboxes, bank accounts, transfers, and GL-linked treasury movements.
+- **Warehouses & Units** — Multi-warehouse inventory, stock transfers, and multiple units of measurement (`WarehouseManagement`).
+- **Commercial Documents & Subledgers** — Quotations, orders, commercial workflows, and customer/supplier financial subledgers (`CommercialDocuments`).
+- **Fixed Assets, Checks & Expenses** — Fixed-asset registry/depreciation, check lifecycle tracking, and expense management (`FinanceOps`).
+- **Manufacturing** — Bills of materials, recipes, and production orders (`ManufacturingWorkspace`).
+
 ## 💻 Desktop Version
 
 - Windows Installer
@@ -155,14 +164,22 @@ The app displays publisher and copyright information for **Abdelrhman Elmsawy** 
 ```text
 .github/
 backend/
+docs/
 public/
+scripts/
+shared/
 src/
+tests/
+AGENTS.md
+CHANGELOG.md
 electron.js
 index.html
+LICENSE
 package.json
 package-lock.json
 preload.js
 README.md
+SECURITY.md
 vite.config.mjs
 ```
 
@@ -172,3 +189,10 @@ vite.config.mjs
 - `npm --prefix backend run seed` requires an explicit `ADMIN_USER` and `ADMIN_PASS` in `backend/.env` (the password must be at least 12 characters). An optional staff account is created only when both `STAFF_USER` and `STAFF_PASS` are set. Existing accounts are never reset by the seed command; the former destructive `--reset` mode is disabled.
 - To rotate an existing administrator password in an emergency, set `RESET_USERNAME`, `RESET_PASSWORD`, and `CONFIRM_ADMIN_PASSWORD_RESET=I_UNDERSTAND_THIS_RESETS_ONE_ACCOUNT` in the environment, then run `npm --prefix backend run reset-password`. The utility requires an existing admin/owner/superadmin, preserves its active state, and revokes current sessions. Do not commit the environment values.
 - `npm --prefix backend run diagnose-user -- <username>` checks account metadata read-only. It does not test candidate passwords or print password hashes.
+
+---
+
+## License & Security
+
+- **License:** Proprietary software (`UNLICENSED`). See [`LICENSE`](LICENSE) for full terms.
+- **Security:** See [`SECURITY.md`](SECURITY.md) for supported versions, security scope, and responsible vulnerability disclosure.
