@@ -988,3 +988,279 @@ textarea:disabled {
     animation: none !important;
   }
 }
+
+/* Phase 13 — Corbel-inspired semantic palette tokens, solid KPI tiles & bar lens */
+:root {
+  --cb-sky: #a9d2f1;
+  --cb-mint: #a7e1ca;
+  --cb-lemon: #f1e08f;
+  --cb-coral: #f6b4a3;
+  --cb-ocean: #1f4d6a;
+  --cb-primary-lens-1: #818cf8;
+  --cb-primary-lens-2: #4f46e5;
+  --cb-bar-track: var(--card2);
+  --cb-tile-ink: #14202a;
+  --cb-tile-muted: rgba(20, 32, 42, 0.78);
+  --cb-tile-well: rgba(20, 32, 42, 0.12);
+  --cb-tile-bar: rgba(20, 32, 42, 0.34);
+  --cb-tile-bar-active: #14202a;
+  --cb-tile-rim: rgba(255, 255, 255, 0.42);
+}
+
+html[data-palette="pastel"] {
+  --primary: #2a6f9a;
+  --primary2: #1d5578;
+  --cb-sky: #a9d2f1;
+  --cb-mint: #a7e1ca;
+  --cb-lemon: #f1e08f;
+  --cb-coral: #f6b4a3;
+  --cb-ocean: #1f4d6a;
+  --cb-primary-lens-1: #8ec3ea;
+  --cb-primary-lens-2: #2a6f9a;
+}
+
+html[data-palette="pastel"][data-theme="dark"] {
+  --primary: #79b6e3;
+  --primary2: #2a6f9a;
+  --cb-ocean: #24597a;
+  --cb-primary-lens-1: #a9d2f1;
+  --cb-primary-lens-2: #3e83b4;
+}
+
+html[data-palette="ocean"] {
+  --primary: #1f5f8b;
+  --primary2: #173f5f;
+  --cb-sky: #9fcbef;
+  --cb-mint: #9fdce0;
+  --cb-lemon: #cfe3f5;
+  --cb-coral: #8fc6d6;
+  --cb-ocean: #173f5f;
+  --cb-primary-lens-1: #9fcbef;
+  --cb-primary-lens-2: #173f5f;
+}
+
+html[data-palette="ocean"][data-theme="dark"] {
+  --primary: #7ebee8;
+  --primary2: #1e4c70;
+  --cb-ocean: #1e4c70;
+  --cb-primary-lens-1: #9fcbef;
+  --cb-primary-lens-2: #2b6f9b;
+}
+
+html[data-palette="sage"] {
+  --primary: #2f6b4f;
+  --primary2: #245640;
+  --cb-sky: #bfe0c4;
+  --cb-mint: #a9dcc6;
+  --cb-lemon: #ece2a8;
+  --cb-coral: #e9c9a7;
+  --cb-ocean: #234a3a;
+  --cb-primary-lens-1: #9ccdb2;
+  --cb-primary-lens-2: #2f6b4f;
+}
+
+html[data-palette="sage"][data-theme="dark"] {
+  --primary: #8fd1ad;
+  --primary2: #2f6b4f;
+  --cb-ocean: #2a5845;
+  --cb-primary-lens-1: #b9e3c8;
+  --cb-primary-lens-2: #3f8d64;
+}
+
+html[data-palette="mono"] {
+  --primary: #18181b;
+  --primary2: #3f3f46;
+  --cb-sky: #18181b;
+  --cb-mint: #f4f4f5;
+  --cb-lemon: #e4e4e7;
+  --cb-coral: #d4d4d8;
+  --cb-ocean: #18181b;
+  --cb-primary-lens-1: #71717a;
+  --cb-primary-lens-2: #18181b;
+}
+
+html[data-palette="mono"][data-theme="dark"] {
+  --primary: #e4e4e7;
+  --primary2: #71717a;
+  --cb-sky: #e4e4e7;
+  --cb-mint: #d4d4d8;
+  --cb-lemon: #c2c2bd;
+  --cb-coral: #ababa6;
+  --cb-ocean: #27272a;
+  --cb-primary-lens-1: #f4f4f5;
+  --cb-primary-lens-2: #71717a;
+}
+
+.cb-tile {
+  position: relative;
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 1.15rem;
+  border-radius: 1.35rem;
+  color: var(--cb-tile-ink);
+  box-shadow: inset 0 0 0 1px var(--cb-tile-rim), var(--app-shadow-soft);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.cb-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 1px var(--cb-tile-rim), var(--app-shadow-card);
+}
+
+.cb-sky {
+  background: var(--cb-sky);
+}
+
+.cb-mint {
+  background: var(--cb-mint);
+}
+
+.cb-lemon {
+  background: var(--cb-lemon);
+}
+
+.cb-coral {
+  background: var(--cb-coral);
+}
+
+.cb-ocean,
+html[data-palette="mono"]:not([data-theme="dark"]) .cb-sky {
+  background: var(--cb-ocean);
+  --cb-tile-ink: #f3f7f8;
+  --cb-tile-muted: rgba(243, 247, 248, 0.8);
+  --cb-tile-well: rgba(255, 255, 255, 0.14);
+  --cb-tile-bar: rgba(255, 255, 255, 0.34);
+  --cb-tile-bar-active: #f3f7f8;
+  --cb-tile-rim: rgba(255, 255, 255, 0.12);
+}
+
+.cb-tile-glass {
+  display: grid;
+  gap: 0.65rem;
+  --cb-tile-ink: var(--text);
+  --cb-tile-muted: var(--muted);
+  --cb-tile-well: color-mix(in srgb, var(--primary) 14%, transparent);
+  --cb-tile-bar: color-mix(in srgb, var(--primary) 34%, transparent);
+  --cb-tile-bar-active: var(--primary);
+}
+
+.cb-tile__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cb-tile__copy {
+  min-width: 0;
+}
+
+.cb-tile__label {
+  color: var(--cb-tile-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.cb-tile__value {
+  margin-top: 0.45rem;
+  color: var(--cb-tile-ink);
+  font-size: clamp(1.35rem, 1.9vw, 1.8rem);
+  font-weight: 800;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.cb-tile__icon {
+  display: grid;
+  width: 2.55rem;
+  height: 2.55rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.9rem;
+  background: var(--cb-tile-well);
+  color: var(--cb-tile-ink);
+}
+
+.cb-tile__spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.28rem;
+  height: 1.9rem;
+  padding-top: 0.25rem;
+}
+
+.cb-tile__spark-bar {
+  flex: 1;
+  min-width: 0.25rem;
+  border-radius: 999px;
+  background: var(--cb-tile-bar);
+  transition: height 220ms ease;
+}
+
+.cb-tile__spark-bar.is-latest {
+  background: var(--cb-tile-bar-active);
+}
+
+.cb-tile__sub {
+  margin: 0;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--cb-tile-well);
+  color: var(--cb-tile-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.cb-palette-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--app-shadow-soft);
+}
+
+.cb-palette-pill {
+  height: 1.95rem;
+  padding-inline: 0.7rem;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cb-palette-pill:hover {
+  transform: none;
+  color: var(--text);
+  background: var(--card2);
+}
+
+.cb-palette-pill.is-active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html[data-palette="mono"][data-theme="dark"] .cb-palette-pill.is-active {
+  color: #111113;
+}
+
+.app-trend-bar {
+  background: linear-gradient(180deg, var(--cb-primary-lens-1), var(--cb-primary-lens-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-tile,
+  .cb-tile__spark-bar,
+  .cb-palette-pill {
+    transition: none !important;
+  }
+  .cb-tile:hover {
+    transform: none !important;
+  }
+}

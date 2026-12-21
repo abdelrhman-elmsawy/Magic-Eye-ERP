@@ -16,7 +16,8 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { canViewFinancialDetails, canAccess } from "../utils/permissions";
 import { formatDate, todayDate } from "../utils/dates";
-import StatCard from "./ui/StatCard";
+import { PALETTES, applyPalette, readPalette } from "../utils/theme";
+import KpiTile from "./ui/KpiTile";
 import PageHeader from "./ui/PageHeader";
 
 function unwrapList(result) {
@@ -43,6 +44,15 @@ export default function Dashboard({
   const [collections, setCollections] = useState(null);
   const [collectionsError, setCollectionsError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
+  const [palette, setPalette] = useState(() => readPalette(user?.id));
+
+  useEffect(() => {
+    setPalette(readPalette(user?.id));
+  }, [user?.id]);
+
+  function handlePaletteChange(nextPalette) {
+    setPalette(applyPalette(nextPalette, user?.id));
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -185,13 +195,18 @@ export default function Dashboard({
 
   const peakRevenue = Math.max(1, ...trend.map((item) => num(item.revenue)));
 
+  const revenueSparkline = useMemo(
+    () => (trend.length >= 2 ? trend.map((item) => num(item.revenue)) : null),
+    [trend]
+  );
+
   const cards = [
-    { title: "Today's Revenue", value: money(metrics.todayRevenue), sub: "Sales recorded today", icon: <Wallet size={19} /> },
-    { title: "Monthly Revenue", value: money(metrics.monthRevenue), sub: "Current month", icon: <Receipt size={19} /> },
-    { title: "Products", value: metrics.products.toLocaleString(), sub: "Product catalog", icon: <Boxes size={19} /> },
-    { title: "Active Installments", value: metrics.activeInstallments.toLocaleString(), sub: "Contracts with a balance", icon: <CreditCard size={19} /> },
-    { title: "Stock Units", value: metrics.stock.toLocaleString(), sub: "Current inventory quantity", icon: <Package size={19} /> },
-    { title: "Low Stock", value: metrics.lowStock.toLocaleString(), sub: "Items at or below minimum", icon: <AlertTriangle size={19} /> }
+    { title: "Today's Revenue", value: money(metrics.todayRevenue), sub: "Sales recorded today", icon: <Wallet size={19} />, tone: "sky", sparkline: revenueSparkline },
+    { title: "Monthly Revenue", value: money(metrics.monthRevenue), sub: "Current month", icon: <Receipt size={19} />, tone: "mint", sparkline: revenueSparkline },
+    { title: "Products", value: metrics.products.toLocaleString(), sub: "Product catalog", icon: <Boxes size={19} />, tone: "glass" },
+    { title: "Active Installments", value: metrics.activeInstallments.toLocaleString(), sub: "Contracts with a balance", icon: <CreditCard size={19} />, tone: "lemon" },
+    { title: "Stock Units", value: metrics.stock.toLocaleString(), sub: "Current inventory quantity", icon: <Package size={19} />, tone: "glass" },
+    { title: "Low Stock", value: metrics.lowStock.toLocaleString(), sub: "Items at or below minimum", icon: <AlertTriangle size={19} />, tone: "coral" }
   ];
 
   if (canViewProfit) {
@@ -199,15 +214,25 @@ export default function Dashboard({
       title: "Today's Profit",
       value: money(metrics.todayProfit),
       sub: "Profit on today's recorded sales",
-      icon: <TrendingUp size={19} />
+      icon: <TrendingUp size={19} />,
+      tone: "ocean"
     });
     cards.push({
       title: "Purchases",
       value: money(metrics.purchases),
       sub: "Recorded purchase total",
-      icon: <ShoppingBag size={19} />
+      icon: <ShoppingBag size={19} />,
+      tone: "glass"
     });
   }
+
+  const paletteLabels = {
+    default: isArabic ? "افتراضي" : "Default",
+    pastel: isArabic ? "باستيل" : "Pastel",
+    ocean: isArabic ? "محيطي" : "Ocean",
+    sage: isArabic ? "هادئ" : "Sage",
+    mono: isArabic ? "أحادي" : "Mono"
+  };
 
   return (
     <div className="app-page">
@@ -215,16 +240,38 @@ export default function Dashboard({
         eyebrow="Overview"
         title="Dashboard"
         description="A clear view of sales, stock and day-to-day operations."
+        actions={
+          <div
+            className="cb-palette-bar"
+            role="group"
+            aria-label={isArabic ? "اختيار لوحة الألوان" : "Color palette"}
+          >
+            {PALETTES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={palette === item ? "cb-palette-pill is-active" : "cb-palette-pill"}
+                aria-pressed={palette === item}
+                onClick={() => handlePaletteChange(item)}
+              >
+                {paletteLabels[item] || item}
+              </button>
+            ))}
+          </div>
+        }
       />
 
       <div className="app-kpi-grid">
-        {cards.map((card) => (
-          <StatCard
+        {cards.map((card, index) => (
+          <KpiTile
             key={card.title}
             title={card.title}
             value={summaryLoading ? "…" : card.value}
             sub={card.sub}
             icon={card.icon}
+            tone={card.tone}
+            sparkline={card.sparkline || null}
+            index={index}
           />
         ))}
       </div>

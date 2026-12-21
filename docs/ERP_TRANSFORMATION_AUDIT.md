@@ -239,3 +239,14 @@ Implementation:
   - `npm run test:frontend`: local run passed **22/22** (0 failed).
   - `npm run build`: succeeded in **6.22s** (`vite build --outDir build`, inside `npm run dist`).
   - `npm run dist` + `npm run verify:windows-packages`: succeeded with **13,291 ASAR entries** (`Magic-Eye-ERP-Setup.exe`: 148,492,969 bytes, SHA-256 `fd5b3900b84e41c81dc37e20e4ff451415ff646bf47a268216d3d1491df558fb`; `Magic-Eye-ERP-Portable.exe`: 128,064,114 bytes, SHA-256 `114d5b81a007fbc54f3092b28de2293145861db107d08ef0117d73c169e7e95b`), verifying `/backend/migrations/stocktakeapprovals.js` is packaged in `app.asar`. No code signing certificate is configured.
+
+## Follow-up implementation update — Corbel UI/UX adaptation (Milestone 1)
+
+Adapted the first production-safe slice of Section 17A (Corbel reference component) on top of Magic Eye ERP's existing React 18 / Vite 7 / Tailwind 3 / JavaScript / `framer-motion` stack without introducing TypeScript, shadcn/ui, duplicate motion libraries, or demo data:
+
+- **Palette tokens & theme persistence (`src/utils/theme.js`, `src/App.js`, `src/styles.css`):** Added `PALETTES` (`default`, `pastel`, `ocean`, `sage`, `mono`), `readPalette`, and `applyPalette` persisted per signed-in user via `localStorage` and applied as `data-palette` on `document.documentElement`. Defined light and dark semantic token overrides for all four Corbel palettes, solid KPI tile surfaces (`.cb-tile`, `.cb-sky`, `.cb-mint`, `.cb-lemon`, `.cb-coral`, `.cb-ocean`), sparkline bar styling, pill palette switcher (`.cb-palette-bar` / `.cb-palette-pill`), and refined lens gradient bars for `.app-trend-bar`, all respecting `prefers-reduced-motion` and Arabic RTL / English LTR.
+- **Reusable KPI tile (`src/components/ui/KpiTile.js`):** Built a compact JS component using existing `framer-motion` with `useReducedMotion()`, accessible contrast in both themes, and optional real-data sparkline bars rendered only when backend trend data has 2+ points.
+- **Dashboard upgrade (`src/components/Dashboard.js`):** Replaced the primary KPI strip cards with `KpiTile` wired strictly to existing permission-filtered backend data (preserving `canViewProfit` redaction, exact card titles, and inventory drilldown routes), added real `/reports/chart` sparklines to the revenue tiles, and placed the bilingual live palette switcher in `PageHeader`.
+- **Verification in this session:**
+  - `npm run build`: succeeded in **12.86s** (`vite build --outDir build`, zero errors).
+  - `npm run test:frontend` and `git push origin main`: blocked inside the restricted sandbox and should be run locally outside the sandbox to confirm the 22/22 frontend suite (especially the Dashboard staff-redaction and inventory-drilldown test) and push commits to `origin/main`.

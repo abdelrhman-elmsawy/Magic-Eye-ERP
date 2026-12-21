@@ -19,7 +19,7 @@ import MainLayout from "./layouts/MainLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
 
 import api from "./api";
-import { applyTheme } from "./utils/theme";
+import { applyTheme, applyPalette, readPalette } from "./utils/theme";
 import { applyArabicTranslations } from "./utils/localization";
 
 /* =====================================
@@ -224,6 +224,7 @@ useEffect(() => {
   if (preferences.userId !== currentUserId) return;
 
   applyTheme(preferences.theme === "dark");
+  applyPalette(readPalette(user?.id), user?.id);
   const root = document.documentElement;
   root.lang = preferences.language;
   root.dir = preferences.language === "ar" ? "rtl" : "ltr";
