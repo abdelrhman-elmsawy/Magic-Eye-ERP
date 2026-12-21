@@ -57,7 +57,9 @@ if (!gotLock) {
   app.quit();
 }
 
-app.disableHardwareAcceleration();
+if (process.env.ELECTRON_DISABLE_GPU === "1") {
+  app.disableHardwareAcceleration();
+}
 
 /* =====================================
    GLOBALS

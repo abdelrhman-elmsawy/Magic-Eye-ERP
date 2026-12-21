@@ -118,8 +118,7 @@ app.use(
         defaultSrc:["'self'"],
 
         scriptSrc:[
-          "'self'",
-          "'unsafe-inline'"
+          "'self'"
         ],
 
         styleSrc:[
