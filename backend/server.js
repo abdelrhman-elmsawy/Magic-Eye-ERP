@@ -536,6 +536,11 @@ load(
 );
 
 load(
+  "/api/stocktakes",
+  "./routes/stocktakeRoutes"
+);
+
+load(
   "/api/sales",
   "./routes/salesRoutes"
 );

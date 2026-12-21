@@ -14,6 +14,7 @@ import SkipLink from "../../src/components/ui/SkipLink";
 import InvoiceModal from "../../src/components/InvoiceModal";
 import ThermalInvoice from "../../src/components/ThermalInvoice";
 import Users from "../../src/components/Users";
+import Stocktakes from "../../src/components/Stocktakes";
 import useAppData from "../../src/hooks/useAppData";
 import { updateUser, addUser, resetPassword as resetUserPassword, toggleUserStatus as toggleServiceUserStatus } from "../../src/services/userService";
 import { ToastProvider, useToast } from "../../src/context/ToastContext";
@@ -877,6 +878,93 @@ async function run() {
       await act(async () => root.render(<SavedSearches module="customers" userId="rtl-user" branchId={1} query="عميل" onApply={() => {}} />));
       assert(host.textContent.includes("حفظ البحث الحالي"), "Arabic saved-search action label is missing in RTL mode");
     });
+  });
+
+  await runCase("Physical stocktake captures a count and reviews variance without posting stock", async () => {
+    const originalGet = api.get;
+    const originalPost = api.post;
+    const originalDirection = document.documentElement.dir;
+    document.documentElement.dir = "ltr";
+    const product = { id: 41, name: "Counted Widget", barcode: "CW-41", quantity: 10 };
+    const session = { id: 73, status: "counting", created_at: "2026-12-21 10:00:00", line_count: 0 };
+    const savedCounts = [];
+    const posts = [];
+    const getCalls = [];
+
+    api.get = async (url) => {
+      getCalls.push(url);
+      if (url === "/stocktakes") return { data: { success: true, data: [session] } };
+      if (url === "/stocktakes/73") return { data: { success: true, data: {
+        stocktake: session,
+        lines: savedCounts.length ? [{
+          product_id: product.id,
+          product_name: product.name,
+          counted_quantity: savedCounts[savedCounts.length - 1].countedQuantity,
+          book_quantity_now: 10,
+          variance: -1,
+          counted_at: "2026-12-21 10:03:00",
+          count_attempts: savedCounts.length
+        }] : []
+      } } };
+      if (url === "/products") return { data: { success: true, data: [product] } };
+      throw new Error("Unexpected stocktake request: " + url);
+    };
+    api.post = async (url, payload) => {
+      posts.push({ url, payload });
+      if (url === "/stocktakes/73/counts") {
+        savedCounts.push(payload);
+        return { data: { success: true, data: { id: 2 } } };
+      }
+      throw new Error("Unexpected stocktake write: " + url);
+    };
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(<Stocktakes branchId={1} />));
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Physical stocktake")));
+        await waitFor(() => [...host.querySelectorAll("button")].some((button) => button.textContent.includes("Session #73")), "Stocktake list did not load");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Session #73")));
+        await waitFor(() => host.querySelector("#stocktake-product-search"), "Stocktake product search did not open; requests: " + getCalls.join(", "));
+        await typeInto(host.querySelector("#stocktake-product-search"), "Counted Widget");
+        await waitFor(() => host.querySelector('input[aria-label="Counted quantity: Counted Widget"]'), "Matching product was not found");
+        await typeInto(host.querySelector('input[aria-label="Counted quantity: Counted Widget"]'), "9");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Save count")));
+        await waitFor(() => host.textContent.includes("-1"), "Variance review did not show the saved count");
+
+        assert(posts.some((call) => call.url === "/stocktakes/73/counts" && call.payload.countedQuantity === 9), "Count was not sent to the stocktake API");
+        assert(host.textContent.includes("does not post adjustments"), "The no-posting boundary was not explained");
+        await click(host.querySelector('button[aria-label="Close stocktakes"]'));
+        assert(!host.querySelector('[role="dialog"]'), "Close action did not dismiss the stocktake dialog");
+      });
+    } finally {
+      api.get = originalGet;
+      api.post = originalPost;
+      document.documentElement.dir = originalDirection;
+    }
+  });
+
+  await runCase("Physical stocktake communicates its review-only behavior in Arabic RTL", async () => {
+    const originalGet = api.get;
+    const originalDirection = document.documentElement.dir;
+    document.documentElement.dir = "rtl";
+    api.get = async (url) => {
+      if (url === "/stocktakes") return { data: { success: true, data: [] } };
+      throw new Error("Unexpected stocktake request: " + url);
+    };
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(<Stocktakes branchId={1} />));
+        const open = [...host.querySelectorAll("button")].find((button) => button.textContent.includes("الجرد الفعلي"));
+        assert(open, "Arabic stocktake action is missing");
+        await click(open);
+        await waitFor(() => host.querySelector('[role="dialog"]'), "Stocktake dialog did not open");
+        assert(host.textContent.includes("لا يغيّر رصيد المخزون"), "Arabic no-posting notice is missing");
+        assert(host.querySelector('button[aria-label="إغلاق الجرد"]'), "Arabic dialog close name is missing");
+      });
+    } finally {
+      api.get = originalGet;
+      document.documentElement.dir = originalDirection;
+    }
   });
   document.documentElement.dir = "ltr";
 

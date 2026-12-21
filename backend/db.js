@@ -21,6 +21,7 @@ const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMi
 const { migrateBranchFoundation } = require("./migrations/branchFoundation");
 const { migrateBusinessActivities } = require("./migrations/businessActivities");
 const { migrateInventoryMovements } = require("./migrations/inventoryMovements");
+const { migrateStocktakes } = require("./migrations/stocktakes");
 const { migrateUsernames } = require("./migrations/usernames");
 
 /* ==========================================
@@ -679,6 +680,7 @@ migrateCustomerIdentity(db);
 migrateBranchFoundation(db);
 migrateBusinessActivities(db);
 migrateInventoryMovements(db);
+migrateStocktakes(db);
 
 // Enforce case-insensitive username identity while preserving any legacy collisions.
 const usernameMigration = migrateUsernames(db);

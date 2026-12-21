@@ -32,6 +32,7 @@ import BulkSelectionToolbar from "./BulkSelectionToolbar";
 import { getSelectedRows } from "../../shared/bulkExport.mjs";
 import { exportRowsToCsv } from "../utils/exportSelectedRows";
 import useAccessibleDialog from "../hooks/useAccessibleDialog";
+import Stocktakes from "./Stocktakes";
 
 /* =====================================
    HELPERS
@@ -422,6 +423,10 @@ export default function Products({
         title="Products & inventory"
         description="Manage your catalog, stock levels and barcode sales"
       />
+
+      <div className="flex justify-end">
+        <Stocktakes branchId={branchId} />
+      </div>
 
       {/* CARDS */}
 
