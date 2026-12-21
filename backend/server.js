@@ -21,6 +21,7 @@ const { resolveSocketBranch, branchRoom } = require("./utils/branchSocket");
 const { createUploadStaticMiddleware } = require("./utils/uploadStatic");
 const { createClientCorsMiddleware } = require("./utils/clientCors");
 const { uploadsRateLimit } = require("./middleware/rateLimit");
+const auth = require("./middleware/auth");
 
 /* ==================================
    CONFIG
@@ -266,7 +267,7 @@ app.use(
    STATIC
 ================================== */
 
-app.use("/uploads", uploadsRateLimit, createUploadStaticMiddleware(UPLOADS));
+app.use("/uploads", auth, uploadsRateLimit, createUploadStaticMiddleware(UPLOADS));
 
 /* ==================================
    HEALTH

@@ -6,9 +6,9 @@ const path = require("path");
 
 /**
  * Keep the legacy /uploads URL contract while making its filesystem boundary
- * explicit. Files remain public until actual installation data has been
- * reviewed; hidden files, directory indexes, cache persistence, and symlinks
- * that resolve outside the configured uploads root are not exposed.
+ * explicit. Authentication is enforced by the server mount; hidden files,
+ * directory indexes, cache persistence, and symlinks that resolve outside
+ * the configured uploads root are not exposed.
  */
 function createUploadStaticMiddleware(uploadDirectory) {
   if (typeof uploadDirectory !== "string" || uploadDirectory.trim() === "") {

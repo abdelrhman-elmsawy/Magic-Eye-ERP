@@ -3,4 +3,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://yourdomain.com/sitemap.xml
+# Add your production Sitemap URL below once published.
+# Sitemap: <https://your-production-domain/sitemap.xml>

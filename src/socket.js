@@ -11,11 +11,7 @@ let socket = null;
 ===================================== */
 
 function isDev() {
-  return (
-    process.env
-      .NODE_ENV !==
-    "production"
-  );
+  return Boolean(import.meta.env?.DEV);
 }
 
 function log(
@@ -58,18 +54,14 @@ function getSocketURL() {
   const runtimeBase = window.magicEye?.apiBaseUrl;
   if (runtimeBase) return runtimeBase.replace(/\/api\/?$/, "");
 
-  const socketEnv = process.env.REACT_APP_SOCKET_URL;
+  const socketEnv = import.meta.env?.VITE_SOCKET_URL;
   if (socketEnv) return socketEnv;
 
-  const env =
-    process.env
-      .REACT_APP_API_URL;
+  const env = import.meta.env?.VITE_API_URL;
 
-  if (
-    env
-  ) {
+  if (env) {
     return env.replace(
-      "/api",
+      /\/api\/?$/,
       ""
     );
   }

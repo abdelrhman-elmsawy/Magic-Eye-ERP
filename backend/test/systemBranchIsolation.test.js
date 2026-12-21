@@ -162,12 +162,17 @@ test("settings update and reset roll back every key when one write fails", async
 });
 
 test("full database backups, backup inventory, and global system settings are owner-only", async () => {
-  for (const pathname of ["/backup", "/backups", "/settings", "/system-info"]) {
-    const result = await request(pathname, adminToken);
+  for (const [pathname, method] of [
+    ["/backup", "POST"],
+    ["/backups", "GET"],
+    ["/settings", "GET"],
+    ["/system-info", "GET"]
+  ]) {
+    const result = await request(pathname, adminToken, method);
     assert.equal(result.response.status, 403, pathname);
   }
 
-  const created = await request("/backup", ownerToken);
+  const created = await request("/backup", ownerToken, "POST");
   assert.equal(created.response.status, 200, JSON.stringify(created.body));
 
   const listed = await request("/backups", ownerToken);

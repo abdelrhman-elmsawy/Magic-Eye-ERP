@@ -22,8 +22,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Verify release tag matches package version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -115,14 +113,12 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
     needs: test-and-build
     permissions:
-      contents: write
+      contents: read
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -150,8 +146,8 @@ jobs:
         run: npm run verify:windows-packages
 
       - name: Upload Windows installers
-        # Keep bulky installers only for successful pushes to main; PRs still build and verify them.
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Keep bulky installers for pushes to main and release tags; PRs still build and verify them.
+        if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -162,8 +158,20 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  publish-release:
+    if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: windows-package
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows installers
+        uses: actions/download-artifact@v7
+        with:
+          name: magic-eye-windows-installers
+          path: dist
+
       - name: Publish GitHub Release assets
-        if: success() && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           name: Magic Eye ERP ${{ github.ref_name }}

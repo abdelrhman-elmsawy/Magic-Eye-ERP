@@ -182,7 +182,11 @@ module.exports = function (
       !Number.isInteger(decoded.token_version) ||
       decoded.token_version !== Number(user.token_version || 0)
     ) {
-      res.clearCookie("token");
+      res.clearCookie("token", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict"
+      });
       return unauthorized(res, "Session revoked. Please sign in again");
     }
 
@@ -274,7 +278,12 @@ module.exports = function (
     ) {
 
       res.clearCookie(
-        "token"
+        "token",
+        {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "strict"
+        }
       );
 
       return unauthorized(
@@ -290,7 +299,12 @@ module.exports = function (
     ) {
 
       res.clearCookie(
-        "token"
+        "token",
+        {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "strict"
+        }
       );
 
       return unauthorized(

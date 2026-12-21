@@ -100,7 +100,7 @@ test("all mounted route modules protect endpoints with authentication except the
     ["get", "/settings"],
     ["put", "/settings"],
     ["post", "/reset-settings"],
-    ["get", "/backup"],
+    ["post", "/backup"],
     ["get", "/backups"],
     ["get", "/system-info"]
   ]) {

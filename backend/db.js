@@ -532,7 +532,7 @@ function createDefaultAdmin() {
 
     if (!configuredPass) {
       log(
-        `Generated admin password for ${user}: ${pass}`
+        `Generated initial admin password for ${user} (redacted from logs; set ADMIN_PASS to configure explicitly)`
       );
     }
     return;

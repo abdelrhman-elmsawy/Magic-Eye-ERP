@@ -125,9 +125,9 @@ router.post(
         );
 
       const password =
-        clean(
-          req.body.password
-        );
+        typeof req.body.password === "string"
+          ? req.body.password
+          : String(req.body.password || "");
 
       // Manual check removed, now handled by middleware
 
@@ -192,19 +192,6 @@ router.post(
         });
       }
 
-      if (
-        Number(
-          user.is_active
-        ) === 0
-      ) {
-        logActivity(user, "LOGIN_FAIL", "Account disabled", req.ip, user.branch_id);
-        return res.status(403).json({
-          success: false,
-          message:
-            "Account disabled"
-        });
-      }
-
       const ok =
         await bcrypt.compare(
           password,
@@ -224,6 +211,19 @@ router.post(
           success: false,
           message:
             "Invalid credentials"
+        });
+      }
+
+      if (
+        Number(
+          user.is_active
+        ) === 0
+      ) {
+        logActivity(user, "LOGIN_FAIL", "Account disabled", req.ip, user.branch_id);
+        return res.status(403).json({
+          success: false,
+          message:
+            "Account disabled"
         });
       }
 
@@ -372,14 +372,14 @@ router.post(
   async (req, res, next) => {
     try {
       const oldPassword =
-        clean(
-          req.body.oldPassword
-        );
+        typeof req.body.oldPassword === "string"
+          ? req.body.oldPassword
+          : String(req.body.oldPassword || "");
 
       const newPassword =
-        clean(
-          req.body.newPassword
-        );
+        typeof req.body.newPassword === "string"
+          ? req.body.newPassword
+          : String(req.body.newPassword || "");
 
       if (
         !validPassword(

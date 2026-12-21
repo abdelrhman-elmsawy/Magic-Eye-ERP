@@ -303,7 +303,7 @@ router.post(
    BACKUP
 ========================================== */
 
-router.get(
+router.post(
   "/backup",
   auth,
   ownerOnly,
