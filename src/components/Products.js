@@ -425,7 +425,7 @@ export default function Products({
       />
 
       <div className="flex justify-end">
-        <Stocktakes branchId={branchId} />
+        <Stocktakes branchId={branchId} user={user} />
       </div>
 
       {/* CARDS */}

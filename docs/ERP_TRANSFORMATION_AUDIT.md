@@ -220,3 +220,21 @@ Without assuming stocktake approval, variance posting, warehouse, or valuation r
   - `npm test`: passed **317/317** (0 failed, 0 skipped, ~7.3s).
   - `npm run build`: succeeded in **9.09s** (`vite build --outDir build`).
   - `npm run test:frontend` and `git push origin main`: blocked inside the restricted Windows sandbox (`-2147483645` / `0x80000003` for Electron, `0xC0000022` for Git Credential Manager) and must be run from a normal local terminal.
+
+## Follow-up implementation update — stocktake approval, closing, and atomic variance posting
+
+Following explicit owner confirmation of the four stocktake policy decisions:
+- **Approval roles:** `owner`, `superadmin`, and `admin` only (`isFullAdminRole` / `isAdmin`).
+- **Variance posting treatment:** Automatically post discrepancies as linked `stocktake_adjustment` events in the immutable `inventory_movements` ledger, with a **required reason** whenever any line has a non-zero variance.
+- **Warehouse scope:** Branch = single warehouse for now.
+- **Valuation/accounting policy:** Quantity-only adjustment in `inventory_movements` (no GL journal posting or valuation assumption yet).
+
+Implementation:
+- **Migration (`backend/migrations/stocktakeApprovals.js`, `stocktake_approvals_v2`):** Additive and idempotent. Safely rebuilds `inventory_movements` inside an immediate transaction (preserving all existing IDs, rows, indexes, and append-only triggers) solely to allow `'stocktake_adjustment'` in `movement_type`, and adds append-only `stocktake_approvals` (unique `stocktake_id`) and `stocktake_adjustments` tables. Wired in `backend/db.js` and added to `scripts/verifyWindowsPackages.js`.
+- **Backend (`backend/routes/stocktakeRoutes.js`):** Added `POST /api/stocktakes/:id/approve` restricted strictly to `isFullAdminRole(req.user.role)` (`403` for `manager`, `cashier`, `storekeeper`, `accountant`, `staff`). Enforces required reason on non-zero variances (`400`), checks optimistic stock drift against `book_quantity_now` (`409`), blocks double-approval (`409`), blocks counts/scans after approval (`409`), atomically updates `products.quantity`, writes linked `stocktake_adjustment` movements (`source_type='stocktake'`, `source_id=stocktakeId`), records `stocktake_approvals`/`stocktake_adjustments`, logs `APPROVE_STOCKTAKE`, and emits branch Socket.IO updates. `GET /` and `GET /:id` return effective `status: 'approved'` plus approval/adjustment details.
+- **Frontend (`src/services/stocktakeService.js`, `src/components/Stocktakes.js`, `src/components/Products.js`):** Added `approveStocktake`, status badges (`Counting`/`Approved`), approval summary banner, read-only lock after approval, and bilingual English/Arabic approval form visible only to `owner`, `superadmin`, and `admin`.
+- **Tests and build:** Added `backend/test/stocktakeApprovals.test.js` covering migration idempotency, append-only triggers, role denials (`403`), required variance reason (`400`), movement-adjusted atomic posting (`-2`/`+1`), double-approval/post-approval rejection (`409`), rollback on injected ledger failure, and cross-branch denial (`404`).
+- **Verification in this session:**
+  - `npm test`: passed **321/321** (0 failed, 0 skipped, ~7.3s).
+  - `npm run build`: succeeded in **8.62s** (`vite build --outDir build`).
+  - `npm run test:frontend` and `git push origin main`: pending local run outside the sandbox.

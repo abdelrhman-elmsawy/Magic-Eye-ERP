@@ -49,3 +49,10 @@ export function scanStocktakeBarcode(id, { barcode, quantity = 1, mode = "increm
     "Failed to record scanned count"
   );
 }
+
+export function approveStocktake(id, { reason = "", lineReasons = {} } = {}) {
+  return request(
+    () => api.post(`/stocktakes/${encodeURIComponent(String(id))}/approve`, { reason, lineReasons }),
+    "Failed to approve stocktake"
+  );
+}

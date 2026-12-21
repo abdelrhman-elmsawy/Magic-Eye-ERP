@@ -109,6 +109,7 @@ function verifyArchive(entries) {
     "/backend/migrations/businessactivities.js",
     "/backend/migrations/inventorymovements.js",
     "/backend/migrations/stocktakes.js",
+    "/backend/migrations/stocktakeapprovals.js",
     "/backend/routes/stocktakeroutes.js",
     "/backend/utils/stockmovement.js",
     "/backend/routes/authroutes.js",
