@@ -249,4 +249,14 @@ Adapted the first production-safe slice of Section 17A (Corbel reference compone
 - **Dashboard upgrade (`src/components/Dashboard.js`):** Replaced the primary KPI strip cards with `KpiTile` wired strictly to existing permission-filtered backend data (preserving `canViewProfit` redaction, exact card titles, and inventory drilldown routes), added real `/reports/chart` sparklines to the revenue tiles, and placed the bilingual live palette switcher in `PageHeader`.
 - **Verification in this session:**
   - `npm run build`: succeeded in **12.86s** (`vite build --outDir build`, zero errors).
-  - `npm run test:frontend` and `git push origin main`: blocked inside the restricted sandbox and should be run locally outside the sandbox to confirm the 22/22 frontend suite (especially the Dashboard staff-redaction and inventory-drilldown test) and push commits to `origin/main`.
+  - `npm run test:frontend`: local run on `01c5d4d` (pushed to `origin/main`) passed **22/22** (0 failed), confirming Dashboard staff-redaction, inventory drilldown, and all existing accessible UI workflows.
+
+## Follow-up implementation update — Corbel UI/UX adaptation (Milestone 2)
+
+Extended the Dashboard with interactive, keyboard-accessible Corbel patterns powered solely by existing backend payloads (no demo data, no new API routes):
+
+- **Inventory health status filters (`src/components/Dashboard.js`, `src/styles.css`):** Converted the 4 Inventory Health metric cards into clickable filter buttons (`aria-pressed`) paired with a Corbel-style `role="tablist"` pill bar (`All`, `Zero stock`, `Low stock`, `Overstock`, `Slow moving`) showing real counts and an explicit empty state when a filter returns zero rows.
+- **Interactive Sales trend lens (`src/components/Dashboard.js`, `src/styles.css`):** Converted trend bars into keyboard-focusable buttons with hover/focus/click highlight states, a live `role="status"`/`aria-live="polite"` readout pill (`cb-trend-tip`) showing the selected day and revenue, and Arabic/English locale-aware weekday labels.
+- **Verification in this session:**
+  - `npm run build`: succeeded in **11.99s** (`vite build --outDir build`, zero errors).
+  - `npm run test:frontend` and `git push origin main`: run locally outside the sandbox to confirm 22/22 frontend tests and push to `origin/main`.

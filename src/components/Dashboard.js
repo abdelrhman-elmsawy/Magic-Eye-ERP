@@ -45,6 +45,8 @@ export default function Dashboard({
   const [collectionsError, setCollectionsError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [palette, setPalette] = useState(() => readPalette(user?.id));
+  const [inventoryFilter, setInventoryFilter] = useState("all");
+  const [activeTrendDay, setActiveTrendDay] = useState(null);
 
   useEffect(() => {
     setPalette(readPalette(user?.id));
@@ -177,6 +179,18 @@ export default function Dashboard({
 
   const inventorySummary = inventoryHealth?.summary || null;
   const inventoryItems = inventoryHealth?.items || [];
+  const filteredInventoryItems = useMemo(() => {
+    if (inventoryFilter === "all") return inventoryItems;
+    return inventoryItems.filter((item) => item.status === inventoryFilter);
+  }, [inventoryItems, inventoryFilter]);
+  const activeTrendPoint = useMemo(() => {
+    if (!trend.length) return null;
+    if (activeTrendDay) {
+      const match = trend.find((item) => String(item.day) === activeTrendDay);
+      if (match) return match;
+    }
+    return trend[trend.length - 1];
+  }, [trend, activeTrendDay]);
   const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
 
   const inventoryStatusLabels = {
@@ -293,47 +307,91 @@ export default function Dashboard({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
+        <div className="cb-health-grid">
           {[
             {
               key: "zeroStockProducts",
+              status: "zero_stock",
               label: isArabic ? "نفد المخزون" : "Zero stock",
               value: inventorySummary?.zeroStockProducts
             },
             {
               key: "lowStockProducts",
+              status: "low_stock",
               label: isArabic ? "مخزون منخفض" : "Low stock",
               value: inventorySummary?.lowStockProducts
             },
             {
               key: "overstockProducts",
+              status: "overstock",
               label: isArabic ? "مخزون زائد" : "Overstock",
               value: inventorySummary?.overstockProducts
             },
             {
               key: "slowMovingProducts",
+              status: "slow_moving",
               label: isArabic ? "بطيء الحركة" : "Slow moving",
               value: inventorySummary?.slowMovingProducts
             }
-          ].map((metric) => (
-            <div key={metric.key} className="rounded-xl border border-white/10 bg-white/5 p-3">
-              <p className="text-xs text-slate-400">{metric.label}</p>
-              <p className="mt-1 text-2xl font-bold app-number">
-                {metric.value === undefined ? "—" : metric.value.toLocaleString()}
-              </p>
-            </div>
-          ))}
+          ].map((metric) => {
+            const isSelected = inventoryFilter === metric.status;
+            return (
+              <button
+                key={metric.key}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setInventoryFilter(isSelected ? "all" : metric.status)}
+                className={isSelected ? "cb-health-btn is-active" : "cb-health-btn"}
+              >
+                <p className="text-xs text-slate-400">{metric.label}</p>
+                <p className="mt-1 text-2xl font-bold app-number">
+                  {metric.value === undefined ? "—" : metric.value.toLocaleString()}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          className="cb-filter-tabs"
+          role="tablist"
+          aria-label={isArabic ? "تصفية حالة المخزون" : "Filter inventory status"}
+        >
+          {[
+            { key: "all", label: isArabic ? "الكل" : "All", count: inventoryItems.length },
+            { key: "zero_stock", label: isArabic ? "نفد المخزون" : "Zero stock", count: inventorySummary?.zeroStockProducts ?? inventoryItems.filter((item) => item.status === "zero_stock").length },
+            { key: "low_stock", label: isArabic ? "مخزون منخفض" : "Low stock", count: inventorySummary?.lowStockProducts ?? inventoryItems.filter((item) => item.status === "low_stock").length },
+            { key: "overstock", label: isArabic ? "مخزون زائد" : "Overstock", count: inventorySummary?.overstockProducts ?? inventoryItems.filter((item) => item.status === "overstock").length },
+            { key: "slow_moving", label: isArabic ? "بطيء الحركة" : "Slow moving", count: inventorySummary?.slowMovingProducts ?? inventoryItems.filter((item) => item.status === "slow_moving").length }
+          ].map((tab) => {
+            const isActive = inventoryFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setInventoryFilter(tab.key)}
+                className={isActive ? "cb-filter-tab is-active" : "cb-filter-tab"}
+              >
+                <span>{tab.label}</span>
+                <span className="cb-filter-count">{num(tab.count).toLocaleString()}</span>
+              </button>
+            );
+          })}
         </div>
 
         {inventoryHealthError ? (
           <div className="app-empty-state" role="alert">
             {isArabic ? "تعذر تحميل تحليل المخزون. حدّث الصفحة لإعادة المحاولة." : "Inventory analysis could not be loaded. Refresh the dashboard to retry."}
           </div>
-        ) : inventoryItems.length === 0 ? (
+        ) : filteredInventoryItems.length === 0 ? (
           <div className="app-empty-state">
             {summaryLoading
               ? (isArabic ? "جارٍ تحليل حركة المخزون..." : "Analyzing inventory movement…")
-              : (isArabic ? "لا توجد أصناف تحتاج إلى متابعة وفق القواعد الحالية." : "No products currently match the inventory attention rules.")}
+              : inventoryItems.length === 0
+                ? (isArabic ? "لا توجد أصناف تحتاج إلى متابعة وفق القواعد الحالية." : "No products currently match the inventory attention rules.")
+                : (isArabic ? "لا توجد أصناف مطابقة للتصفية المختارة." : "No products match the selected status filter.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -349,7 +407,7 @@ export default function Dashboard({
                 </tr>
               </thead>
               <tbody>
-                {inventoryItems.slice(0, 10).map((item) => (
+                {filteredInventoryItems.slice(0, 10).map((item) => (
                   <tr key={item.id}>
                     <td className="font-semibold">{item.name}</td>
                     <td>
@@ -475,11 +533,17 @@ export default function Dashboard({
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_0.9fr] gap-5">
         <section className="app-surface app-section">
-          <div className="app-section-heading">
+          <div className="app-section-heading flex-wrap">
             <div>
               <h2 className="app-section-title">Sales trend</h2>
               <p className="app-section-description">Daily revenue over the last seven days</p>
             </div>
+            {activeTrendPoint && (
+              <div className="cb-trend-tip" role="status" aria-live="polite">
+                <span>{String(activeTrendPoint.day)}</span>
+                <span>{money(num(activeTrendPoint.revenue))}</span>
+              </div>
+            )}
           </div>
 
           {trend.length === 0 ? (
@@ -487,21 +551,33 @@ export default function Dashboard({
               {summaryLoading ? "Loading recent sales…" : "No sales recorded in the last seven days."}
             </div>
           ) : (
-            <div className="app-trend-chart" role="img" aria-label="Daily sales revenue">
+            <div className="app-trend-chart" role="group" aria-label="Daily sales revenue">
               {trend.map((item) => {
+                const dayKey = String(item.day);
                 const value = num(item.revenue);
                 const height = Math.max(4, (value / peakRevenue) * 100);
-                const day = new Date(String(item.day) + "T12:00:00");
+                const day = new Date(dayKey + "T12:00:00");
+                const isActive = activeTrendPoint && String(activeTrendPoint.day) === dayKey;
                 return (
-                  <div className="app-trend-column" key={item.day} title={String(item.day) + ": " + money(value)}>
+                  <button
+                    type="button"
+                    key={dayKey}
+                    className={isActive ? "cb-trend-col-btn is-active" : "cb-trend-col-btn"}
+                    title={`${dayKey}: ${money(value)}`}
+                    aria-label={`${dayKey}: ${money(value)}`}
+                    aria-pressed={isActive}
+                    onMouseEnter={() => setActiveTrendDay(dayKey)}
+                    onFocus={() => setActiveTrendDay(dayKey)}
+                    onClick={() => setActiveTrendDay(dayKey)}
+                  >
                     <span className="app-list-secondary app-number">{value ? money(value) : "—"}</span>
                     <div className="app-trend-bar-track">
                       <div className="app-trend-bar" style={{ height: height + "%" }} />
                     </div>
                     <span className="app-trend-label">
-                      {day.toLocaleDateString(undefined, { weekday: "short" })}
+                      {day.toLocaleDateString(isArabic ? "ar-EG" : undefined, { weekday: "short" })}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
