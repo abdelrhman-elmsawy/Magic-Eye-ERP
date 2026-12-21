@@ -1016,12 +1016,12 @@ async function run() {
         await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Physical stocktake")));
         await waitFor(() => [...host.querySelectorAll("button")].some((button) => button.textContent.includes("Session #88")), "Stocktake list did not load");
         await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Session #88")));
-        const scannerInput = await waitFor(() => host.querySelector("#stocktake-barcode-input"), "Barcode scanner input did not render");
-        await typeInto(scannerInput, "SW-55");
+        await waitFor(() => host.querySelector("#stocktake-barcode-input"), "Barcode scanner input did not render");
+        await typeInto(host.querySelector("#stocktake-barcode-input"), "SW-55");
         await click(host.querySelector('button[data-stocktake-scan-submit="true"]'));
         await waitFor(() => host.textContent.includes("Scanned Widget"), "Scanned product did not appear in variance review");
         assert(posts.some((call) => call.url === "/stocktakes/88/scan" && call.payload.barcode === "SW-55" && call.payload.mode === "increment"), "Barcode scan payload was not sent");
-        assert.equal(host.querySelector("#stocktake-barcode-input").value, "", "Barcode input should clear after a successful scan");
+        assert(host.querySelector("#stocktake-barcode-input").value === "", "Barcode input should clear after a successful scan");
         assert(host.querySelector('[role="status"]').textContent.includes("Scanned Widget"), "Status announcement did not report the scanned product");
       });
     } finally {

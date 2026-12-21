@@ -205,7 +205,7 @@ Without assuming stocktake approval, variance posting, warehouse, or valuation r
 - **Verification in this session:**
   - `npm test`: passed **315/315** (0 failed, 0 skipped, ~6.9s).
   - `npm run build`: succeeded in **8.30s** (`vite build --outDir build`).
-  - `npm run test:frontend`: exited with **`-2147483645`** (`0x80000003`) inside the restricted Windows shell; Vite started cleanly at `http://127.0.0.1:4174/`, and Electron crashed at launch. Still requires a local run outside the restricted Electron ACL sandbox to confirm the 3 stocktake UI cases (2 from `271700a` + 1 new scan case).
+  - `npm run test:frontend`: local run on `eb0e203` (outside the sandbox) passed **21/22** — both `271700a` stocktake UI cases passed. The 1 failure was a test-helper bug in the new INV-02 scan case (`waitFor` returns `undefined` instead of the element, and `assert.equal` is undefined on the harness's plain `assert` function); fixed in the follow-up commit and pending a quick local re-run to confirm **22/22**.
   - Dependabot alert `#2`: matches the already-documented open moderate advisory `GHSA-c6wh-w8c3-cv3g` for transitive `glob@7.2.3` inside `electron-builder@26.18.1` → `app-builder-lib@26.18.1` → `@electron/asar@3.4.1`; no forced builder downgrade or unverified override was applied.
   - Session approval/closing and atomic variance posting to `inventory_movements` remain blocked on owner confirmation of stocktake approval, variance posting, warehouse scope, and valuation/accounting rules.
 
