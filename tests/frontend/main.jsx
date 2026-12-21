@@ -582,9 +582,19 @@ async function run() {
     ];
     const activities = [];
     const patchCalls = [];
-    api.get = async (url) => {
+    const activityQueries = [];
+    api.get = async (url, config) => {
       if (url === "/branches") return { data: { success: true, data: branches } };
-      if (url === "/branches/activities") return { data: { success: true, data: activities.map((activity) => ({ ...activity })) } };
+      if (url === "/branches/activities") {
+        activityQueries.push(config?.params || null);
+        return {
+          data: {
+            success: true,
+            range: config?.params || { startDate: "2026-01-01", endDate: "2026-01-30" },
+            data: activities.map((activity) => ({ ...activity }))
+          }
+        };
+      }
       if (url === "/branches/legacy/summary") return { data: { success: true, data: [] } };
       if (url === "/branches/legacy/preview/products") return { data: { success: true, data: [], pagination: { limit: 100, offset: 0, returned: 0, remaining: 0, nextOffset: null, total: 0 } } };
       throw new Error("Unexpected activity-management GET: " + url);
@@ -634,6 +644,17 @@ async function run() {
         await waitFor(() => host.textContent.includes("RETAIL") && host.textContent.includes("تجارة التجزئة"), "Created activity did not render");
         assert(host.textContent.includes("إجمالي المبيعات") && host.textContent.includes("150"), "Activity-level operational totals did not render");
         assert(host.textContent.includes("ولا تمثل قوائم محاسبية"), "Activity summary did not explain that totals are operational");
+
+        const dateInput = (label) => [...host.querySelectorAll("label")]
+          .find((item) => item.textContent.includes(label))?.querySelector('input[type="date"]');
+        await typeInto(dateInput("من تاريخ"), "2026-01-05");
+        await typeInto(dateInput("إلى تاريخ"), "2026-01-12");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("تطبيق الفترة")));
+        await waitFor(() => activityQueries.some((params) => params?.startDate === "2026-01-05"), "Selected activity period was not sent to the API");
+        assert(activityQueries.at(-1).endDate === "2026-01-12", "Activity period end date was not sent");
+        assert(host.textContent.includes("2026-01-05 — 2026-01-12"), "Applied activity period was not displayed");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("آخر 30 يومًا")));
+        await waitFor(() => activityQueries.length >= 3 && activityQueries.at(-1) === null, "Reset did not restore the default activity period");
 
         const branchActivity = host.querySelector('select[aria-label="نشاط الفرع: Main Branch"]');
         assert(branchActivity, "Branch activity selector is missing an accessible name");

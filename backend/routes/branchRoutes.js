@@ -4,6 +4,7 @@ const router = require("express").Router();
 const db = require("../db");
 const auth = require("../middleware/auth");
 const { isOwnerRole, normalizeRole } = require("../utils/rolePolicy");
+const { resolvePerformanceRange } = require("../utils/reportingPerformance");
 
 const BRANCH_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{1,19}$/;
 const BRANCH_NAME_MAX = 80;
@@ -80,21 +81,37 @@ router.get("/", auth, (req, res) => {
 
 router.get("/activities", auth, ownerOnly, (req, res) => {
   try {
+    const range = resolvePerformanceRange(req.query);
     const rows = db.query(
+      "WITH sales_summary AS (" +
+      "SELECT b.activity_id, COUNT(*) AS sales_count, COALESCE(SUM(s.total), 0) AS sales_total " +
+      "FROM sales s JOIN branches b ON b.id=s.branch_id " +
+      "WHERE date(s.created_at, 'localtime') BETWEEN date(?) AND date(?) " +
+      "GROUP BY b.activity_id), " +
+      "purchase_summary AS (" +
+      "SELECT b.activity_id, COUNT(*) AS purchase_count, COALESCE(SUM(p.total), 0) AS purchase_total " +
+      "FROM purchases p JOIN branches b ON b.id=p.branch_id " +
+      "WHERE date(p.created_at, 'localtime') BETWEEN date(?) AND date(?) " +
+      "GROUP BY b.activity_id) " +
       "SELECT a.id, a.code, a.name, a.is_active, a.created_at, a.updated_at, " +
       "(SELECT COUNT(*) FROM branches ab WHERE ab.activity_id=a.id) AS branch_count, " +
       "(SELECT COUNT(*) FROM branches ab WHERE ab.activity_id=a.id AND ab.is_active=1) AS active_branch_count, " +
-      "(SELECT COUNT(*) FROM sales s JOIN branches sb ON sb.id=s.branch_id WHERE sb.activity_id=a.id) AS sales_count, " +
-      "(SELECT COALESCE(SUM(s.total), 0) FROM sales s JOIN branches sb ON sb.id=s.branch_id WHERE sb.activity_id=a.id) AS sales_total, " +
-      "(SELECT COUNT(*) FROM purchases p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS purchase_count, " +
-      "(SELECT COALESCE(SUM(p.total), 0) FROM purchases p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS purchase_total, " +
+      "COALESCE(ss.sales_count, 0) AS sales_count, COALESCE(ss.sales_total, 0) AS sales_total, " +
+      "COALESCE(ps.purchase_count, 0) AS purchase_count, COALESCE(ps.purchase_total, 0) AS purchase_total, " +
       "(SELECT COUNT(*) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS product_count, " +
       "(SELECT COALESCE(SUM(p.quantity), 0) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS stock_units, " +
       "(SELECT COUNT(*) FROM customers c JOIN branches cb ON cb.id=c.branch_id WHERE cb.activity_id=a.id) AS customer_count " +
-      "FROM business_activities a ORDER BY a.is_active DESC, a.name COLLATE NOCASE ASC, a.id ASC"
+      "FROM business_activities a " +
+      "LEFT JOIN sales_summary ss ON ss.activity_id=a.id " +
+      "LEFT JOIN purchase_summary ps ON ps.activity_id=a.id " +
+      "ORDER BY a.is_active DESC, a.name COLLATE NOCASE ASC, a.id ASC",
+      [range.startDate, range.endDate, range.startDate, range.endDate]
     );
-    return res.json({ success: true, data: rows });
+    return res.json({ success: true, range, data: rows });
   } catch (error) {
+    if (error.status === 400) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     console.error("Load business activities error:", error);
     return res.status(500).json({ success: false, message: "Failed to load business activities" });
   }
@@ -162,17 +179,8 @@ router.patch("/activities/:id", auth, ownerOnly, (req, res) => {
       [code, name, isActive, id]
     );
     const updated = db.get(
-      "SELECT a.id, a.code, a.name, a.is_active, a.created_at, a.updated_at, " +
-      "(SELECT COUNT(*) FROM branches b WHERE b.activity_id=a.id) AS branch_count, " +
-      "(SELECT COUNT(*) FROM branches b WHERE b.activity_id=a.id AND b.is_active=1) AS active_branch_count, " +
-      "(SELECT COUNT(*) FROM sales s JOIN branches sb ON sb.id=s.branch_id WHERE sb.activity_id=a.id) AS sales_count, " +
-      "(SELECT COALESCE(SUM(s.total), 0) FROM sales s JOIN branches sb ON sb.id=s.branch_id WHERE sb.activity_id=a.id) AS sales_total, " +
-      "(SELECT COUNT(*) FROM purchases p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS purchase_count, " +
-      "(SELECT COALESCE(SUM(p.total), 0) FROM purchases p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS purchase_total, " +
-      "(SELECT COUNT(*) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS product_count, " +
-      "(SELECT COALESCE(SUM(p.quantity), 0) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS stock_units, " +
-      "(SELECT COUNT(*) FROM customers c JOIN branches cb ON cb.id=c.branch_id WHERE cb.activity_id=a.id) AS customer_count " +
-      "FROM business_activities a WHERE a.id=?",
+      "SELECT id, code, name, is_active, created_at, updated_at " +
+      "FROM business_activities WHERE id=?",
       [id]
     );
     return res.json({ success: true, data: updated });

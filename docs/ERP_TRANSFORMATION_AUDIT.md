@@ -132,6 +132,7 @@ The roadmap preserves the current React/Express/SQLite/Electron stack. Each phas
 
 - [x] Add an owner-managed activity registry and optional branch association without classifying existing branches automatically.
 - [x] Add an owner-only operational activity summary that aggregates records from branches mapped to that activity.
+- [x] Add owner-only date filtering for activity sales/purchase totals; label current stock/customer/branch counts as snapshots and keep the summary explicitly operational.
 - Define the remaining activity ownership, warehouses, base/transaction currencies, numbering, fiscal periods, and activity-scoped permissions.
 - Add a configurable chart of accounts and journal/header-line model with balanced debit/credit validation, source references, idempotency, posting state, reversal entries, and immutable posted history.
 - Add general ledger, trial balance, income statement, balance sheet, and period-close controls.

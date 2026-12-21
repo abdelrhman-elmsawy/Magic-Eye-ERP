@@ -132,6 +132,8 @@ test("branch IDs cannot be changed through update payloads", async () => {
 test("only owners can manage business activities and map verified branches", async () => {
   const deniedList = await request("/activities", "admin");
   assert.equal(deniedList.response.status, 403);
+  const deniedInvalidRange = await request("/activities?startDate=bad", "admin");
+  assert.equal(deniedInvalidRange.response.status, 403);
   const deniedCreate = await request("/activities", "admin", "POST", {
     code: "RETAIL",
     name: "Retail"
@@ -212,6 +214,21 @@ test("only owners can manage business activities and map verified branches", asy
   assert.equal(activitySummary.stock_units, 4);
   assert.equal(secondActivitySummary.sales_count, 1);
   assert.equal(secondActivitySummary.sales_total, 30);
+  const currentDate = db.get("SELECT date('now', 'localtime') AS value").value;
+  const currentRange = await request("/activities?startDate=" + currentDate + "&endDate=" + currentDate, "owner");
+  assert.equal(currentRange.response.status, 200, JSON.stringify(currentRange.body));
+  assert.equal(currentRange.body.range.startDate, currentDate);
+  assert.equal(currentRange.body.range.endDate, currentDate);
+  assert.equal(currentRange.body.data.find((item) => item.id === activityId).sales_total, 150);
+  const previousDate = db.get("SELECT date(?, '-1 day') AS value", [currentDate]).value;
+  const previousRange = await request("/activities?startDate=" + previousDate + "&endDate=" + previousDate, "owner");
+  assert.equal(previousRange.response.status, 200);
+  assert.equal(previousRange.body.data.find((item) => item.id === activityId).sales_count, 0);
+  assert.equal(previousRange.body.data.find((item) => item.id === activityId).sales_total, 0);
+  const incompleteRange = await request("/activities?startDate=" + currentDate, "owner");
+  assert.equal(incompleteRange.response.status, 400);
+  const excessiveRange = await request("/activities?startDate=2024-01-01&endDate=2025-01-01", "owner");
+  assert.equal(excessiveRange.response.status, 400);
   assert.equal((await request("/", "staff")).body.data[0].activity_name, "Wholesale");
 
   const inUse = await request("/activities/" + activityId, "owner", "PATCH", {

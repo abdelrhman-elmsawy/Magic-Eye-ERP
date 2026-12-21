@@ -55,7 +55,15 @@ export default function BranchManagement({ language = "en" }) {
     registry: "الفروع المسجلة",
     activities: "أنشطة المنشأة",
     activityHint: "أنشئ أنواع الأنشطة ثم اربط كل فرع بنشاطه بعد التحقق من بياناته.",
-    activitySummaryHint: "المجاميع التالية تشغيلية ومحسوبة من السجلات الحالية، ولا تمثل قوائم محاسبية.",
+    activitySummaryHint: "المبيعات والمشتريات للفترة المحددة؛ المخزون والعملاء والفروع لقطتهم الحالية. هذه بيانات تشغيلية ولا تمثل قوائم محاسبية.",
+    activityStartDate: "من تاريخ",
+    activityEndDate: "إلى تاريخ",
+    applyActivityRange: "تطبيق الفترة",
+    resetActivityRange: "آخر 30 يومًا",
+    activityRangeRequired: "اختر تاريخ البداية والنهاية معًا.",
+    activityRangeInvalid: "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.",
+    activityRangeTooLong: "اختر فترة لا تتجاوز 366 يومًا.",
+    activityRangeLabel: "فترة المبيعات والمشتريات",
     activityCode: "كود النشاط",
     activityName: "اسم النشاط",
     createActivity: "إضافة نشاط",
@@ -127,7 +135,15 @@ export default function BranchManagement({ language = "en" }) {
     registry: "Branch registry",
     activities: "Business activities",
     activityHint: "Create activity types, then map each verified branch to its activity.",
-    activitySummaryHint: "These are operational totals from current records, not accounting statements.",
+    activitySummaryHint: "Sales and purchases use the selected period; stock, customers, and branches are current snapshots. These are operational data, not accounting statements.",
+    activityStartDate: "From date",
+    activityEndDate: "To date",
+    applyActivityRange: "Apply period",
+    resetActivityRange: "Last 30 days",
+    activityRangeRequired: "Choose both a start date and an end date.",
+    activityRangeInvalid: "The start date must not be after the end date.",
+    activityRangeTooLong: "Choose a period no longer than 366 days.",
+    activityRangeLabel: "Sales and purchase period",
     activityCode: "Activity code",
     activityName: "Activity name",
     createActivity: "Add activity",
@@ -197,6 +213,9 @@ export default function BranchManagement({ language = "en" }) {
 
   const [branches, setBranches] = useState([]);
   const [activities, setActivities] = useState([]);
+  const [activityRange, setActivityRange] = useState(null);
+  const [activityRangeDraft, setActivityRangeDraft] = useState({ startDate: "", endDate: "" });
+  const [activityRangeResult, setActivityRangeResult] = useState(null);
   const [branchActivityDraft, setBranchActivityDraft] = useState({});
   const [summary, setSummary] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -280,7 +299,7 @@ export default function BranchManagement({ language = "en" }) {
       const [branchResponse, summaryResponse, activityResponse] = await Promise.all([
         api.get("/branches"),
         api.get("/branches/legacy/summary"),
-        api.get("/branches/activities")
+        api.get("/branches/activities", activityRange ? { params: activityRange } : undefined)
       ]);
 
       const branchRows = Array.isArray(branchResponse?.data?.data)
@@ -297,6 +316,7 @@ export default function BranchManagement({ language = "en" }) {
           : String(item.activity_id)
       ])));
       setActivities(Array.isArray(activityResponse?.data?.data) ? activityResponse.data.data : []);
+      setActivityRangeResult(activityResponse?.data?.range || null);
       setSummary(Array.isArray(summaryResponse?.data?.data) ? summaryResponse.data.data : []);
 
       setTargetBranchId((previous) => {
@@ -316,7 +336,7 @@ export default function BranchManagement({ language = "en" }) {
     } finally {
       setLoading(false);
     }
-  }, [t.failedLoad]);
+  }, [activityRange, t.failedLoad]);
 
   const loadPreview = useCallback(async () => {
     setPreviewLoading(true);
@@ -636,6 +656,32 @@ export default function BranchManagement({ language = "en" }) {
     });
   }
 
+  function applyActivityRange(event) {
+    event.preventDefault();
+    const { startDate, endDate } = activityRangeDraft;
+    if (!startDate || !endDate) {
+      setError(t.activityRangeRequired);
+      return;
+    }
+    if (startDate > endDate) {
+      setError(t.activityRangeInvalid);
+      return;
+    }
+    const dayCount = (Date.parse(endDate + "T00:00:00Z") - Date.parse(startDate + "T00:00:00Z")) / 86400000 + 1;
+    if (!Number.isFinite(dayCount) || dayCount > 366) {
+      setError(t.activityRangeTooLong);
+      return;
+    }
+    setError("");
+    setActivityRange({ startDate, endDate });
+  }
+
+  function resetActivityRange() {
+    setActivityRangeDraft({ startDate: "", endDate: "" });
+    setActivityRange(null);
+    setError("");
+  }
+
   async function saveBranchActivity(branch) {
     if (Number(branch.is_active) !== 1) return;
     const draft = branchActivityDraft[Number(branch.id)];
@@ -862,6 +908,20 @@ export default function BranchManagement({ language = "en" }) {
             <p className="mt-1 text-xs text-slate-500">{t.activitySummaryHint}</p>
           </div>
         </div>
+
+        <form onSubmit={applyActivityRange} className="flex flex-wrap items-end gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <label className="space-y-1">
+            <span className="block text-xs text-slate-400">{t.activityStartDate}</span>
+            <input type="date" value={activityRangeDraft.startDate} onChange={(event) => setActivityRangeDraft((old) => ({ ...old, startDate: event.target.value }))} className="h-10 rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm" />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-xs text-slate-400">{t.activityEndDate}</span>
+            <input type="date" value={activityRangeDraft.endDate} onChange={(event) => setActivityRangeDraft((old) => ({ ...old, endDate: event.target.value }))} className="h-10 rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm" />
+          </label>
+          <button type="submit" disabled={loading} className="h-10 rounded-xl bg-indigo-600 px-4 text-sm font-medium disabled:opacity-50">{t.applyActivityRange}</button>
+          <button type="button" onClick={resetActivityRange} disabled={loading} className="h-10 rounded-xl border border-white/10 px-4 text-sm disabled:opacity-50">{t.resetActivityRange}</button>
+          {activityRangeResult && <p className="w-full text-xs text-slate-500">{t.activityRangeLabel}: {activityRangeResult.startDate} — {activityRangeResult.endDate}</p>}
+        </form>
 
         <form onSubmit={createActivity} className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:grid-cols-[1fr_2fr_auto]">
           <label className="space-y-1">
