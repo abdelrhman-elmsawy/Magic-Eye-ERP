@@ -315,3 +315,24 @@ Added branch-scoped cashboxes, bank accounts, and append-only treasury movements
   - `npm run build`: succeeded in **9.69s** (`vite build --outDir build`, zero errors).
   - `scripts/verifyWindowsPackages.js`: updated required archive & manifest lists to include `accountingCore`, `accountingRoutes`, `treasuryCore`, `treasuryRoutes`, `warehouseInventory`, and `warehouseRoutes`.
   - Local commands pending outside sandbox: `git push origin main`, `npm run test:frontend`, and `npm run dist && npm run verify:windows-packages` (plus manual Windows install/print/restore checks).
+
+## Follow-up implementation update — Final 4 phases (Phase 8, Phase 9, Phase 10 & Phase 11)
+
+All four remaining untouched phases from the Master Prompt roadmap are now implemented as additive, idempotent, branch-scoped, integer-cent backend modules wired in `backend/db.js`, `backend/server.js`, and `scripts/verifyWindowsPackages.js`:
+
+- **Phase 8 — Commercial Documents: Sales, Purchases & Returns (`backend/migrations/commercialDocuments.js`, `backend/routes/commercialDocumentRoutes.js`, `backend/test/commercialDocuments.test.js`):**
+  - Added `commercial_documents_v1` migration with `commercial_documents` (header) and `commercial_document_lines` (multi-line discounts, taxes, and server-computed integer-cent totals) plus SQLite triggers preventing deletion/mutation of posted, converted, or cancelled documents and lines.
+  - Mounted `/api/documents` supporting `sale_quote`, `sale_order`, `sale_invoice`, `sale_return`, `purchase_order`, `purchase_invoice`, and `purchase_return`, with `draft` → `posted` (atomic `warehouse_stock` delta when `warehouse_id` is set), `convert` (`sale_quote` → `sale_order` → `sale_invoice`, `purchase_order` → `purchase_invoice`), and `cancel`.
+- **Phase 9 — Customers, Suppliers & Financial Subledgers (`backend/migrations/financialSubledgers.js`, `backend/routes/subledgerRoutes.js`, `backend/test/financialSubledgers.test.js`):**
+  - Added `financial_subledgers_v1` migration with `party_profiles` (credit limits, opening balance metadata, payment terms), append-only `party_ledger_entries` (guarded by `no_update`/`no_delete` triggers), and dated `installment_schedules`.
+  - Mounted `/api/subledgers` supporting profile CRUD, credit-limit enforcement on customer debit entries (`409`), running-balance account statements with overdue installment summaries, and atomic installment payments linked to the subledger.
+- **Phase 10 — Fixed Assets, Checks & Expenses (`backend/migrations/assetsChecksExpenses.js`, `backend/routes/financeOpsRoutes.js`, `backend/test/assetsChecksExpenses.test.js`):**
+  - Added `assets_checks_expenses_v1` migration with `fixed_assets`, append-only `asset_depreciation_entries` (guarded by `no_update`/`no_delete` triggers), `checks_register` (receivable/payable with unique branch/check/direction constraint), and `operational_expenses`.
+  - Mounted `/api/finance-ops` supporting straight-line depreciation capped at remaining depreciable cost (`fully_depreciated` auto-transition), validated check state transitions (`pending` → `deposited`/`cleared`/`bounced`/`cancelled`), and operational expense drafting/posting.
+- **Phase 11 — Manufacturing & Production (`backend/migrations/manufacturingCore.js`, `backend/routes/manufacturingRoutes.js`, `backend/test/manufacturingCore.test.js`):**
+  - Added `manufacturing_core_v1` migration with `bills_of_material`, `bom_components`, `production_orders`, and append-only `production_consumptions` (guarded by `no_update`/`no_delete` triggers).
+  - Mounted `/api/manufacturing` supporting BOM creation/inspection and production order lifecycle (`draft` → `in_progress` → `completed` / `cancelled`) with atomic warehouse component deduction, finished-good receipt, and consumption logging.
+- **Verification in this session:**
+  - `npm test`: exited **0** (**333/333** tests passed, 0 failed, 0 skipped, ~9.1s).
+  - `scripts/verifyWindowsPackages.js`: updated required archive & manifest lists to include all 8 new migration and route files for Phases 8–11.
+  - **Overall Roadmap Status:** **17 of 17 phases implemented in source** (`Phase 0`, `Phase 1`, `Phase 1A`, `Phase 2`–`Phase 15`). External/manual items remain tracked honestly: Dependabot alert `#2` (`GHSA-c6wh-w8c3-cv3g`, upstream-blocked in `electron-builder`), local `git push origin main`, local `npm run test:frontend`, and fresh Windows packaging/install/print/restore verification.

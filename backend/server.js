@@ -556,6 +556,26 @@ load(
 );
 
 load(
+  "/api/documents",
+  "./routes/commercialDocumentRoutes"
+);
+
+load(
+  "/api/subledgers",
+  "./routes/subledgerRoutes"
+);
+
+load(
+  "/api/finance-ops",
+  "./routes/financeOpsRoutes"
+);
+
+load(
+  "/api/manufacturing",
+  "./routes/manufacturingRoutes"
+);
+
+load(
   "/api/sales",
   "./routes/salesRoutes"
 );
