@@ -60,12 +60,13 @@ The backend uses WAL and foreign-key enforcement, startup schema creation/additi
 
 ### Dependency audit — current registry result
 
-As checked on 2026-12-20 after safe lockfile updates and direct patched package upgrades:
+As checked on 2026-12-21 after safe lockfile updates and direct patched package upgrades:
 
 - Root `npm audit`: **10 known vulnerabilities** — 10 moderate, 0 low, 0 high, 0 critical.
 - Backend `npm audit`: **0 known vulnerabilities**.
 - The root's direct `@electron/asar` and `cssnano` dependencies were upgraded to patched 4.3.4 and 10.2.0 releases. A scoped override moves `app-builder-lib`'s `semver` to patched 7.8.6. The package verifier resolves the ASAR v4 `.mjs` CLI and retains the v3 `.js` fallback. The npm audit count fell from 18 (17 moderate, 1 low) to 10 moderate; the CSS parser chain, direct ASAR, minimatch, and semver findings were removed.
 - The remaining root findings are transitive in the Electron packaging chain, including `@electron/asar`, `glob`, `rimraf`, and `temp`. `app-builder-lib@26.18.1`, still used by `electron-builder@26.18.1`, pins `@electron/asar` to 3.4.1, which brings `glob@7.2.3`. Replacing that dependency with ASAR v4 inside the builder before its published compatibility update risks breaking Windows packaging; an upstream release or compatibility-reviewed dependency change is needed.
+- A fresh `npm audit fix --dry-run --json` still offers only `electron-builder@25.1.8` as the complete fix and marks it as a semver-major change. The installed dependency tree was inspected, and Windows packaging passed on builder 26.18.1; no forced builder downgrade or unverified transitive override was applied.
 - GitHub Dependabot currently reports one open moderate alert, [`GHSA-c6wh-w8c3-cv3g`](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), for transitive `glob@7.2.3`; the semver alert was cleared after the scoped override. Npm's count of 10 is the number of affected dependency records in that Electron chain, not 10 distinct advisory IDs.
 - Older repository documents record zero known vulnerabilities at earlier revisions. Those statements are historical and conflict with the registry result for this current lockfile.
 
@@ -167,7 +168,7 @@ The roadmap preserves the current React/Express/SQLite/Electron stack. Each phas
 
 The activity registry was added as a policy-neutral foundation. Migration `business_activities_v1` creates the registry and nullable `branches.activity_id`; existing branch records stay unclassified. Owner/superadmin-only endpoints support activity create, edit, activation, listing, branch association, and an operational overview aggregated from mapped branches. Sales and purchase totals accept a selected date interval (defaulting to 30 days, maximum 366); product, stock, customer, and branch counts are current snapshots. The Arabic/English Branch Management page labels the overview as operational data rather than accounting statements.
 
-Verification on `main` at `e72f50da3d488d40528b4dbedda28dfc04f3f5a5`: `npm test` passed 296/296, `npm run test:frontend` passed 19/19, the production build succeeded, the production dependency audit found no vulnerabilities, and `npm run dist` plus `npm run verify:windows-packages` succeeded. The verifier found 13,284 ASAR entries, including `/backend/migrations/businessactivities.js`. The generated NSIS and portable executables have no code signature because no signing certificate is configured; interactive install/upgrade acceptance remains unverified. No existing branch or operational row was assigned an activity.
+Verification: `npm test` passed 298/298, `npm run test:frontend` passed 19/19, the production build succeeded, the production dependency audit found no vulnerabilities, and `npm run dist` plus `npm run verify:windows-packages` succeeded. The tested application code is at `e72f50da3d488d40528b4dbedda28dfc04f3f5a5`; changes after that commit add only tests and documentation. The verifier found 13,284 ASAR entries, including `/backend/migrations/businessactivities.js`. Two disposable-database regressions prove concurrent sales cannot oversell the last unit and concurrent purchases cannot exceed the stock ceiling. The generated NSIS and portable executables have no code signature because no signing certificate is configured; interactive install/upgrade acceptance remains unverified. No existing branch or operational row was assigned an activity.
 
 ## Decisions and proof required before affected implementation
 

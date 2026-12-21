@@ -144,6 +144,24 @@ test("sale insert failure rolls back the stock decrement", async () => {
   db.exec("DROP TRIGGER fail_test_sale_insert");
 });
 
+test("concurrent sales cannot oversell the last unit", async () => {
+  const productId = createProduct("Concurrent Last Unit Widget", {
+    price: 35,
+    costPrice: 15,
+    quantity: 1
+  });
+  const beforeSales = db.get("SELECT COUNT(*) AS count FROM sales WHERE product_id=?", [productId]).count;
+
+  const results = await Promise.all([
+    request("/sales/sell", "POST", { id: productId, quantity: 1 }),
+    request("/sales/sell", "POST", { id: productId, quantity: 1 })
+  ]);
+
+  assert.deepEqual(results.map((result) => result.response.status).sort(), [200, 409]);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 0);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM sales WHERE product_id=?", [productId]).count, beforeSales + 1);
+});
+
 test("sale deletion refuses a stock overflow and succeeds after stock is within bounds", async () => {
   const productId = createProduct("Sale Reversal Widget", {
     price: 20,
@@ -195,6 +213,30 @@ test("purchase creation snapshots previous prices and reversal restores quantity
     { quantity: 4, price: 20, cost_price: 10 }
   );
   assert.equal(db.get("SELECT id FROM purchases WHERE id=?", [created.body.purchaseId]), undefined);
+});
+
+test("concurrent purchases cannot exceed the stock quantity ceiling", async () => {
+  const productId = createProduct("Concurrent Stock Ceiling Widget", {
+    price: 20,
+    costPrice: 10,
+    quantity: 999998
+  });
+  const beforePurchases = db.get("SELECT COUNT(*) AS count FROM purchases WHERE product_id=?", [productId]).count;
+  const payload = {
+    product_name: "Concurrent Stock Ceiling Widget",
+    quantity: 1,
+    cost_price: 10,
+    price: 20
+  };
+
+  const results = await Promise.all([
+    request("/purchases", "POST", payload),
+    request("/purchases", "POST", payload)
+  ]);
+
+  assert.deepEqual(results.map((result) => result.response.status).sort(), [200, 400]);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 999999);
+  assert.equal(db.get("SELECT COUNT(*) AS count FROM purchases WHERE product_id=?", [productId]).count, beforePurchases + 1);
 });
 
 test("purchase insert failure rolls back product creation and stock changes", async () => {
