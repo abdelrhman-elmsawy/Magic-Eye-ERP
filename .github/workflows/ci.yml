@@ -2,11 +2,10 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, "feature/phase-7-*"]
+    branches: [main]
   push:
     branches:
       - main
-      - fix/security-role-escalation
     tags:
       - "v*.*.*"
 
@@ -52,6 +51,8 @@ jobs:
         run: |
           node --check electron.js
           node --check preload.js
+          node --check desktop/backendHealth.js
+          node --check desktop/firstRunSetup.js
           node --check desktop/runtimeSafety.js
           node --check desktop/backendSupervisor.js
           node --check scripts/verifyWindowsPackages.js
