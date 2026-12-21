@@ -591,7 +591,20 @@ async function run() {
     };
     api.post = async (url, payload) => {
       if (url !== "/branches/activities") throw new Error("Unexpected activity-management POST: " + url);
-      const activity = { id: 8, ...payload, is_active: 1, branch_count: 0 };
+      const activity = {
+        id: 8,
+        ...payload,
+        is_active: 1,
+        branch_count: 1,
+        active_branch_count: 1,
+        sales_count: 2,
+        sales_total: 150,
+        purchase_count: 1,
+        purchase_total: 50,
+        product_count: 4,
+        stock_units: 17,
+        customer_count: 3
+      };
       activities.push(activity);
       return { data: { success: true, data: activity } };
     };
@@ -619,6 +632,8 @@ async function run() {
         await typeInto(labelledInput("اسم النشاط"), "تجارة التجزئة");
         await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("إضافة نشاط")));
         await waitFor(() => host.textContent.includes("RETAIL") && host.textContent.includes("تجارة التجزئة"), "Created activity did not render");
+        assert(host.textContent.includes("إجمالي المبيعات") && host.textContent.includes("150"), "Activity-level operational totals did not render");
+        assert(host.textContent.includes("ولا تمثل قوائم محاسبية"), "Activity summary did not explain that totals are operational");
 
         const branchActivity = host.querySelector('select[aria-label="نشاط الفرع: Main Branch"]');
         assert(branchActivity, "Branch activity selector is missing an accessible name");

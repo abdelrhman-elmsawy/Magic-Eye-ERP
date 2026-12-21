@@ -55,6 +55,7 @@ export default function BranchManagement({ language = "en" }) {
     registry: "الفروع المسجلة",
     activities: "أنشطة المنشأة",
     activityHint: "أنشئ أنواع الأنشطة ثم اربط كل فرع بنشاطه بعد التحقق من بياناته.",
+    activitySummaryHint: "المجاميع التالية تشغيلية ومحسوبة من السجلات الحالية، ولا تمثل قوائم محاسبية.",
     activityCode: "كود النشاط",
     activityName: "اسم النشاط",
     createActivity: "إضافة نشاط",
@@ -62,6 +63,14 @@ export default function BranchManagement({ language = "en" }) {
     unassignedActivity: "بدون تصنيف",
     saveAssignment: "حفظ التصنيف",
     branchCount: "الفروع المرتبطة",
+    activeBranchCount: "فروع نشطة",
+    salesCount: "عمليات البيع",
+    salesTotal: "إجمالي المبيعات",
+    purchaseCount: "عمليات الشراء",
+    purchaseTotal: "إجمالي المشتريات",
+    productCount: "الأصناف",
+    stockUnits: "وحدات المخزون",
+    customerCount: "العملاء",
     activateActivity: "تفعيل النشاط",
     deactivateActivity: "تعطيل النشاط",
     newBranch: "إضافة فرع",
@@ -118,6 +127,7 @@ export default function BranchManagement({ language = "en" }) {
     registry: "Branch registry",
     activities: "Business activities",
     activityHint: "Create activity types, then map each verified branch to its activity.",
+    activitySummaryHint: "These are operational totals from current records, not accounting statements.",
     activityCode: "Activity code",
     activityName: "Activity name",
     createActivity: "Add activity",
@@ -125,6 +135,14 @@ export default function BranchManagement({ language = "en" }) {
     unassignedActivity: "Unclassified",
     saveAssignment: "Save classification",
     branchCount: "Linked branches",
+    activeBranchCount: "Active branches",
+    salesCount: "Sales transactions",
+    salesTotal: "Sales total",
+    purchaseCount: "Purchase transactions",
+    purchaseTotal: "Purchase total",
+    productCount: "Products",
+    stockUnits: "Stock units",
+    customerCount: "Customers",
     activateActivity: "Activate activity",
     deactivateActivity: "Deactivate activity",
     newBranch: "Add branch",
@@ -841,6 +859,7 @@ export default function BranchManagement({ language = "en" }) {
           <div>
             <h2 className="text-lg font-semibold">{t.activities}</h2>
             <p className="text-sm text-slate-400">{t.activityHint}</p>
+            <p className="mt-1 text-xs text-slate-500">{t.activitySummaryHint}</p>
           </div>
         </div>
 
@@ -907,6 +926,23 @@ export default function BranchManagement({ language = "en" }) {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-slate-500">{t.branchCount}: {formatNumber(activity.branch_count)}</p>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                      {[
+                        [t.activeBranchCount, activity.active_branch_count],
+                        [t.salesCount, activity.sales_count],
+                        [t.salesTotal, activity.sales_total],
+                        [t.purchaseCount, activity.purchase_count],
+                        [t.purchaseTotal, activity.purchase_total],
+                        [t.productCount, activity.product_count],
+                        [t.stockUnits, activity.stock_units],
+                        [t.customerCount, activity.customer_count]
+                      ].map(([label, value]) => (
+                        <div key={label} className="rounded-xl border border-white/5 bg-white/[0.025] px-3 py-2">
+                          <p className="text-[11px] text-slate-500">{label}</p>
+                          <p className="mt-1 text-sm font-medium tabular-nums text-slate-200">{formatNumber(value)}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">

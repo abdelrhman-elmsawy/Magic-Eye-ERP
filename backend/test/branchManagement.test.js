@@ -172,6 +172,48 @@ test("only owners can manage business activities and map verified branches", asy
   assert.deepEqual(local.body.data.map((item) => item.id), [1]);
   assert.equal(local.body.data[0].activity_id, null);
 
+  const activityProduct = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 75, 50, 4, 0, 2)",
+    ["Activity Summary Product"]
+  ).lastInsertRowid;
+  db.run(
+    "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, branch_id) VALUES (?, ?, ?, 2, 75, 150, 50, 2)",
+    [activityProduct, "Activity Summary Product", "Activity Summary Customer"]
+  );
+
+  const secondActivityResponse = await request("/activities", "owner", "POST", {
+    code: "WHOLESALE",
+    name: "Wholesale"
+  });
+  assert.equal(secondActivityResponse.response.status, 201);
+  const secondActivityId = secondActivityResponse.body.data.id;
+  const secondActivityBranch = await request("/1/activity", "owner", "PATCH", {
+    activity_id: secondActivityId
+  });
+  assert.equal(secondActivityBranch.response.status, 200);
+  assert.equal(secondActivityBranch.body.data.activity_name, "Wholesale");
+  const secondActivityProduct = db.run(
+    "INSERT INTO products (name, price, cost_price, quantity, min_quantity, branch_id) VALUES (?, 30, 20, 2, 0, 1)",
+    ["Second Activity Summary Product"]
+  ).lastInsertRowid;
+  db.run(
+    "INSERT INTO sales (product_id, product_name, customer_name, quantity, unit_price, total, profit, branch_id) VALUES (?, ?, ?, 1, 30, 30, 10, 1)",
+    [secondActivityProduct, "Second Activity Summary Product", "Second Activity Customer"]
+  );
+
+  const activityList = await request("/activities", "owner");
+  const activitySummary = activityList.body.data.find((item) => item.id === activityId);
+  const secondActivitySummary = activityList.body.data.find((item) => item.id === secondActivityId);
+  assert.equal(activitySummary.branch_count, 1);
+  assert.equal(activitySummary.active_branch_count, 1);
+  assert.equal(activitySummary.sales_count, 1);
+  assert.equal(activitySummary.sales_total, 150);
+  assert.equal(activitySummary.product_count, 1);
+  assert.equal(activitySummary.stock_units, 4);
+  assert.equal(secondActivitySummary.sales_count, 1);
+  assert.equal(secondActivitySummary.sales_total, 30);
+  assert.equal((await request("/", "staff")).body.data[0].activity_name, "Wholesale");
+
   const inUse = await request("/activities/" + activityId, "owner", "PATCH", {
     is_active: false
   });

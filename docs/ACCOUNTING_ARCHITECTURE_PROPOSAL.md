@@ -83,4 +83,4 @@ The first migration must run against fresh and representative disposable pre-mig
 
 ## Current implementation boundary
 
-The proposal is ready for review. A policy-neutral `business_activities` registry and optional branch association now exist; they do not yet provide activity-scoped operational data or permissions. Until the policies above are selected, safe work is limited to policy-neutral code structure and test fixtures. Do not post existing transactions, generate tax entries, infer opening balances, or enable automatic accounting from operational totals.
+The proposal is ready for review. A policy-neutral `business_activities` registry, optional branch association, and owner-only operational summary now exist. These provide branch-level aggregation, not activity-scoped user permissions or general-ledger statements. Until the policies above are selected, safe work is limited to policy-neutral code structure and test fixtures. Do not post existing transactions, generate tax entries, infer opening balances, or enable automatic accounting from operational totals.
