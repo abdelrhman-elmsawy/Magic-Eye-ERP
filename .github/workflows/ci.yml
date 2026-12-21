@@ -168,6 +168,7 @@ jobs:
         with:
           name: Magic Eye ERP ${{ github.ref_name }}
           generate_release_notes: true
+          overwrite_files: false
           files: |
             dist/Magic-Eye-ERP-Setup.exe
             dist/Magic-Eye-ERP-Portable.exe

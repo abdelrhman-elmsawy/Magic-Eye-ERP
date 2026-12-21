@@ -1,5 +1,28 @@
 # Changelog
 
+## [7.2.0] - 2026-12-21
+
+Documentation, UI polish, and release-pipeline hardening release following v7.1.0.
+
+### Changed
+- Updated release version references across `package.json`, `package-lock.json`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.2.0`.
+- Added `overwrite_files: false` to `Publish GitHub Release assets` in `.github/workflows/ci.yml` so manual immutable releases do not cause tag workflow collisions.
+- Verified full backend test suite, frontend build, Electron runtime syntax checks, and universal Corbel CSS harmonization (`bg-slate-950` scoped strictly to full-page shells; inner fields/cards/tooltips styled as frosted glass).
+
+---
+
+## [7.1.0] - 2026-12-21
+
+UI/UX redesign and security-remediation release.
+
+### Added
+- Applied Corbel pastel frosted-glass UI/UX redesign across the desktop application and GitHub Pages landing site (`site/index.html`), setting `pastel` as the default palette with full light/dark and 4-palette consistency.
+
+### Security
+- Resolved all 98 open GitHub Code Scanning alerts: added raster logo URL sanitization with `lodash.escape` (`src/utils/branding.js`), restricted logo uploads in `SettingsPage.js`, and mounted shared `express-rate-limit` middleware (`backend/middleware/rateLimit.js`) across all 20 API route modules and `/uploads`.
+
+---
+
 ## [7.0.0] - 2026-12-21
 
 Major ERP release bringing the expanded accounting, treasury, warehouse, commercial document, financial operations, and manufacturing modules together with dedicated UI workspaces.

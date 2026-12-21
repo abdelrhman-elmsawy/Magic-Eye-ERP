@@ -2,7 +2,7 @@
 
 Professional ERP & POS Desktop Solution built for stores, companies, and retail businesses.
 
-**Current release: 7.0.0** — Major ERP release introducing double-entry accounting and financial statements, cashboxes/banks and treasury transfers, multi-warehouse inventory and units, commercial documents and subledgers, fixed assets, checks, expenses, manufacturing (BOM/production orders), proprietary license metadata, and the GitHub Pages landing site.
+**Current release: 7.2.0** — Corbel pastel frosted-glass UI/UX redesign across the desktop app and landing site, complete CodeQL DOM XSS & API rate-limiting remediation, unified light/dark palette styling across all pages, and automated GitHub Release workflow hardening.
 
 > Fast • Secure • Offline Ready • Desktop EXE • Modern UI
 
@@ -80,7 +80,7 @@ Protected routes with secure login.
 - Sales Reports
 - Product Reports
 
-## 🧮 Expanded ERP Modules (on `main`, preparing `7.0.0`)
+## 🧮 Expanded ERP Modules (included in `7.2.0`)
 
 - **Accounting & Financial Statements** — Chart of accounts, general journal, general ledger, trial balance, income statement, and balance sheet (`AccountingWorkspace`, `AccountingReports`).
 - **Treasury & Banking** — Cashboxes, bank accounts, transfers, and GL-linked treasury movements.
