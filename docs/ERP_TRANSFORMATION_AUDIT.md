@@ -267,4 +267,17 @@ Completed the Corbel UI/UX reference adaptation and explicit localization founda
 
 - **Explicit localization helper (`src/utils/i18n.js`):** Added lightweight bilingual `ar`/`en` message dictionary (`MESSAGES`), `normalizeLanguage`, `getDirection`, and `t(language, key, fallback)` helpers so screens can adopt explicit component-owned translation keys alongside the legacy compatibility layer.
 - **Settings appearance & palette panel (`src/components/SettingsPage.js`):** Added a live Appearance & Palette section using `PALETTES`, `readPalette`, `applyPalette`, and `i18n.js`, persisted per user and synced with the Dashboard switcher. Also replaced physical `left-3`/`pl-10` classes on the Company Name input with RTL/LTR-safe logical classes (`start-3`/`ps-10`).
-- **Verification:** `npm run build` succeeded in **11.01s** (`vite build --outDir build`, zero errors); run `git push origin main` and `npm run test:frontend` locally outside the sandbox.
+- **Verification:** `npm run build` succeeded in **11.01s** (`vite build --outDir build`, zero errors); local `npm run test:frontend` on `6f480a3` (pushed to `origin/main`) passed **22/22** (0 failed).
+
+## Follow-up implementation update — Phase 3 & Phase 4 (Accounting Core: COA & General Journal)
+
+Following explicit owner confirmation of the three accounting policy decisions:
+- **Accounting basis:** Accrual basis.
+- **Currency policy:** Single base currency (`EGP`) with `currency_code` and `exchange_rate` columns ready for future multi-currency expansion.
+- **Posting mode:** Customizable default bilingual Chart of Accounts + manual double-entry journal entries (`draft` → `posted` → `reversed`), with zero automatic posting of historical sales, purchases, or installments.
+
+Implementation:
+- **Migration (`backend/migrations/accountingCore.js`, `accounting_core_v1`):** Additive and idempotent. Creates `accounting_accounts`, `journal_entries`, and `journal_lines`, seeds 23 standard bilingual Egyptian/retail ERP accounts (`1000–5500`) when empty, records the migration in `app_migrations`, and installs SQLite triggers enforcing immutability of posted/reversed journal entries and lines. Wired in `backend/db.js` and registered in `scripts/verifyWindowsPackages.js`.
+- **Routes (`backend/routes/accountingRoutes.js`, mounted at `/api/accounting`):** Protected by `auth` and `branchContext`. Financial read access for `owner`, `superadmin`, `admin`, and `accountant` (`403` for non-financial roles); write mutations restricted strictly to `isFullAdminRole`. Supports `GET/POST/PUT /accounts`, `GET/POST /journals`, `POST /journals/:id/post`, and atomic 2-step `POST /journals/:id/reverse` (`draft` → mirrored lines → `posted` → original `reversed`). Enforces integer-cent balance checks (`toCents`/`fromCents`), postable active account validation, and activity logging (`logActivity`).
+- **Tests (`backend/test/accountingCore.test.js`):** Verifies migration idempotency, default bilingual COA seeding, RBAC (`403` cashier read / `403` accountant write), account CRUD & duplicate-code `409`, unbalanced/header rejection (`400`), decimal precision (`19.99 + 0.01 = 2000` cents), double-post/double-reverse `409`, SQLite immutability triggers, local-admin cross-branch `403`, and owner cross-branch `404`.
+- **Verification:** Full backend suite `npm test` exited **0** (all **325/325** tests passed; `accountingCore.test.js` **4/4** passed). Run `git push origin main` locally to publish.
