@@ -53,6 +53,17 @@ export default function BranchManagement({ language = "en" }) {
     title: "إدارة الفروع",
     description: "إنشاء الفروع ومراجعة البيانات القديمة قبل توزيعها.",
     registry: "الفروع المسجلة",
+    activities: "أنشطة المنشأة",
+    activityHint: "أنشئ أنواع الأنشطة ثم اربط كل فرع بنشاطه بعد التحقق من بياناته.",
+    activityCode: "كود النشاط",
+    activityName: "اسم النشاط",
+    createActivity: "إضافة نشاط",
+    branchActivity: "نشاط الفرع",
+    unassignedActivity: "بدون تصنيف",
+    saveAssignment: "حفظ التصنيف",
+    branchCount: "الفروع المرتبطة",
+    activateActivity: "تفعيل النشاط",
+    deactivateActivity: "تعطيل النشاط",
     newBranch: "إضافة فرع",
     code: "كود الفرع",
     name: "اسم الفرع",
@@ -96,11 +107,26 @@ export default function BranchManagement({ language = "en" }) {
     successCreate: "تم إنشاء الفرع.",
     successUpdate: "تم تحديث الفرع.",
     successAssign: "تم إسناد السجلات بنجاح.",
+    successActivityCreate: "تم إنشاء النشاط.",
+    successActivityUpdate: "تم تحديث النشاط.",
+    successActivityAssignment: "تم تحديث نشاط الفرع.",
+    activityCodeRequired: "أدخل كودًا واسمًا صالحين للنشاط.",
     failedLoad: "تعذر تحميل بيانات الفروع."
   } : {
     title: "Branch management",
     description: "Create branches and review legacy records before assigning ownership.",
     registry: "Branch registry",
+    activities: "Business activities",
+    activityHint: "Create activity types, then map each verified branch to its activity.",
+    activityCode: "Activity code",
+    activityName: "Activity name",
+    createActivity: "Add activity",
+    branchActivity: "Branch activity",
+    unassignedActivity: "Unclassified",
+    saveAssignment: "Save classification",
+    branchCount: "Linked branches",
+    activateActivity: "Activate activity",
+    deactivateActivity: "Deactivate activity",
     newBranch: "Add branch",
     code: "Branch code",
     name: "Branch name",
@@ -144,10 +170,16 @@ export default function BranchManagement({ language = "en" }) {
     successCreate: "Branch created.",
     successUpdate: "Branch updated.",
     successAssign: "Legacy records were assigned successfully.",
+    successActivityCreate: "Activity created.",
+    successActivityUpdate: "Activity updated.",
+    successActivityAssignment: "Branch activity updated.",
+    activityCodeRequired: "Enter a valid activity code and name.",
     failedLoad: "Unable to load branch data."
   };
 
   const [branches, setBranches] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [branchActivityDraft, setBranchActivityDraft] = useState({});
   const [summary, setSummary] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -157,6 +189,9 @@ export default function BranchManagement({ language = "en" }) {
   const [notice, setNotice] = useState("");
 
   const [createForm, setCreateForm] = useState({ code: "", name: "" });
+  const [activityForm, setActivityForm] = useState({ code: "", name: "" });
+  const [editingActivityId, setEditingActivityId] = useState(null);
+  const [editActivityForm, setEditActivityForm] = useState({ code: "", name: "" });
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({ code: "", name: "" });
 
@@ -180,6 +215,10 @@ export default function BranchManagement({ language = "en" }) {
   const activeBranches = useMemo(
     () => branches.filter((branch) => Number(branch.is_active) === 1),
     [branches]
+  );
+  const activeActivities = useMemo(
+    () => activities.filter((activity) => Number(activity.is_active) === 1),
+    [activities]
   );
 
   const totalSelected = useMemo(
@@ -220,9 +259,10 @@ export default function BranchManagement({ language = "en" }) {
     setError("");
 
     try {
-      const [branchResponse, summaryResponse] = await Promise.all([
+      const [branchResponse, summaryResponse, activityResponse] = await Promise.all([
         api.get("/branches"),
-        api.get("/branches/legacy/summary")
+        api.get("/branches/legacy/summary"),
+        api.get("/branches/activities")
       ]);
 
       const branchRows = Array.isArray(branchResponse?.data?.data)
@@ -233,6 +273,12 @@ export default function BranchManagement({ language = "en" }) {
       );
 
       setBranches(safeRows);
+      setBranchActivityDraft(Object.fromEntries(safeRows.map((item) => [
+        Number(item.id), item.activity_id === null || item.activity_id === undefined
+          ? ""
+          : String(item.activity_id)
+      ])));
+      setActivities(Array.isArray(activityResponse?.data?.data) ? activityResponse.data.data : []);
       setSummary(Array.isArray(summaryResponse?.data?.data) ? summaryResponse.data.data : []);
 
       setTargetBranchId((previous) => {
@@ -485,12 +531,7 @@ export default function BranchManagement({ language = "en" }) {
       setPreflightKey("");
       setNotice(t.successAssign + " " + formatNumber(response?.data?.totalAssigned || totalSelected));
 
-      const [branchResponse, summaryResponse] = await Promise.all([
-        api.get("/branches"),
-        api.get("/branches/legacy/summary")
-      ]);
-      setBranches(Array.isArray(branchResponse?.data?.data) ? branchResponse.data.data : []);
-      setSummary(Array.isArray(summaryResponse?.data?.data) ? summaryResponse.data.data : []);
+      await loadWorkspace();
 
       if (offset === 0) {
         await loadPreview();
@@ -507,6 +548,91 @@ export default function BranchManagement({ language = "en" }) {
       }
     } finally {
       setAssigning(false);
+    }
+  }
+
+  async function createActivity(event) {
+    event.preventDefault();
+    const code = activityForm.code.trim().toUpperCase();
+    const name = activityForm.name.trim();
+    if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(code) || !name || name.length > 100) {
+      setError(t.activityCodeRequired);
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await api.post("/branches/activities", { code, name });
+      setActivityForm({ code: "", name: "" });
+      setNotice(t.successActivityCreate);
+      await loadWorkspace();
+    } catch (createError) {
+      setError(errorMessage(createError, t.failedLoad));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function beginActivityEdit(activity) {
+    setEditingActivityId(Number(activity.id));
+    setEditActivityForm({ code: activity.code || "", name: activity.name || "" });
+    setError("");
+    setNotice("");
+  }
+
+  async function saveActivity(activityId, changes = editActivityForm) {
+    const code = changes.code.trim().toUpperCase();
+    const name = changes.name.trim();
+    if (!/^[A-Z0-9][A-Z0-9_-]{1,29}$/.test(code) || !name || name.length > 100) {
+      setError(t.activityCodeRequired);
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await api.patch("/branches/activities/" + activityId, {
+        code,
+        name,
+        ...(changes.is_active === undefined ? {} : { is_active: changes.is_active })
+      });
+      setEditingActivityId(null);
+      setNotice(t.successActivityUpdate);
+      await loadWorkspace();
+    } catch (saveError) {
+      setError(errorMessage(saveError, t.failedLoad));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleActivity(activity) {
+    const nextActive = Number(activity.is_active) !== 1;
+    await saveActivity(Number(activity.id), {
+      code: activity.code,
+      name: activity.name,
+      is_active: nextActive
+    });
+  }
+
+  async function saveBranchActivity(branch) {
+    if (Number(branch.is_active) !== 1) return;
+    const draft = branchActivityDraft[Number(branch.id)];
+    const activityId = draft === "" || draft === undefined ? null : Number(draft);
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await api.patch("/branches/" + branch.id + "/activity", { activity_id: activityId });
+      setNotice(t.successActivityAssignment);
+      await loadWorkspace();
+    } catch (assignmentError) {
+      setError(errorMessage(assignmentError, t.failedLoad));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -671,6 +797,139 @@ export default function BranchManagement({ language = "en" }) {
                     </div>
                   </div>
                 )}
+                <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <label className="space-y-1">
+                    <span className="text-xs text-slate-400">{t.branchActivity}</span>
+                    <select
+                      aria-label={t.branchActivity + ": " + branch.name}
+                      value={branchActivityDraft[Number(branch.id)] ?? ""}
+                      onChange={(event) => setBranchActivityDraft((previous) => ({
+                        ...previous,
+                        [Number(branch.id)]: event.target.value
+                      }))}
+                      disabled={saving || (!active && !branch.activity_id)}
+                      className="h-10 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm disabled:opacity-50"
+                    >
+                      <option value="">{t.unassignedActivity}</option>
+                      {activeActivities.map((activity) => (
+                        <option key={activity.id} value={String(activity.id)}>
+                          {activity.code} · {activity.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={() => saveBranchActivity(branch)}
+                      disabled={saving || (!active && Boolean(branchActivityDraft[Number(branch.id)])) || String(branch.activity_id ?? "") === String(branchActivityDraft[Number(branch.id)] ?? "")}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-xs hover:bg-white/5 disabled:opacity-40"
+                    >
+                      <Save size={14} />{t.saveAssignment}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="app-surface rounded-3xl p-5 space-y-5">
+        <div className="flex items-center gap-3">
+          <Building2 size={19} className="text-cyan-300" />
+          <div>
+            <h2 className="text-lg font-semibold">{t.activities}</h2>
+            <p className="text-sm text-slate-400">{t.activityHint}</p>
+          </div>
+        </div>
+
+        <form onSubmit={createActivity} className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 md:grid-cols-[1fr_2fr_auto]">
+          <label className="space-y-1">
+            <span className="text-xs text-slate-400">{t.activityCode}</span>
+            <input
+              value={activityForm.code}
+              onChange={(event) => setActivityForm((old) => ({ ...old, code: event.target.value }))}
+              maxLength={30}
+              placeholder="RETAIL"
+              className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm outline-none focus:border-indigo-400"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-xs text-slate-400">{t.activityName}</span>
+            <input
+              value={activityForm.name}
+              onChange={(event) => setActivityForm((old) => ({ ...old, name: event.target.value }))}
+              maxLength={100}
+              className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm outline-none focus:border-indigo-400"
+            />
+          </label>
+          <div className="flex items-end">
+            <button type="submit" disabled={saving} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-medium hover:bg-indigo-500 disabled:opacity-50">
+              <Plus size={16} />{t.createActivity}
+            </button>
+          </div>
+        </form>
+
+        <div className="space-y-3">
+          {loading ? (
+            <div className="py-5 text-center text-sm text-slate-400">{t.loading}</div>
+          ) : activities.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/10 p-5 text-center text-sm text-slate-400">{t.unassignedActivity}</div>
+          ) : activities.map((activity) => {
+            const editing = editingActivityId === Number(activity.id);
+            return (
+              <div key={activity.id} className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:flex-row sm:items-center sm:justify-between">
+                {editing ? (
+                  <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_2fr]">
+                    <input
+                      value={editActivityForm.code}
+                      onChange={(event) => setEditActivityForm((old) => ({ ...old, code: event.target.value }))}
+                      maxLength={30}
+                      aria-label={t.activityCode}
+                      className="h-10 rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm"
+                    />
+                    <input
+                      value={editActivityForm.name}
+                      onChange={(event) => setEditActivityForm((old) => ({ ...old, name: event.target.value }))}
+                      maxLength={100}
+                      aria-label={t.activityName}
+                      className="h-10 rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm"
+                    />
+                  </div>
+                ) : (
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold">{activity.name}</h3>
+                      <span className="rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-xs text-slate-300">{activity.code}</span>
+                      <span className={`rounded-lg px-2 py-0.5 text-xs ${Number(activity.is_active) === 1 ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-300"}`}>
+                        {Number(activity.is_active) === 1 ? t.active : t.inactive}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">{t.branchCount}: {formatNumber(activity.branch_count)}</p>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {editing ? (
+                    <>
+                      <button type="button" onClick={() => saveActivity(activity.id)} disabled={saving} className="inline-flex h-9 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-xs disabled:opacity-50">
+                        <Save size={14} />{t.save}
+                      </button>
+                      <button type="button" onClick={() => setEditingActivityId(null)} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs">
+                        <X size={14} />{t.cancel}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => beginActivityEdit(activity)} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs hover:bg-white/5">
+                        <Pencil size={14} />{t.edit}
+                      </button>
+                      <button type="button" onClick={() => toggleActivity(activity)} disabled={saving} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs hover:bg-white/5 disabled:opacity-40">
+                        <Power size={14} />{Number(activity.is_active) === 1 ? t.deactivateActivity : t.activateActivity}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })}

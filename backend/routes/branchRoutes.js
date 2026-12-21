@@ -7,6 +7,8 @@ const { isOwnerRole, normalizeRole } = require("../utils/rolePolicy");
 
 const BRANCH_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{1,19}$/;
 const BRANCH_NAME_MAX = 80;
+const ACTIVITY_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{1,29}$/;
+const ACTIVITY_NAME_MAX = 100;
 
 function clean(value) {
   return String(value ?? "").trim();
@@ -51,10 +53,18 @@ router.get("/", auth, (req, res) => {
     const role = normalizeRole(req.user.role);
     const rows = isOwnerRole(role)
       ? db.query(
-          "SELECT id, code, name, is_active, is_default, created_at, updated_at FROM branches ORDER BY is_default DESC, id ASC"
+          "SELECT b.id, b.code, b.name, b.is_active, b.is_default, b.activity_id, " +
+          "a.code AS activity_code, a.name AS activity_name, " +
+          "b.created_at, b.updated_at FROM branches b " +
+          "LEFT JOIN business_activities a ON a.id=b.activity_id " +
+          "ORDER BY b.is_default DESC, b.id ASC"
         )
       : db.query(
-          "SELECT id, code, name, is_active, is_default, created_at, updated_at FROM branches WHERE id=? AND is_active=1",
+          "SELECT b.id, b.code, b.name, b.is_active, b.is_default, b.activity_id, " +
+          "a.code AS activity_code, a.name AS activity_name, " +
+          "b.created_at, b.updated_at FROM branches b " +
+          "LEFT JOIN business_activities a ON a.id=b.activity_id " +
+          "WHERE b.id=? AND b.is_active=1",
           [req.user.branch_id]
         );
 
@@ -65,6 +75,140 @@ router.get("/", auth, (req, res) => {
       success: false,
       message: "Failed to load branches"
     });
+  }
+});
+
+router.get("/activities", auth, ownerOnly, (req, res) => {
+  try {
+    const rows = db.query(
+      "SELECT a.id, a.code, a.name, a.is_active, a.created_at, a.updated_at, " +
+      "COUNT(b.id) AS branch_count FROM business_activities a " +
+      "LEFT JOIN branches b ON b.activity_id=a.id " +
+      "GROUP BY a.id ORDER BY a.is_active DESC, a.name COLLATE NOCASE ASC, a.id ASC"
+    );
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error("Load business activities error:", error);
+    return res.status(500).json({ success: false, message: "Failed to load business activities" });
+  }
+});
+
+router.post("/activities", auth, ownerOnly, (req, res) => {
+  const code = clean(req.body.code).toUpperCase();
+  const name = clean(req.body.name);
+  if (!ACTIVITY_CODE_PATTERN.test(code) || !name || name.length > ACTIVITY_NAME_MAX) {
+    return res.status(400).json({
+      success: false,
+      message: "Provide a valid activity code and a name up to 100 characters"
+    });
+  }
+
+  try {
+    const result = db.run(
+      "INSERT INTO business_activities (code, name, is_active) VALUES (?, ?, 1)",
+      [code, name]
+    );
+    const activity = db.get(
+      "SELECT id, code, name, is_active, created_at, updated_at, 0 AS branch_count " +
+      "FROM business_activities WHERE id=?",
+      [result.lastInsertRowid]
+    );
+    return res.status(201).json({ success: true, data: activity });
+  } catch (error) {
+    if (String(error.code || "").includes("CONSTRAINT")) {
+      return res.status(409).json({ success: false, message: "An activity with this code already exists" });
+    }
+    console.error("Create business activity error:", error);
+    return res.status(500).json({ success: false, message: "Failed to create business activity" });
+  }
+});
+
+router.patch("/activities/:id", auth, ownerOnly, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: "Invalid activity id" });
+  }
+  const current = db.get(
+    "SELECT id, code, name, is_active FROM business_activities WHERE id=?",
+    [id]
+  );
+  if (!current) {
+    return res.status(404).json({ success: false, message: "Business activity not found" });
+  }
+
+  const code = req.body.code === undefined ? current.code : clean(req.body.code).toUpperCase();
+  const name = req.body.name === undefined ? current.name : clean(req.body.name);
+  const isActive = req.body.is_active === undefined
+    ? Number(current.is_active)
+    : (req.body.is_active === true || req.body.is_active === 1 ? 1
+      : (req.body.is_active === false || req.body.is_active === 0 ? 0 : -1));
+  if (!ACTIVITY_CODE_PATTERN.test(code) || !name || name.length > ACTIVITY_NAME_MAX || ![0, 1].includes(isActive)) {
+    return res.status(400).json({ success: false, message: "Invalid activity code, name, or active status" });
+  }
+
+  try {
+    db.run(
+      "UPDATE business_activities SET code=?, name=?, is_active=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+      [code, name, isActive, id]
+    );
+    const updated = db.get(
+      "SELECT a.id, a.code, a.name, a.is_active, a.created_at, a.updated_at, " +
+      "COUNT(b.id) AS branch_count FROM business_activities a " +
+      "LEFT JOIN branches b ON b.activity_id=a.id WHERE a.id=? GROUP BY a.id",
+      [id]
+    );
+    return res.json({ success: true, data: updated });
+  } catch (error) {
+    if (String(error.message || "").includes("assigned to a branch")) {
+      return res.status(409).json({
+        success: false,
+        code: "ACTIVITY_IN_USE",
+        message: "Reassign branches before deactivating this activity"
+      });
+    }
+    if (String(error.code || "").includes("CONSTRAINT")) {
+      return res.status(409).json({ success: false, message: "An activity with this code already exists" });
+    }
+    console.error("Update business activity error:", error);
+    return res.status(500).json({ success: false, message: "Failed to update business activity" });
+  }
+});
+
+router.patch("/:id/activity", auth, ownerOnly, (req, res) => {
+  const branchId = Number(req.params.id);
+  if (!Number.isSafeInteger(branchId) || branchId <= 0) {
+    return res.status(400).json({ success: false, message: "Invalid branch id" });
+  }
+  const branch = db.get("SELECT id, is_active FROM branches WHERE id=?", [branchId]);
+  if (!branch) return res.status(404).json({ success: false, message: "Branch not found" });
+
+  const rawActivityId = req.body.activity_id;
+  const activityId = rawActivityId === null ? null : Number(rawActivityId);
+  if (activityId !== null && (!Number.isSafeInteger(activityId) || activityId <= 0)) {
+    return res.status(400).json({ success: false, message: "Choose a valid business activity or clear the assignment" });
+  }
+  if (activityId !== null && Number(branch.is_active) !== 1) {
+    return res.status(409).json({ success: false, message: "Activate and verify the branch before assigning an activity" });
+  }
+  if (activityId !== null && !db.get(
+    "SELECT id FROM business_activities WHERE id=? AND is_active=1",
+    [activityId]
+  )) {
+    return res.status(409).json({ success: false, message: "The selected business activity is not active" });
+  }
+
+  try {
+    db.run("UPDATE branches SET activity_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", [activityId, branchId]);
+    const updated = db.get(
+      "SELECT b.id, b.code, b.name, b.is_active, b.is_default, b.activity_id, " +
+      "a.code AS activity_code, a.name AS activity_name, b.created_at, b.updated_at " +
+      "FROM branches b LEFT JOIN business_activities a ON a.id=b.activity_id WHERE b.id=?",
+      [branchId]
+    );
+    return res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error("Assign branch activity error:", error);
+    return res.status(500).json({ success: false, message: "Failed to assign the business activity" });
   }
 });
 

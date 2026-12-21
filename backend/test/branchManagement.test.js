@@ -46,7 +46,8 @@ function makeToken(id) {
 const tokens = {
   owner: makeToken(ownerId),
   admin: makeToken(localAdminId),
-  staff: makeToken(localStaffId)
+  staff: makeToken(localStaffId),
+  branchTwo: makeToken(branchTwoUserId)
 };
 
 const app = express();
@@ -126,6 +127,93 @@ test("branch IDs cannot be changed through update payloads", async () => {
   assert.equal(result.response.status, 200);
   assert.equal(result.body.data.id, 2);
   assert.equal(result.body.data.name, "Renamed Branch Two");
+});
+
+test("only owners can manage business activities and map verified branches", async () => {
+  const deniedList = await request("/activities", "admin");
+  assert.equal(deniedList.response.status, 403);
+  const deniedCreate = await request("/activities", "admin", "POST", {
+    code: "RETAIL",
+    name: "Retail"
+  });
+  assert.equal(deniedCreate.response.status, 403);
+
+  const created = await request("/activities", "owner", "POST", {
+    code: "retail",
+    name: "Retail"
+  });
+  assert.equal(created.response.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.data.code, "RETAIL");
+  const activityId = created.body.data.id;
+
+  const duplicate = await request("/activities", "owner", "POST", {
+    code: "RETAIL",
+    name: "Duplicate Retail"
+  });
+  assert.equal(duplicate.response.status, 409);
+
+  const invalidBranch = await request("/999999/activity", "owner", "PATCH", {
+    activity_id: activityId
+  });
+  assert.equal(invalidBranch.response.status, 404);
+
+  const assigned = await request("/2/activity", "owner", "PATCH", {
+    activity_id: activityId
+  });
+  assert.equal(assigned.response.status, 200, JSON.stringify(assigned.body));
+  assert.equal(assigned.body.data.activity_id, activityId);
+  assert.equal(assigned.body.data.activity_name, "Retail");
+
+  const branchTwoLocal = await request("/", "branchTwo");
+  assert.deepEqual(branchTwoLocal.body.data.map((item) => item.id), [2]);
+  assert.equal(branchTwoLocal.body.data[0].activity_name, "Retail");
+
+  const local = await request("/", "staff");
+  assert.deepEqual(local.body.data.map((item) => item.id), [1]);
+  assert.equal(local.body.data[0].activity_id, null);
+
+  const inUse = await request("/activities/" + activityId, "owner", "PATCH", {
+    is_active: false
+  });
+  assert.equal(inUse.response.status, 409);
+  assert.equal(inUse.body.code, "ACTIVITY_IN_USE");
+
+  const cleared = await request("/2/activity", "owner", "PATCH", { activity_id: null });
+  assert.equal(cleared.response.status, 200);
+  assert.equal(cleared.body.data.activity_id, null);
+
+  const mappedBranchThree = await request("/3/activity", "owner", "PATCH", {
+    activity_id: activityId
+  });
+  assert.equal(mappedBranchThree.response.status, 200);
+  const inactiveBranch = await request("/3", "owner", "PATCH", { is_active: false });
+  assert.equal(inactiveBranch.response.status, 200);
+  const cannotMapInactiveBranch = await request("/3/activity", "owner", "PATCH", {
+    activity_id: activityId
+  });
+  assert.equal(cannotMapInactiveBranch.response.status, 409);
+  const clearInactiveBranch = await request("/3/activity", "owner", "PATCH", { activity_id: null });
+  assert.equal(clearInactiveBranch.response.status, 200);
+  assert.equal(clearInactiveBranch.body.data.activity_id, null);
+
+  const deactivated = await request("/activities/" + activityId, "owner", "PATCH", {
+    name: "Retail trade",
+    is_active: false
+  });
+  assert.equal(deactivated.response.status, 200, JSON.stringify(deactivated.body));
+  assert.equal(deactivated.body.data.name, "Retail trade");
+  assert.equal(deactivated.body.data.is_active, 0);
+
+  const inactiveAssignment = await request("/2/activity", "owner", "PATCH", {
+    activity_id: activityId
+  });
+  assert.equal(inactiveAssignment.response.status, 409);
+
+  const reactivated = await request("/activities/" + activityId, "owner", "PATCH", {
+    is_active: true
+  });
+  assert.equal(reactivated.response.status, 200);
+  assert.equal(reactivated.body.data.is_active, 1);
 });
 
 

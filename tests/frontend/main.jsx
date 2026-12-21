@@ -498,6 +498,7 @@ async function run() {
     const assignmentCalls = [];
     api.get = async (url) => {
       if (url === "/branches") return { data: { success: true, data: branches } };
+      if (url === "/branches/activities") return { data: { success: true, data: [] } };
       if (url === "/branches/legacy/summary") return { data: { success: true, data: [{ table: "products", unassigned: 1 }] } };
       if (url === "/branches/legacy/preview/products") return { data: {
         success: true,
@@ -544,7 +545,9 @@ async function run() {
         assert(preflightCalls.length === 1 && preflightCalls[0].branch_id === 1, "Preflight did not validate the current target branch");
         assert(!assign()?.disabled, "Assignment did not unlock after successful current preflight");
 
-        const targetSelect = host.querySelectorAll("select")[1];
+        const targetSelect = [...host.querySelectorAll("select")].find((select) =>
+          select.parentElement?.textContent.includes("Target branch")
+        );
         await act(async () => {
           targetSelect.value = "2";
           targetSelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -566,6 +569,82 @@ async function run() {
       api.get = originalGet;
       api.post = originalPost;
       window.confirm = originalConfirm;
+    }
+  });
+
+  await runCase("Arabic activity management creates activities and assigns them to verified branches", async () => {
+    const originalGet = api.get;
+    const originalPost = api.post;
+    const originalPatch = api.patch;
+    const branches = [
+      { id: 1, code: "MAIN", name: "Main Branch", is_active: 1, is_default: 1, activity_id: null },
+      { id: 2, code: "BR-02", name: "Second Branch", is_active: 1, is_default: 0, activity_id: null }
+    ];
+    const activities = [];
+    const patchCalls = [];
+    api.get = async (url) => {
+      if (url === "/branches") return { data: { success: true, data: branches } };
+      if (url === "/branches/activities") return { data: { success: true, data: activities.map((activity) => ({ ...activity })) } };
+      if (url === "/branches/legacy/summary") return { data: { success: true, data: [] } };
+      if (url === "/branches/legacy/preview/products") return { data: { success: true, data: [], pagination: { limit: 100, offset: 0, returned: 0, remaining: 0, nextOffset: null, total: 0 } } };
+      throw new Error("Unexpected activity-management GET: " + url);
+    };
+    api.post = async (url, payload) => {
+      if (url !== "/branches/activities") throw new Error("Unexpected activity-management POST: " + url);
+      const activity = { id: 8, ...payload, is_active: 1, branch_count: 0 };
+      activities.push(activity);
+      return { data: { success: true, data: activity } };
+    };
+    api.patch = async (url, payload) => {
+      patchCalls.push({ url, payload });
+      if (url === "/branches/1/activity") {
+        branches[0].activity_id = payload.activity_id;
+        return { data: { success: true, data: branches[0] } };
+      }
+      if (url === "/branches/activities/8") {
+        Object.assign(activities[0], payload);
+        return { data: { success: true, data: activities[0] } };
+      }
+      throw new Error("Unexpected activity-management PATCH: " + url);
+    };
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(<BranchManagement language="ar" />));
+        await waitFor(() => host.textContent.includes("أنشطة المنشأة"), "Activity registry did not render in Arabic");
+
+        const labelledInput = (label) => [...host.querySelectorAll("label")]
+          .find((item) => item.textContent.includes(label))?.querySelector("input");
+        await typeInto(labelledInput("كود النشاط"), "retail");
+        await typeInto(labelledInput("اسم النشاط"), "تجارة التجزئة");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("إضافة نشاط")));
+        await waitFor(() => host.textContent.includes("RETAIL") && host.textContent.includes("تجارة التجزئة"), "Created activity did not render");
+
+        const branchActivity = host.querySelector('select[aria-label="نشاط الفرع: Main Branch"]');
+        assert(branchActivity, "Branch activity selector is missing an accessible name");
+        await waitFor(() => [...branchActivity.options].some((option) => option.value === "8"), "Active activity option did not appear in the branch selector (fixture=" + JSON.stringify(activities) + ", select=" + branchActivity.outerHTML + ")");
+        await act(async () => {
+          branchActivity.value = "8";
+          branchActivity.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        const saveClassification = [...host.querySelectorAll("button")].find((button) => button.textContent.includes("حفظ التصنيف"));
+        assert(saveClassification && !saveClassification.disabled, "Selecting an activity did not enable its branch save action (value=" + branchActivity.value + ", options=" + [...branchActivity.options].map((option) => option.value).join(",") + ")");
+        await click(saveClassification);
+        await waitFor(() => patchCalls.some((call) => call.url === "/branches/1/activity"), "Branch activity mapping was not submitted");
+
+        const editButtons = [...host.querySelectorAll("button")].filter((button) => button.textContent.includes("تعديل"));
+        await click(editButtons.at(-1));
+        await typeInto(host.querySelector('input[aria-label="اسم النشاط"]'), "تجارة متنوعة");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.trim() === "حفظ"));
+        await waitFor(() => patchCalls.some((call) => call.url === "/branches/activities/8"), "Activity edit was not submitted");
+
+        assert(patchCalls[0].payload.activity_id === 8, "Branch mapping sent the wrong activity ID");
+        assert(patchCalls[1].payload.name === "تجارة متنوعة", "Arabic activity edit was not preserved");
+      });
+    } finally {
+      api.get = originalGet;
+      api.post = originalPost;
+      api.patch = originalPatch;
     }
   });
 

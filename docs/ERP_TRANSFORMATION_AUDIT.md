@@ -20,7 +20,7 @@ The Codex Security Deep Scan could not start because its host requires a managed
 - Local root is `D:/Magic-Eye-ERP-Release-Git`; origin is `https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP.git`.
 - Local `main` and `origin/main` both point to `5876e1324f3e6c2f3470ae54bc97b3640f216b22`; the working tree was clean before this report was added.
 - Root package version is `6.0.1`, Node requirement is `>=22.12.0` (required by the patched ASAR CLI), and the runtime stack remains React 18, Vite 7, Tailwind 3, Express 4, SQLite/better-sqlite3, JWT, Socket.IO, and Electron.
-- The repository contains 12 backend route modules, 13 lazy-loaded authenticated application pages, 54 backend test files, and a separate Electron-based frontend interaction harness.
+- The repository baseline contained 12 backend route modules, 13 lazy-loaded authenticated application pages, 54 backend test files, and a separate Electron-based frontend interaction harness. The first activities foundation adds one backend test file.
 - At the initial baseline there was no repository `AGENTS.md` or project-local `.agents/skills/`. The first implementation stage added `AGENTS.md` and ten project-specific Codex skills under `.agents/skills/`; their workflows and format validation are documented in `docs/CODEX-SKILLS-INVENTORY.md`.
 - Existing audit, feature, UI, and roadmap documents mostly describe snapshots from 2026-12-02 or older. For example, `docs/DEVELOPMENT_ROADMAP.md` describes an active feature branch, while the current checkout is on `main`. Historical CI claims in those documents were not re-run against this revision.
 - The complete row-level parity and AI/skills snapshots are recorded in `docs/AL-RAWDA-FEATURE-PARITY.md` and `docs/CODEX-SKILLS-INVENTORY.md`.
@@ -33,7 +33,7 @@ The Codex Security Deep Scan could not start because its host requires a managed
 | Area | Current source evidence | State and limits |
 |---|---|---|
 | Authentication and roles | `backend/routes/authRoutes.js`, auth middleware, `shared/rolePolicy.json`, `backend/routes/userRoutes.js` | JWT authentication, active-user/session-version checks, eight supported roles, shared page/resource policy, role-specific financial redaction, and user administration are present. No activity/warehouse/cashbox/bank-specific roles exist. |
-| Branches | `backend/migrations/branchFoundation.js`, `backend/middleware/branchContext.js`, `backend/routes/branchRoutes.js`, `BranchManagement` | Branch registry, server-resolved branch context, owner/superadmin branch switching, local-role branch binding, query scoping, relationship guards, and owner-controlled legacy assignment/preflight exist. Business activities and warehouses do not. Legacy rows deliberately remain unassigned until an owner maps them. |
+| Branches and activities | `backend/migrations/branchFoundation.js`, `backend/migrations/businessActivities.js`, `backend/middleware/branchContext.js`, `backend/routes/branchRoutes.js`, `BranchManagement` | Branch registry and server-resolved branch context are in place. Owners can maintain a business-activity registry and optionally map an active branch to one activity. Activity-level data isolation, consolidation, and warehouses are not implemented. Legacy branches remain unclassified until an owner reviews them. |
 | Products and stock | `backend/routes/productRoutes.js`, `Products`, product service | Product name/category, one barcode field, price/cost, current quantity, minimum quantity, barcode lookup, sale decrement, purchase receipt, and manual stock increase exist. No product attribute matrix, multiple units/barcodes, batch/serial/expiry model, warehouse balance, stock movement ledger, stocktake/reconciliation, reorder purchase workflow, or valuation method is present in the schema. |
 | Sales/POS | `backend/routes/salesRoutes.js`, `Sales`, `Products`, invoice components | A sale validates one product and quantity, decrements current stock, snapshots sale fields, records the actor and branch, and supports guarded reversal. The `sales` table is a line-like row, not a document header plus lines. The API does not model multi-line invoices, quotations/orders, document states/conversion, tender/payment method, partial payment, discount, sales expenses, return/refund, or representative commissions. |
 | Purchases | `backend/routes/purchaseRoutes.js`, `Purchases` | Each purchase request receives one product line, increases current stock, updates product price/cost, records snapshots for safer reversal, and checks branch ownership. There is no purchase invoice header/lines workflow, PO conversion, payment ledger, additional-cost allocation, return, or supplier payable account. |
@@ -48,7 +48,7 @@ The Codex Security Deep Scan could not start because its host requires a managed
 
 ## Data model and workflow findings
 
-The schema is a compact operational model: users, products, sales, purchases, customers, suppliers, installments, installment payment events, settings, logs, branches, and migration metadata. Core sales and purchase rows store product snapshots and branch ownership, but there is no document header/line abstraction or persistent inventory movement ledger. Branch ownership is additive and safeguards are applied with SQL triggers and server-side branch context; activities, warehouses, cashboxes, banks, and currencies are not first-class scoped entities.
+The schema is a compact operational model: users, products, sales, purchases, customers, suppliers, installments, installment payment events, settings, logs, branches, business activities, and migration metadata. Core sales and purchase rows store product snapshots and branch ownership, but there is no document header/line abstraction or persistent inventory movement ledger. Branch ownership is additive and safeguards are applied with SQL triggers and server-side branch context. Activities now have an owner-managed registry and optional branch association, but operational records are not yet activity-scoped; warehouses, cashboxes, banks, and currencies remain absent.
 
 The current POS path creates one sale row for one product and immediately subtracts stock. The purchase path creates one purchase row for one product and immediately adds stock. That is a useful retail foundation, but implementing document conversion, multi-line invoices, payments, returns, and automatic accounting on top of these row shapes requires an additive migration and a carefully rehearsed compatibility plan.
 
@@ -85,7 +85,7 @@ Interactive Windows install/upgrade, real printer output, Windows display scalin
 
 | Requirement group | Coverage against the master prompt |
 |---|---|
-| Activities, branches, warehouses, cashboxes, banks, currencies | Branch is implemented. Activities, warehouse/cashbox/bank scope, multi-currency accounting, and consolidated activity-level views are missing. |
+| Activities, branches, warehouses, cashboxes, banks, currencies | Branch is implemented; an owner-managed activity registry and optional branch association are now present. Activity-level data isolation, warehouse/cashbox/bank scope, multi-currency accounting, and consolidated activity views remain missing. |
 | Arabic/English and terminology dictionary | Basic bilingual UI and RTL/LTR exist. Full coverage, user-maintainable terminology, and persisted migration-safe dictionary are missing. |
 | Item attributes, units, barcodes, media, bundles | Basic single barcode/category and scanner input exist. Variant dimensions, multiple identifiers, unit conversions, dimensional quantities, label designer, media library, kits, and traceable stock history are missing. |
 | Sales/purchase documents and conversion | Basic per-product sale/purchase records exist. Multi-line headers, quotes/orders, document states, conversion links, payment methods, discounts, expenses, returns, and price lists are missing. |
@@ -130,7 +130,8 @@ The roadmap preserves the current React/Express/SQLite/Electron stack. Each phas
 
 ### Phase 2 — ERP data foundations and accounting core
 
-- Define activities, branches, warehouses, base/transaction currencies, numbering, fiscal periods, and scoped permissions.
+- [x] Add an owner-managed activity registry and optional branch association without classifying existing branches automatically.
+- Define the remaining activity ownership, warehouses, base/transaction currencies, numbering, fiscal periods, and activity-scoped permissions.
 - Add a configurable chart of accounts and journal/header-line model with balanced debit/credit validation, source references, idempotency, posting state, reversal entries, and immutable posted history.
 - Add general ledger, trial balance, income statement, balance sheet, and period-close controls.
 - Establish auditable rounding, currency conversion, and migration rules before auto-posting existing operational records.
@@ -159,6 +160,12 @@ The roadmap preserves the current React/Express/SQLite/Electron stack. Each phas
 - Add configurable report/document layouts, printer routing, bilingual exports, and verified RTL/LTR output.
 - Complete packaged Windows, local-network/offline, accessibility, backup/restore, and upgrade acceptance using synthetic or disposable data.
 - Add regulatory e-invoice integration only after the country, provider, credentials, certification environment, and legal document requirements are confirmed.
+
+## Follow-up implementation update — activity foundation
+
+The activity registry was added as a policy-neutral foundation. Migration `business_activities_v1` creates the registry and nullable `branches.activity_id`; existing branch records stay unclassified. Owner/superadmin-only endpoints support activity create, edit, activation, listing, and branch association. SQL constraints reject unknown/inactive activity links and prevent deactivation while a branch remains linked. The Arabic/English Branch Management page exposes these operations.
+
+Verification after this change: `npm test` passed 296/296, `npm run test:frontend` passed 19/19, and `npm run dist` plus `npm run verify:windows-packages` succeeded. The verifier found 13,284 ASAR entries, including `/backend/migrations/businessactivities.js`. The generated NSIS and portable executables have no code signature because no signing certificate is configured; interactive install/upgrade acceptance remains unverified. No existing branch or operational row was assigned an activity.
 
 ## Decisions and proof required before affected implementation
 
