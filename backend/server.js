@@ -166,14 +166,14 @@ app.use(
 
 app.use(
   express.json({
-    limit: "15mb"
+    limit: "4mb"
   })
 );
 
 app.use(
   express.urlencoded({
     extended: true,
-    limit: "15mb"
+    limit: "4mb"
   })
 );
 

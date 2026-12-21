@@ -24,7 +24,7 @@ const JWT_SECRET =
 
 const JWT_EXPIRES =
   process.env.JWT_EXPIRES ||
-  "7d";
+  "24h";
 
 const BCRYPT_ROUNDS =
   Number(
@@ -265,7 +265,6 @@ res.cookie(
   {
     ...COOKIE_OPTIONS,
     maxAge:
-      7 *
       24 *
       60 *
       60 *

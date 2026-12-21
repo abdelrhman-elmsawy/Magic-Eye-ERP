@@ -1478,6 +1478,20 @@
     const moonIcon = document.getElementById('theme-icon-moon');
     const themeMeta = document.getElementById('theme-color-meta');
 
+    function setSafeFormattedText(el, value) {
+      const parts = String(value).split(/(<code>.*?<\/code>)/g);
+      el.textContent = '';
+      parts.forEach((part) => {
+        if (part.startsWith('<code>') && part.endsWith('</code>')) {
+          const code = document.createElement('code');
+          code.textContent = part.slice(6, -7);
+          el.appendChild(code);
+        } else if (part) {
+          el.appendChild(document.createTextNode(part));
+        }
+      });
+    }
+
     function applyLang(lang) {
       const dict = translations[lang] || translations.ar;
       htmlEl.lang = lang;
@@ -1487,7 +1501,7 @@
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
         if (dict[key]) {
-          el.innerHTML = dict[key];
+          setSafeFormattedText(el, dict[key]);
         }
       });
       try { localStorage.setItem('me_pages_lang', lang); } catch (_) {}

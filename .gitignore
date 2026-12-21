@@ -123,3 +123,6 @@ backend/database*.db-wal
 
 # Reviewed, clean database seed intentionally included in desktop packages.
 !backend/database-seed.db
+
+# Local PowerShell sandbox/profile artifacts
+Microsoft/
