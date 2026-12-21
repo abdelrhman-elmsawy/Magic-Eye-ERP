@@ -292,3 +292,12 @@ Added branch-scoped, accrual-basis financial statement endpoints in `backend/rou
 - **`GET /api/accounting/balance-sheet`:** Aggregates cumulative `asset`, `liability`, and `equity` balances as of an optional `asOf` date, folds current-period earnings (`revenue - expense`), and validates `total_assets_cents === total_liabilities_and_equity_cents`.
 - **Tests (`backend/test/accountingStatements.test.js`):** Verifies opening/closing running ledger balance, trial balance equilibrium, income statement net income, balance sheet equation, and strict exclusion of unposted draft entries.
 - **Verification:** Full backend suite `npm test` exited **0** (all **326/326** tests passed; `accountingStatements.test.js` **1/1** passed). Run `git push origin main` locally to publish.
+
+## Follow-up implementation update — Phase 6 (Cashboxes, Banks & Treasury)
+
+Added branch-scoped cashboxes, bank accounts, and append-only treasury movements linked atomically to the double-entry accounting core (`journal_entries` / `journal_lines`):
+
+- **Migration (`backend/migrations/treasuryCore.js`, `treasury_core_v1`):** Additive and idempotent. Creates `treasury_accounts` (linked to `accounting_accounts`, defaulting to `1100` Cash on Hand for `cashbox` and `1110` Bank Accounts for `bank`) and append-only `treasury_movements` guarded by SQLite `no_update`/`no_delete` triggers. Wired in `backend/db.js` and registered in `scripts/verifyWindowsPackages.js`.
+- **Routes (`backend/routes/treasuryRoutes.js`, mounted at `/api/treasury`):** Branch-scoped and RBAC-protected (`owner`, `superadmin`, `admin`, `accountant` read; full admins write). Supports `GET/POST /accounts`, `GET/POST /movements` (`receipt`/`payment` with overdraft guard `409` and auto-posted balanced GL journal entry), and atomic `POST /transfers` (`transfer_out` + `transfer_in` + linked GL entry).
+- **Tests (`backend/test/treasuryCore.test.js`):** Verifies migration idempotency, RBAC (`403` cashier read / `403` accountant write), receipt/payment balance tracking, overdraft rejection (`409`), atomic cashbox-to-bank transfer, balanced GL trial balance sync, and append-only SQLite triggers.
+- **Verification:** Full backend suite `npm test` exited **0** (all **328/328** tests passed). Run `git push origin main` locally to publish.

@@ -24,6 +24,7 @@ const { migrateInventoryMovements } = require("./migrations/inventoryMovements")
 const { migrateStocktakes } = require("./migrations/stocktakes");
 const { migrateStocktakeApprovals } = require("./migrations/stocktakeApprovals");
 const { migrateAccountingCore } = require("./migrations/accountingCore");
+const { migrateTreasuryCore } = require("./migrations/treasuryCore");
 const { migrateUsernames } = require("./migrations/usernames");
 
 /* ==========================================
@@ -685,6 +686,7 @@ migrateInventoryMovements(db);
 migrateStocktakes(db);
 migrateStocktakeApprovals(db);
 migrateAccountingCore(db);
+migrateTreasuryCore(db);
 
 // Enforce case-insensitive username identity while preserving any legacy collisions.
 const usernameMigration = migrateUsernames(db);

@@ -546,6 +546,11 @@ load(
 );
 
 load(
+  "/api/treasury",
+  "./routes/treasuryRoutes"
+);
+
+load(
   "/api/sales",
   "./routes/salesRoutes"
 );
