@@ -134,6 +134,8 @@ test("only owners can manage business activities and map verified branches", asy
   assert.equal(deniedList.response.status, 403);
   const deniedInvalidRange = await request("/activities?startDate=bad", "admin");
   assert.equal(deniedInvalidRange.response.status, 403);
+  const deniedBranchScope = await request("/activities?branchId=2", "admin");
+  assert.equal(deniedBranchScope.response.status, 403);
   const deniedCreate = await request("/activities", "admin", "POST", {
     code: "RETAIL",
     name: "Retail"
@@ -225,6 +227,16 @@ test("only owners can manage business activities and map verified branches", asy
   assert.equal(previousRange.response.status, 200);
   assert.equal(previousRange.body.data.find((item) => item.id === activityId).sales_count, 0);
   assert.equal(previousRange.body.data.find((item) => item.id === activityId).sales_total, 0);
+  const branchScoped = await request("/activities?branchId=2&startDate=" + currentDate + "&endDate=" + currentDate, "owner");
+  assert.equal(branchScoped.response.status, 200, JSON.stringify(branchScoped.body));
+  assert.deepEqual(branchScoped.body.scope, { branchId: 2 });
+  assert.equal(branchScoped.body.data.find((item) => item.id === activityId).branch_count, 1);
+  assert.equal(branchScoped.body.data.find((item) => item.id === activityId).sales_total, 150);
+  assert.equal(branchScoped.body.data.find((item) => item.id === secondActivityId).branch_count, 0);
+  assert.equal(branchScoped.body.data.find((item) => item.id === secondActivityId).sales_count, 0);
+  assert.equal((await request("/activities?branchId=invalid", "owner")).response.status, 400);
+  assert.equal((await request("/activities?branchId=999999", "owner")).response.status, 404);
+  assert.equal((await request("/activities?branchId=3", "owner")).response.status, 409);
   const incompleteRange = await request("/activities?startDate=" + currentDate, "owner");
   assert.equal(incompleteRange.response.status, 400);
   const excessiveRange = await request("/activities?startDate=2024-01-01&endDate=2025-01-01", "owner");

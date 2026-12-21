@@ -56,6 +56,8 @@ export default function BranchManagement({ language = "en" }) {
     activities: "أنشطة المنشأة",
     activityHint: "أنشئ أنواع الأنشطة ثم اربط كل فرع بنشاطه بعد التحقق من بياناته.",
     activitySummaryHint: "المبيعات والمشتريات للفترة المحددة؛ المخزون والعملاء والفروع لقطتهم الحالية. هذه بيانات تشغيلية ولا تمثل قوائم محاسبية.",
+    activityBranchScope: "نطاق الفرع",
+    allActivityBranches: "كل الفروع المصنفة",
     activityStartDate: "من تاريخ",
     activityEndDate: "إلى تاريخ",
     applyActivityRange: "تطبيق الفترة",
@@ -136,6 +138,8 @@ export default function BranchManagement({ language = "en" }) {
     activities: "Business activities",
     activityHint: "Create activity types, then map each verified branch to its activity.",
     activitySummaryHint: "Sales and purchases use the selected period; stock, customers, and branches are current snapshots. These are operational data, not accounting statements.",
+    activityBranchScope: "Branch scope",
+    allActivityBranches: "All classified branches",
     activityStartDate: "From date",
     activityEndDate: "To date",
     applyActivityRange: "Apply period",
@@ -216,6 +220,7 @@ export default function BranchManagement({ language = "en" }) {
   const [activityRange, setActivityRange] = useState(null);
   const [activityRangeDraft, setActivityRangeDraft] = useState({ startDate: "", endDate: "" });
   const [activityRangeResult, setActivityRangeResult] = useState(null);
+  const [activityBranchId, setActivityBranchId] = useState("");
   const [branchActivityDraft, setBranchActivityDraft] = useState({});
   const [summary, setSummary] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -296,10 +301,14 @@ export default function BranchManagement({ language = "en" }) {
     setError("");
 
     try {
+      const activityParams = {
+        ...(activityRange || {}),
+        ...(activityBranchId ? { branchId: Number(activityBranchId) } : {})
+      };
       const [branchResponse, summaryResponse, activityResponse] = await Promise.all([
         api.get("/branches"),
         api.get("/branches/legacy/summary"),
-        api.get("/branches/activities", activityRange ? { params: activityRange } : undefined)
+        api.get("/branches/activities", Object.keys(activityParams).length ? { params: activityParams } : undefined)
       ]);
 
       const branchRows = Array.isArray(branchResponse?.data?.data)
@@ -310,6 +319,11 @@ export default function BranchManagement({ language = "en" }) {
       );
 
       setBranches(safeRows);
+      setActivityBranchId((previous) =>
+        previous && safeRows.some((item) =>
+          Number(item.id) === Number(previous) && item.activity_id !== null && item.activity_id !== undefined
+        ) ? previous : ""
+      );
       setBranchActivityDraft(Object.fromEntries(safeRows.map((item) => [
         Number(item.id), item.activity_id === null || item.activity_id === undefined
           ? ""
@@ -336,7 +350,7 @@ export default function BranchManagement({ language = "en" }) {
     } finally {
       setLoading(false);
     }
-  }, [activityRange, t.failedLoad]);
+  }, [activityBranchId, activityRange, t.failedLoad]);
 
   const loadPreview = useCallback(async () => {
     setPreviewLoading(true);
@@ -910,6 +924,20 @@ export default function BranchManagement({ language = "en" }) {
         </div>
 
         <form onSubmit={applyActivityRange} className="flex flex-wrap items-end gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <label className="space-y-1">
+            <span className="block text-xs text-slate-400">{t.activityBranchScope}</span>
+            <select
+              aria-label={t.activityBranchScope}
+              value={activityBranchId}
+              onChange={(event) => setActivityBranchId(event.target.value)}
+              className="h-10 rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm"
+            >
+              <option value="">{t.allActivityBranches}</option>
+              {branches.filter((branch) => branch.activity_id !== null && branch.activity_id !== undefined).map((branch) => (
+                <option key={branch.id} value={String(branch.id)}>{branch.code} · {branch.name}</option>
+              ))}
+            </select>
+          </label>
           <label className="space-y-1">
             <span className="block text-xs text-slate-400">{t.activityStartDate}</span>
             <input type="date" value={activityRangeDraft.startDate} onChange={(event) => setActivityRangeDraft((old) => ({ ...old, startDate: event.target.value }))} className="h-10 rounded-xl border border-white/10 bg-slate-950/50 px-3 text-sm" />

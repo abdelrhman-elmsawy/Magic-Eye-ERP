@@ -82,32 +82,51 @@ router.get("/", auth, (req, res) => {
 router.get("/activities", auth, ownerOnly, (req, res) => {
   try {
     const range = resolvePerformanceRange(req.query);
+    const hasBranchFilter = req.query.branchId !== undefined && req.query.branchId !== "";
+    const branchId = hasBranchFilter ? Number(req.query.branchId) : null;
+    if (hasBranchFilter && (!Number.isSafeInteger(branchId) || branchId <= 0)) {
+      return res.status(400).json({ success: false, message: "Invalid branch id" });
+    }
+    if (branchId !== null) {
+      const branch = db.get("SELECT id, activity_id FROM branches WHERE id=?", [branchId]);
+      if (!branch) {
+        return res.status(404).json({ success: false, message: "Branch not found" });
+      }
+      if (branch.activity_id === null || branch.activity_id === undefined) {
+        return res.status(409).json({ success: false, message: "Selected branch is not assigned to a business activity" });
+      }
+    }
     const rows = db.query(
       "WITH sales_summary AS (" +
       "SELECT b.activity_id, COUNT(*) AS sales_count, COALESCE(SUM(s.total), 0) AS sales_total " +
       "FROM sales s JOIN branches b ON b.id=s.branch_id " +
-      "WHERE date(s.created_at, 'localtime') BETWEEN date(?) AND date(?) " +
+      "WHERE date(s.created_at, 'localtime') BETWEEN date(?) AND date(?) AND (? IS NULL OR b.id=?) " +
       "GROUP BY b.activity_id), " +
       "purchase_summary AS (" +
       "SELECT b.activity_id, COUNT(*) AS purchase_count, COALESCE(SUM(p.total), 0) AS purchase_total " +
       "FROM purchases p JOIN branches b ON b.id=p.branch_id " +
-      "WHERE date(p.created_at, 'localtime') BETWEEN date(?) AND date(?) " +
+      "WHERE date(p.created_at, 'localtime') BETWEEN date(?) AND date(?) AND (? IS NULL OR b.id=?) " +
       "GROUP BY b.activity_id) " +
       "SELECT a.id, a.code, a.name, a.is_active, a.created_at, a.updated_at, " +
-      "(SELECT COUNT(*) FROM branches ab WHERE ab.activity_id=a.id) AS branch_count, " +
-      "(SELECT COUNT(*) FROM branches ab WHERE ab.activity_id=a.id AND ab.is_active=1) AS active_branch_count, " +
+      "(SELECT COUNT(*) FROM branches ab WHERE ab.activity_id=a.id AND (? IS NULL OR ab.id=?)) AS branch_count, " +
+      "(SELECT COUNT(*) FROM branches ab WHERE ab.activity_id=a.id AND ab.is_active=1 AND (? IS NULL OR ab.id=?)) AS active_branch_count, " +
       "COALESCE(ss.sales_count, 0) AS sales_count, COALESCE(ss.sales_total, 0) AS sales_total, " +
       "COALESCE(ps.purchase_count, 0) AS purchase_count, COALESCE(ps.purchase_total, 0) AS purchase_total, " +
-      "(SELECT COUNT(*) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS product_count, " +
-      "(SELECT COALESCE(SUM(p.quantity), 0) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id) AS stock_units, " +
-      "(SELECT COUNT(*) FROM customers c JOIN branches cb ON cb.id=c.branch_id WHERE cb.activity_id=a.id) AS customer_count " +
+      "(SELECT COUNT(*) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id AND (? IS NULL OR pb.id=?)) AS product_count, " +
+      "(SELECT COALESCE(SUM(p.quantity), 0) FROM products p JOIN branches pb ON pb.id=p.branch_id WHERE pb.activity_id=a.id AND (? IS NULL OR pb.id=?)) AS stock_units, " +
+      "(SELECT COUNT(*) FROM customers c JOIN branches cb ON cb.id=c.branch_id WHERE cb.activity_id=a.id AND (? IS NULL OR cb.id=?)) AS customer_count " +
       "FROM business_activities a " +
       "LEFT JOIN sales_summary ss ON ss.activity_id=a.id " +
       "LEFT JOIN purchase_summary ps ON ps.activity_id=a.id " +
       "ORDER BY a.is_active DESC, a.name COLLATE NOCASE ASC, a.id ASC",
-      [range.startDate, range.endDate, range.startDate, range.endDate]
+      [
+        range.startDate, range.endDate, branchId, branchId,
+        range.startDate, range.endDate, branchId, branchId,
+        branchId, branchId, branchId, branchId,
+        branchId, branchId, branchId, branchId, branchId, branchId
+      ]
     );
-    return res.json({ success: true, range, data: rows });
+    return res.json({ success: true, range, scope: { branchId }, data: rows });
   } catch (error) {
     if (error.status === 400) {
       return res.status(400).json({ success: false, message: error.message });

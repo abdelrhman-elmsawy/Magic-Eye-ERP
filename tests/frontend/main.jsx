@@ -590,7 +590,10 @@ async function run() {
         return {
           data: {
             success: true,
-            range: config?.params || { startDate: "2026-01-01", endDate: "2026-01-30" },
+            range: {
+              startDate: config?.params?.startDate || "2026-01-01",
+              endDate: config?.params?.endDate || "2026-01-30"
+            },
             data: activities.map((activity) => ({ ...activity }))
           }
         };
@@ -667,6 +670,15 @@ async function run() {
         assert(saveClassification && !saveClassification.disabled, "Selecting an activity did not enable its branch save action (value=" + branchActivity.value + ", options=" + [...branchActivity.options].map((option) => option.value).join(",") + ")");
         await click(saveClassification);
         await waitFor(() => patchCalls.some((call) => call.url === "/branches/1/activity"), "Branch activity mapping was not submitted");
+
+        const activityScope = host.querySelector('select[aria-label="نطاق الفرع"]');
+        assert(activityScope, "Activity report is missing its branch scope selector");
+        await waitFor(() => [...activityScope.options].some((option) => option.value === "1"), "Mapped branch was not offered as an activity report scope");
+        await act(async () => {
+          activityScope.value = "1";
+          activityScope.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        await waitFor(() => activityQueries.some((params) => params?.branchId === 1), "Selected activity branch scope was not sent to the API");
 
         const editButtons = [...host.querySelectorAll("button")].filter((button) => button.textContent.includes("تعديل"));
         await click(editButtons.at(-1));
