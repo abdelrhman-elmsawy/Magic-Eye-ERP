@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0b1120" id="theme-color-meta" />
+  <meta name="theme-color" content="#e6ecef" id="theme-color-meta" />
   <meta name="description" content="Magic Eye ERP — نظام إدارة موارد المؤسسات المتكامل لسطح المكتب بنظام القيد المزدوج، الخزينة، المخازن متعددة الفروع، التصنيع، والمستندات التجارية." />
   <title>Magic Eye ERP — نظام إدارة موارد المؤسسات</title>
   <link rel="icon" href="./favicon.ico" />
@@ -718,6 +718,230 @@
         width: fit-content;
       }
     }
+
+    /* =====================================================
+       Corbel-inspired visual system (pastel mesh, frosted glass,
+       pill buttons, solid pastel tiles & ocean hero card)
+    ===================================================== */
+    :root {
+      --cb-bg: #0c1216;
+      --cb-mesh-a: rgba(70, 140, 200, 0.3);
+      --cb-mesh-b: rgba(46, 160, 128, 0.22);
+      --cb-mesh-c: rgba(230, 120, 95, 0.14);
+      --cb-glass: rgba(255, 255, 255, 0.055);
+      --cb-glass-2: rgba(255, 255, 255, 0.09);
+      --cb-rim: rgba(255, 255, 255, 0.09);
+      --cb-pill: #e8eef1;
+      --cb-on-pill: #0f171c;
+      --cb-sky: #a9d2f1;
+      --cb-mint: #a7e1ca;
+      --cb-lemon: #f1e08f;
+      --cb-coral: #f6b4a3;
+      --cb-ocean: #24597a;
+      --cb-primary: #79b6e3;
+      --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.72);
+    }
+
+    html.light {
+      --cb-bg: #e6ecef;
+      --cb-mesh-a: #bcd9f2;
+      --cb-mesh-b: #bfe6d6;
+      --cb-mesh-c: #f6cfc7;
+      --cb-glass: rgba(255, 255, 255, 0.56);
+      --cb-glass-2: rgba(255, 255, 255, 0.76);
+      --cb-rim: rgba(255, 255, 255, 0.86);
+      --cb-pill: #14202a;
+      --cb-on-pill: #f3f7f8;
+      --cb-ocean: #1f4d6a;
+      --cb-primary: #2a6f9a;
+      --cb-shadow: 0 1px 0 rgba(255, 255, 255, 0.75) inset, 0 24px 48px -30px rgba(28, 60, 82, 0.3);
+    }
+
+    body {
+      background:
+        radial-gradient(62vmax 62vmax at 8% 4%, var(--cb-mesh-a), transparent 62%),
+        radial-gradient(68vmax 68vmax at 96% 92%, var(--cb-mesh-b), transparent 62%),
+        radial-gradient(48vmax 48vmax at 88% 8%, var(--cb-mesh-c), transparent 60%),
+        var(--cb-bg);
+      background-attachment: fixed;
+      font-variant-numeric: tabular-nums;
+    }
+
+    html[lang="en"] body {
+      font-family: 'Urbanist', 'Avenir Next', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .bg-aurora { display: none; }
+
+    .navbar {
+      top: 12px;
+      margin: 12px auto 0;
+      width: min(1140px, calc(100% - 24px));
+      border-radius: 999px;
+      border: 0;
+      background: var(--cb-glass);
+      box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+    }
+
+    .nav-inner { height: 64px; padding: 0 6px; }
+    .icon-btn { border-radius: 999px; background: var(--cb-glass-2); border: 0; box-shadow: inset 0 0 0 1px var(--line); }
+    .btn { border-radius: 999px; }
+    .btn-primary {
+      background: var(--cb-pill);
+      color: var(--cb-on-pill);
+      box-shadow: none;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 14px 28px -14px rgba(20, 40, 56, 0.45);
+      opacity: 0.92;
+    }
+    .btn-secondary {
+      background: var(--cb-glass-2);
+      border: 0;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .pill, .hero-badge, .hero-logo-wrap, .req-box {
+      background: var(--cb-glass);
+      border: 0;
+      box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+      backdrop-filter: blur(16px);
+    }
+    .hero-badge { border-radius: 999px; color: var(--cb-primary); }
+    .gradient-text {
+      background: linear-gradient(135deg, var(--cb-primary) 0%, #2f9a7e 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    html.light .gradient-text {
+      background: linear-gradient(135deg, #1f4d6a 0%, #2f9a7e 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* Corbel Pastel Module Tiles */
+    .card {
+      border-radius: 22px;
+      border: 0;
+      background: var(--cb-glass);
+      box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .modules-grid .card:nth-child(4n+1) { background: var(--cb-sky); --text: #14202a; --muted: rgba(20,32,42,0.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45), var(--cb-shadow); color: #14202a; }
+    .modules-grid .card:nth-child(4n+2) { background: var(--cb-mint); --text: #14202a; --muted: rgba(20,32,42,0.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45), var(--cb-shadow); color: #14202a; }
+    .modules-grid .card:nth-child(4n+3) { background: var(--cb-lemon); --text: #14202a; --muted: rgba(20,32,42,0.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45), var(--cb-shadow); color: #14202a; }
+    .modules-grid .card:nth-child(4n+4) { background: var(--cb-coral); --text: #14202a; --muted: rgba(20,32,42,0.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45), var(--cb-shadow); color: #14202a; }
+    .modules-grid .card .module-icon {
+      background: rgba(20, 32, 42, 0.09);
+      color: #14202a;
+      border: 0;
+    }
+
+    /* Corbel Hero Ocean Installer Card */
+    .dl-card {
+      border-radius: 24px;
+      border: 0;
+      background: var(--cb-glass);
+      box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+      backdrop-filter: blur(18px);
+    }
+    .dl-card.featured {
+      background: var(--cb-ocean);
+      color: #f3f7f8;
+      --muted: rgba(243, 247, 248, 0.8);
+      --line: rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 28px 60px -24px rgba(15, 38, 56, 0.55);
+    }
+    .dl-card.featured .dl-file {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e8f3fa;
+      border: 0;
+    }
+    .dl-card.featured .btn-primary {
+      background: #f3f7f8;
+      color: #14202a;
+    }
+    .dl-card.featured .dl-badge {
+      background: rgba(167, 225, 202, 0.22);
+      color: #a7e1ca;
+      border: 0;
+    }
+    .req-box { border-radius: 22px; }
+
+    /* Mini Corbel dashboard preview */
+    .cb-preview {
+      max-width: 960px;
+      margin: 44px auto 0;
+      padding: 18px;
+      border-radius: 26px;
+      background: var(--cb-glass);
+      box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+      backdrop-filter: blur(20px);
+      text-align: start;
+    }
+    .cb-preview-tiles {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .cb-ptile {
+      border-radius: 18px;
+      padding: 14px 16px;
+      color: #14202a;
+    }
+    .cb-ptile.sky { background: var(--cb-sky); }
+    .cb-ptile.mint { background: var(--cb-mint); }
+    .cb-ptile.lemon { background: var(--cb-lemon); }
+    .cb-ptile.coral { background: var(--cb-coral); }
+    .cb-ptile small { display: block; font-size: 0.74rem; font-weight: 700; opacity: 0.75; }
+    .cb-ptile strong { display: block; font-size: 1.35rem; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .cb-ptile em { display: inline-block; font-style: normal; font-size: 0.7rem; font-weight: 700; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.6); }
+    .cb-preview-body {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 12px;
+    }
+    .cb-pocean {
+      border-radius: 18px;
+      padding: 16px;
+      background: var(--cb-ocean);
+      color: #f3f7f8;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cb-pbars {
+      border-radius: 18px;
+      padding: 16px;
+      background: var(--cb-glass-2);
+      box-shadow: inset 0 0 0 1px var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cb-bars-row {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 82px;
+      margin-top: 12px;
+    }
+    .cb-bars-row i {
+      display: block;
+      border-radius: 999px;
+      background: repeating-linear-gradient(-45deg, rgba(42,111,154,0.22) 0 2px, transparent 2px 6px), rgba(42,111,154,0.06);
+    }
+    .cb-bars-row i.active {
+      background: linear-gradient(180deg, #8ec3ea, #2a6f9a);
+    }
+    @media (max-width: 760px) {
+      .cb-preview-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cb-preview-body { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -798,6 +1022,56 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             <span data-i18n="pill_hardware">طباعة حرارية / A4 وقارئ باركود</span>
           </span>
+        </div>
+
+        <div class="cb-preview" aria-hidden="true">
+          <div class="cb-preview-tiles">
+            <div class="cb-ptile sky">
+              <small>Active Sales</small>
+              <strong>48,320</strong>
+              <em>+14.2%</em>
+            </div>
+            <div class="cb-ptile mint">
+              <small>Revenue</small>
+              <strong>39,500</strong>
+              <em>+7.6%</em>
+            </div>
+            <div class="cb-ptile lemon">
+              <small>Units Sold</small>
+              <strong>3,842</strong>
+              <em>+6.4%</em>
+            </div>
+            <div class="cb-ptile coral">
+              <small>Conversion</small>
+              <strong>4.8%</strong>
+              <em>Live</em>
+            </div>
+          </div>
+          <div class="cb-preview-body">
+            <div class="cb-pocean">
+              <small style="opacity:.78;font-weight:700">Sales Performance</small>
+              <strong style="font-size:2.3rem;line-height:1.1;margin:8px 0">86<span style="font-size:1rem;opacity:.75">/100</span></strong>
+              <span style="font-size:.82rem;opacity:.82">Branches synced · Double-entry OK</span>
+            </div>
+            <div class="cb-pbars">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <strong style="font-size:.92rem">Monthly Revenue</strong>
+                <span style="font-size:.76rem;color:var(--muted);font-weight:700">Offline-First SQLite</span>
+              </div>
+              <div class="cb-bars-row">
+                <i style="height:42%"></i>
+                <i style="height:54%"></i>
+                <i style="height:48%"></i>
+                <i style="height:66%"></i>
+                <i style="height:58%"></i>
+                <i style="height:76%"></i>
+                <i style="height:69%"></i>
+                <i style="height:82%"></i>
+                <i style="height:74%"></i>
+                <i class="active" style="height:96%"></i>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1206,7 +1480,7 @@
       htmlEl.classList.toggle('light', isLight);
       sunIcon.style.display = isLight ? 'block' : 'none';
       moonIcon.style.display = isLight ? 'none' : 'block';
-      themeMeta.setAttribute('content', isLight ? '#f8fafc' : '#0b1120');
+      themeMeta.setAttribute('content', isLight ? '#e6ecef' : '#0c1216');
       try { localStorage.setItem('me_pages_theme', theme); } catch (_) {}
     }
 
@@ -1219,10 +1493,10 @@
     });
 
     let savedLang = 'ar';
-    let savedTheme = 'dark';
+    let savedTheme = 'light';
     try {
       savedLang = localStorage.getItem('me_pages_lang') || 'ar';
-      savedTheme = localStorage.getItem('me_pages_theme') || 'dark';
+      savedTheme = localStorage.getItem('me_pages_theme') || 'light';
     } catch (_) {}
 
     applyLang(savedLang);

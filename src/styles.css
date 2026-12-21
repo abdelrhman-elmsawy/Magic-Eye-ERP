@@ -1350,6 +1350,217 @@ html[data-palette="mono"][data-theme="dark"] .cb-filter-tab.is-active {
   font-variant-numeric: tabular-nums;
 }
 
+/* ==========================================================
+   PHASE 14 — FULL CORBEL VISUAL SYSTEM ALIGNMENT
+   Soft ambient mesh backdrop, frosted glass panes, pill UI,
+   Urbanist typography, and crisp solid pastel/ocean surfaces.
+========================================================== */
+
+:root,
+html[data-palette="pastel"] {
+  --cb-mesh-bg: #e6ecef;
+  --cb-mesh-a: #bcd9f2;
+  --cb-mesh-b: #bfe6d6;
+  --cb-mesh-c: #f6cfc7;
+  --cb-glass: rgba(255, 255, 255, 0.56);
+  --cb-glass-2: rgba(255, 255, 255, 0.72);
+  --cb-glass-3: rgba(255, 255, 255, 0.9);
+  --cb-rim: rgba(255, 255, 255, 0.85);
+  --cb-pill: #14202a;
+  --cb-on-pill: #f3f7f8;
+  --cb-dock: #14202a;
+  --cb-shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.72) inset, 0 24px 48px -30px rgba(28, 60, 82, 0.28);
+  --app-radius-lg: 22px;
+}
+
+html[data-theme="dark"],
+html[data-palette="pastel"][data-theme="dark"] {
+  --cb-mesh-bg: #0c1216;
+  --cb-mesh-a: rgba(70, 140, 200, 0.3);
+  --cb-mesh-b: rgba(46, 160, 128, 0.22);
+  --cb-mesh-c: rgba(230, 120, 95, 0.14);
+  --cb-glass: rgba(255, 255, 255, 0.055);
+  --cb-glass-2: rgba(255, 255, 255, 0.09);
+  --cb-glass-3: #1d272e;
+  --cb-rim: rgba(255, 255, 255, 0.085);
+  --cb-pill: #e8eef1;
+  --cb-on-pill: #0f171c;
+  --cb-dock: #10171d;
+  --cb-shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.65);
+}
+
+html[data-palette="mono"] {
+  --cb-mesh-bg: #efefed;
+  --cb-mesh-a: #e1e1de;
+  --cb-mesh-b: #f9f9f7;
+  --cb-mesh-c: #e6e6e3;
+  --cb-glass: rgba(255, 255, 255, 0.64);
+  --cb-glass-2: rgba(255, 255, 255, 0.8);
+  --cb-rim: rgba(255, 255, 255, 0.92);
+  --cb-pill: #121212;
+  --cb-on-pill: #f6f6f4;
+  --cb-dock: #121212;
+}
+
+html[data-palette="mono"][data-theme="dark"] {
+  --cb-mesh-bg: #0b0b0b;
+  --cb-mesh-a: rgba(255, 255, 255, 0.06);
+  --cb-mesh-b: rgba(255, 255, 255, 0.025);
+  --cb-mesh-c: rgba(255, 255, 255, 0.04);
+  --cb-pill: #ededeb;
+  --cb-on-pill: #111111;
+  --cb-dock: #141414;
+}
+
+html[data-palette="ocean"] {
+  --cb-mesh-bg: #e4ebf0;
+  --cb-mesh-a: #b4d3ef;
+  --cb-mesh-b: #b6e2e6;
+  --cb-mesh-c: #cfe0f3;
+  --cb-dock: #173f5f;
+}
+
+html[data-palette="ocean"][data-theme="dark"] {
+  --cb-mesh-bg: #0a1118;
+  --cb-mesh-a: rgba(60, 130, 200, 0.34);
+  --cb-mesh-b: rgba(40, 160, 170, 0.24);
+  --cb-mesh-c: rgba(90, 140, 210, 0.16);
+  --cb-dock: #132c40;
+}
+
+html[data-palette="sage"] {
+  --cb-mesh-bg: #e9ebe4;
+  --cb-mesh-a: #cfe3c8;
+  --cb-mesh-b: #e6e2c6;
+  --cb-mesh-c: #c9e2d6;
+  --cb-dock: #234a3a;
+}
+
+html[data-palette="sage"][data-theme="dark"] {
+  --cb-mesh-bg: #0c120f;
+  --cb-mesh-a: rgba(80, 160, 110, 0.28);
+  --cb-mesh-b: rgba(200, 180, 90, 0.14);
+  --cb-mesh-c: rgba(60, 150, 130, 0.2);
+  --cb-dock: #182b23;
+}
+
+/* Corbel typography & ambient mesh backdrop */
+body {
+  font-family: "Urbanist", "Avenir Next", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background:
+    radial-gradient(62vmax 62vmax at 6% 4%, var(--cb-mesh-a), transparent 62%),
+    radial-gradient(68vmax 68vmax at 96% 92%, var(--cb-mesh-b), transparent 62%),
+    radial-gradient(48vmax 48vmax at 86% 6%, var(--cb-mesh-c), transparent 60%),
+    var(--cb-mesh-bg) !important;
+  background-attachment: fixed !important;
+}
+
+html[dir="rtl"] body {
+  font-family: "Cairo", "Urbanist", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+.app-shell,
+.app-main {
+  background: transparent !important;
+}
+
+/* Frosted glass panes */
+.app-surface,
+.app-toolbar,
+.app-table-surface,
+.card {
+  border-radius: 22px;
+  border: 0 !important;
+  background: var(--cb-glass) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow-glass) !important;
+}
+
+.app-surface--subtle,
+.soft-card,
+.app-mini-stat {
+  border-radius: 16px;
+  border: 0 !important;
+  background: var(--cb-glass-2) !important;
+  box-shadow: inset 0 0 0 1px var(--line) !important;
+}
+
+/* Rounded pill buttons & inputs */
+.primary-btn,
+.gray-btn,
+.success-btn,
+.danger-btn {
+  border-radius: 999px;
+  height: 40px;
+  padding-inline: 18px;
+  font-weight: 700;
+}
+
+.primary-btn {
+  background: var(--cb-pill) !important;
+  color: var(--cb-on-pill) !important;
+  box-shadow: none;
+}
+
+.primary-btn:hover {
+  filter: none;
+  opacity: 0.9;
+}
+
+.gray-btn {
+  background: var(--cb-glass-2) !important;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+input,
+select,
+textarea,
+.input {
+  border-radius: 14px;
+  background: var(--cb-glass-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border: 0;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--cb-pill);
+}
+
+/* Dark capsule sidebar dock aesthetic */
+.app-sidebar-panel {
+  background: var(--cb-dock) !important;
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 24px 52px -20px rgba(10, 20, 30, 0.45) !important;
+}
+
+.app-sidebar-item {
+  border-radius: 999px !important;
+}
+
+.app-sidebar-item.is-active {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+  position: relative;
+}
+
+.app-sidebar-item.is-active::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 999px;
+  background: var(--cb-mint);
+}
+
 .cb-trend-tip {
   display: inline-flex;
   align-items: center;
@@ -1405,4 +1616,122 @@ html[data-palette="mono"][data-theme="dark"] .cb-filter-tab.is-active {
   .cb-trend-col-btn {
     transition: none !important;
   }
+}
+
+/* ==========================================================
+   PHASE 14B — UNIVERSAL CORBEL CONSISTENCY ACROSS ALL PAGES
+   Harmonizes hardcoded Tailwind slate/white/indigo utility
+   classes used in Settings, Installments, Users, Branches,
+   Customers, Products, Sales, Purchases, Reports, Login, etc.
+========================================================== */
+
+/* Let the ambient Corbel mesh shine through full-page shells only (App, index, Login, Splash) */
+html[data-theme="light"] [class~="min-h-screen"][class~="bg-slate-950"],
+html[data-theme="dark"] [class~="min-h-screen"][class~="bg-slate-950"],
+html[data-theme="light"] [class~="fixed"][class~="inset-0"][class~="bg-slate-950"],
+html[data-theme="dark"] [class~="fixed"][class~="inset-0"][class~="bg-slate-950"] {
+  background-color: transparent !important;
+}
+
+/* Inner inputs, selects, rows & boxes written with bg-slate-950* -> Corbel glass-2 */
+[class~="bg-slate-950"]:not([class~="min-h-screen"]):not([class~="fixed"]),
+[class~="bg-slate-950/50"],
+[class~="bg-slate-950/60"] {
+  background-color: var(--cb-glass-2) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+}
+
+/* Floating chart tooltips & overlays written with bg-slate-950/95 -> crisp Corbel glass card */
+[class~="bg-slate-950/95"] {
+  background-color: var(--card) !important;
+  color: var(--text) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow-glass) !important;
+}
+
+/* Inner slate panels, inputs, dropdowns, modals & dialogs -> Corbel glass / float */
+[class~="bg-slate-900"],
+[class~="bg-slate-800"] {
+  background-color: var(--cb-glass-2) !important;
+  color: var(--text) !important;
+}
+
+/* Cards & containers written with bg-white/5 -> Corbel frosted glass panes */
+[class~="bg-white/5"] {
+  background-color: var(--cb-glass) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow-glass);
+}
+
+/* Secondary chips/badges/buttons written with bg-white/10 -> Corbel glass-2 */
+[class~="bg-white/10"] {
+  background-color: var(--cb-glass-2) !important;
+}
+
+/* Unified crisp hairline borders */
+[class~="border-white/10"],
+[class~="border-white/5"] {
+  border-color: var(--line) !important;
+}
+
+/* Primary action buttons (Settings Save, Installments, Users, Customers, Login, etc.)
+   -> Corbel signature ink pill button with guaranteed contrast in Light & Dark */
+[class~="bg-indigo-600"],
+[class~="bg-indigo-500"] {
+  background-color: var(--cb-pill) !important;
+  color: var(--cb-on-pill) !important;
+  box-shadow: none !important;
+}
+
+[class~="bg-indigo-600"]:hover,
+[class~="bg-indigo-500"]:hover,
+[class~="hover:bg-indigo-500"]:hover,
+[class~="hover:bg-indigo-600"]:hover {
+  background-color: color-mix(in srgb, var(--cb-pill) 86%, var(--primary)) !important;
+  color: var(--cb-on-pill) !important;
+}
+
+/* Keep icons/text inside Corbel ink pills high-contrast */
+[class~="bg-indigo-600"] *,
+[class~="bg-indigo-500"] * {
+  color: var(--cb-on-pill);
+}
+
+/* Ensure subtle indigo icon badges (bg-indigo-600/20, etc.) harmonize with active palette */
+[class~="bg-indigo-600/20"],
+[class~="bg-indigo-500/20"],
+[class~="bg-indigo-500/10"] {
+  background-color: color-mix(in srgb, var(--primary) 16%, transparent) !important;
+}
+
+/* Ensure text-white & slate text always stay crisp in Light Pastel mode */
+html[data-theme="light"] [class~="text-white"]:not([class*="bg-indigo-"]):not([class*="bg-red-"]):not([class*="bg-emerald-"]):not([class*="bg-sky-"]):not([class*="bg-blue-"]):not([class*="bg-rose-"]):not([class*="bg-amber-"]):not([class*="cb-ocean"]) {
+  color: var(--text) !important;
+}
+
+html[data-theme="light"] [class~="text-slate-200"],
+html[data-theme="light"] [class~="text-slate-300"],
+html[data-theme="light"] [class~="text-slate-400"],
+html[data-theme="light"] [class~="text-slate-500"] {
+  color: var(--muted) !important;
+}
+
+/* Harmonize modals & popovers that sit above the mesh backdrop */
+.app-dialog-panel,
+[role="dialog"] > div {
+  background-color: var(--card) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+  box-shadow: 0 28px 64px -20px rgba(15, 32, 48, 0.38), inset 0 0 0 1px var(--cb-rim) !important;
+}
+
+/* Consistent rounded-pill feel for action buttons inside forms & headers */
+button[class~="bg-indigo-600"],
+button[class~="bg-indigo-500"],
+button[class~="bg-emerald-600"],
+button[class~="bg-red-600"] {
+  border-radius: 999px !important;
 }

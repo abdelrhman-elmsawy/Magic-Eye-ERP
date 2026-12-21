@@ -17,7 +17,7 @@ export function readPalette(userId) {
   } catch {
     // ignore storage access issues
   }
-  return "default";
+  return "pastel";
 }
 
 export function applyPalette(palette, userId) {
