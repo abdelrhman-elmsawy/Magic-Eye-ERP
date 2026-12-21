@@ -641,4 +641,443 @@ router.post("/journals/:id/reverse", requireAccountingAdmin, (req, res) => {
   }
 });
 
+/* =========================
+   PHASE 5 — GENERAL LEDGER & FINANCIAL STATEMENTS
+   Computed strictly from posted/reversed journal entries
+   in the server-resolved active branch using integer cents.
+========================= */
+
+function normalizeDateParam(value) {
+  const raw = String(value || "").trim();
+  return DATE_RE.test(raw) ? raw : null;
+}
+
+function signedDeltaCents(normalBalance, debitCents, creditCents) {
+  return normalBalance === "credit"
+    ? Number(creditCents || 0) - Number(debitCents || 0)
+    : Number(debitCents || 0) - Number(creditCents || 0);
+}
+
+router.get("/ledger", requireAccountingRead, (req, res) => {
+  try {
+    const accountIdRaw = req.query.accountId ?? req.query.account_id;
+    const from = normalizeDateParam(req.query.from);
+    const to = normalizeDateParam(req.query.to);
+
+    if (req.query.from && !from) {
+      return res.status(400).json({ success: false, message: "Invalid from date (expected YYYY-MM-DD)" });
+    }
+    if (req.query.to && !to) {
+      return res.status(400).json({ success: false, message: "Invalid to date (expected YYYY-MM-DD)" });
+    }
+
+    let account = null;
+    if (accountIdRaw !== undefined && accountIdRaw !== "") {
+      const accountId = Number(accountIdRaw);
+      if (!Number.isInteger(accountId) || accountId <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid accountId" });
+      }
+      account = db
+        .prepare("SELECT id, code, name_ar, name_en, account_type, normal_balance FROM accounting_accounts WHERE id = ?")
+        .get(accountId);
+      if (!account) {
+        return res.status(404).json({ success: false, message: "Account not found" });
+      }
+    }
+
+    const baseConditions = ["je.branch_id = ?", "je.status IN ('posted', 'reversed')"];
+    const baseParams = [req.branchId];
+    if (account) {
+      baseConditions.push("jl.account_id = ?");
+      baseParams.push(account.id);
+    }
+
+    let openingBalanceCents = 0;
+    if (from && account) {
+      const openRow = db
+        .prepare(`
+          SELECT
+            COALESCE(SUM(jl.debit_cents), 0) AS debit_cents,
+            COALESCE(SUM(jl.credit_cents), 0) AS credit_cents
+          FROM journal_lines jl
+          JOIN journal_entries je ON je.id = jl.entry_id
+          WHERE ${baseConditions.join(" AND ")} AND je.entry_date < ?
+        `)
+        .get(...baseParams, from);
+      openingBalanceCents = signedDeltaCents(
+        account.normal_balance,
+        openRow?.debit_cents,
+        openRow?.credit_cents
+      );
+    }
+
+    const lineConditions = [...baseConditions];
+    const lineParams = [...baseParams];
+    if (from) {
+      lineConditions.push("je.entry_date >= ?");
+      lineParams.push(from);
+    }
+    if (to) {
+      lineConditions.push("je.entry_date <= ?");
+      lineParams.push(to);
+    }
+
+    const rawLines = db
+      .prepare(`
+        SELECT
+          jl.id,
+          jl.entry_id,
+          je.entry_number,
+          je.entry_date,
+          je.description,
+          je.status,
+          je.source_type,
+          jl.account_id,
+          aa.code AS account_code,
+          aa.name_ar AS account_name_ar,
+          aa.name_en AS account_name_en,
+          aa.account_type,
+          aa.normal_balance,
+          jl.debit_cents,
+          jl.credit_cents,
+          jl.line_memo
+        FROM journal_lines jl
+        JOIN journal_entries je ON je.id = jl.entry_id
+        JOIN accounting_accounts aa ON aa.id = jl.account_id
+        WHERE ${lineConditions.join(" AND ")}
+        ORDER BY je.entry_date ASC, je.id ASC, jl.id ASC
+      `)
+      .all(...lineParams);
+
+    let runningCents = openingBalanceCents;
+    let totalDebitCents = 0;
+    let totalCreditCents = 0;
+
+    const lines = rawLines.map((line) => {
+      totalDebitCents += Number(line.debit_cents || 0);
+      totalCreditCents += Number(line.credit_cents || 0);
+      if (account) {
+        runningCents += signedDeltaCents(account.normal_balance, line.debit_cents, line.credit_cents);
+      }
+      return {
+        ...line,
+        debit: fromCents(line.debit_cents),
+        credit: fromCents(line.credit_cents),
+        ...(account
+          ? { running_balance_cents: runningCents, running_balance: fromCents(runningCents) }
+          : {})
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        branch_id: req.branchId,
+        account,
+        from,
+        to,
+        opening_balance_cents: account ? openingBalanceCents : null,
+        opening_balance: account ? fromCents(openingBalanceCents) : null,
+        closing_balance_cents: account ? runningCents : null,
+        closing_balance: account ? fromCents(runningCents) : null,
+        total_debit_cents: totalDebitCents,
+        total_credit_cents: totalCreditCents,
+        total_debit: fromCents(totalDebitCents),
+        total_credit: fromCents(totalCreditCents),
+        lines
+      }
+    });
+  } catch (err) {
+    console.error("LEDGER ERROR:", err);
+    return res.status(500).json({ success: false, message: "Failed to load general ledger" });
+  }
+});
+
+router.get("/trial-balance", requireAccountingRead, (req, res) => {
+  try {
+    const from = normalizeDateParam(req.query.from);
+    const to = normalizeDateParam(req.query.to);
+
+    if (req.query.from && !from) {
+      return res.status(400).json({ success: false, message: "Invalid from date (expected YYYY-MM-DD)" });
+    }
+    if (req.query.to && !to) {
+      return res.status(400).json({ success: false, message: "Invalid to date (expected YYYY-MM-DD)" });
+    }
+
+    const joinConditions = [
+      "je.id = jl.entry_id",
+      "je.branch_id = ?",
+      "je.status IN ('posted', 'reversed')"
+    ];
+    const params = [req.branchId];
+    if (from) {
+      joinConditions.push("je.entry_date >= ?");
+      params.push(from);
+    }
+    if (to) {
+      joinConditions.push("je.entry_date <= ?");
+      params.push(to);
+    }
+
+    const rows = db
+      .prepare(`
+        SELECT
+          aa.id AS account_id,
+          aa.code,
+          aa.name_ar,
+          aa.name_en,
+          aa.account_type,
+          aa.normal_balance,
+          COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.debit_cents ELSE 0 END), 0) AS debit_cents,
+          COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.credit_cents ELSE 0 END), 0) AS credit_cents
+        FROM accounting_accounts aa
+        LEFT JOIN journal_lines jl ON jl.account_id = aa.id
+        LEFT JOIN journal_entries je ON ${joinConditions.join(" AND ")}
+        GROUP BY aa.id
+        HAVING debit_cents <> 0 OR credit_cents <> 0
+        ORDER BY aa.code ASC
+      `)
+      .all(...params)
+      .map((row) => {
+        const netCents = Number(row.debit_cents || 0) - Number(row.credit_cents || 0);
+        const netDebitCents = netCents > 0 ? netCents : 0;
+        const netCreditCents = netCents < 0 ? Math.abs(netCents) : 0;
+        return {
+          ...row,
+          debit: fromCents(row.debit_cents),
+          credit: fromCents(row.credit_cents),
+          net_debit_cents: netDebitCents,
+          net_credit_cents: netCreditCents,
+          net_debit: fromCents(netDebitCents),
+          net_credit: fromCents(netCreditCents)
+        };
+      });
+
+    const totalDebitCents = rows.reduce((sum, r) => sum + Number(r.debit_cents || 0), 0);
+    const totalCreditCents = rows.reduce((sum, r) => sum + Number(r.credit_cents || 0), 0);
+    const totalNetDebitCents = rows.reduce((sum, r) => sum + Number(r.net_debit_cents || 0), 0);
+    const totalNetCreditCents = rows.reduce((sum, r) => sum + Number(r.net_credit_cents || 0), 0);
+
+    return res.json({
+      success: true,
+      data: {
+        branch_id: req.branchId,
+        currency_code: "EGP",
+        from,
+        to,
+        accounts: rows,
+        total_debit_cents: totalDebitCents,
+        total_credit_cents: totalCreditCents,
+        total_debit: fromCents(totalDebitCents),
+        total_credit: fromCents(totalCreditCents),
+        total_net_debit_cents: totalNetDebitCents,
+        total_net_credit_cents: totalNetCreditCents,
+        total_net_debit: fromCents(totalNetDebitCents),
+        total_net_credit: fromCents(totalNetCreditCents),
+        is_balanced: totalDebitCents === totalCreditCents && totalNetDebitCents === totalNetCreditCents
+      }
+    });
+  } catch (err) {
+    console.error("TRIAL BALANCE ERROR:", err);
+    return res.status(500).json({ success: false, message: "Failed to load trial balance" });
+  }
+});
+
+router.get("/income-statement", requireAccountingRead, (req, res) => {
+  try {
+    const from = normalizeDateParam(req.query.from);
+    const to = normalizeDateParam(req.query.to);
+
+    if (req.query.from && !from) {
+      return res.status(400).json({ success: false, message: "Invalid from date (expected YYYY-MM-DD)" });
+    }
+    if (req.query.to && !to) {
+      return res.status(400).json({ success: false, message: "Invalid to date (expected YYYY-MM-DD)" });
+    }
+
+    const conditions = ["je.branch_id = ?", "je.status IN ('posted', 'reversed')", "aa.account_type IN ('revenue', 'expense')"];
+    const params = [req.branchId];
+    if (from) {
+      conditions.push("je.entry_date >= ?");
+      params.push(from);
+    }
+    if (to) {
+      conditions.push("je.entry_date <= ?");
+      params.push(to);
+    }
+
+    const rows = db
+      .prepare(`
+        SELECT
+          aa.id AS account_id,
+          aa.code,
+          aa.name_ar,
+          aa.name_en,
+          aa.account_type,
+          aa.normal_balance,
+          COALESCE(SUM(jl.debit_cents), 0) AS debit_cents,
+          COALESCE(SUM(jl.credit_cents), 0) AS credit_cents
+        FROM journal_lines jl
+        JOIN journal_entries je ON je.id = jl.entry_id
+        JOIN accounting_accounts aa ON aa.id = jl.account_id
+        WHERE ${conditions.join(" AND ")}
+        GROUP BY aa.id
+        ORDER BY aa.code ASC
+      `)
+      .all(...params);
+
+    const revenue = [];
+    const expenses = [];
+    let totalRevenueCents = 0;
+    let totalExpenseCents = 0;
+
+    for (const row of rows) {
+      const amountCents = signedDeltaCents(row.normal_balance, row.debit_cents, row.credit_cents);
+      const item = {
+        account_id: row.account_id,
+        code: row.code,
+        name_ar: row.name_ar,
+        name_en: row.name_en,
+        amount_cents: amountCents,
+        amount: fromCents(amountCents)
+      };
+      if (row.account_type === "revenue") {
+        totalRevenueCents += amountCents;
+        revenue.push(item);
+      } else {
+        totalExpenseCents += amountCents;
+        expenses.push(item);
+      }
+    }
+
+    const netIncomeCents = totalRevenueCents - totalExpenseCents;
+
+    return res.json({
+      success: true,
+      data: {
+        branch_id: req.branchId,
+        currency_code: "EGP",
+        basis: "accrual",
+        from,
+        to,
+        revenue,
+        expenses,
+        total_revenue_cents: totalRevenueCents,
+        total_expense_cents: totalExpenseCents,
+        net_income_cents: netIncomeCents,
+        total_revenue: fromCents(totalRevenueCents),
+        total_expense: fromCents(totalExpenseCents),
+        net_income: fromCents(netIncomeCents)
+      }
+    });
+  } catch (err) {
+    console.error("INCOME STATEMENT ERROR:", err);
+    return res.status(500).json({ success: false, message: "Failed to load income statement" });
+  }
+});
+
+router.get("/balance-sheet", requireAccountingRead, (req, res) => {
+  try {
+    const asOf = normalizeDateParam(req.query.asOf ?? req.query.as_of);
+    if ((req.query.asOf || req.query.as_of) && !asOf) {
+      return res.status(400).json({ success: false, message: "Invalid asOf date (expected YYYY-MM-DD)" });
+    }
+
+    const conditions = ["je.branch_id = ?", "je.status IN ('posted', 'reversed')"];
+    const params = [req.branchId];
+    if (asOf) {
+      conditions.push("je.entry_date <= ?");
+      params.push(asOf);
+    }
+
+    const rows = db
+      .prepare(`
+        SELECT
+          aa.id AS account_id,
+          aa.code,
+          aa.name_ar,
+          aa.name_en,
+          aa.account_type,
+          aa.normal_balance,
+          COALESCE(SUM(jl.debit_cents), 0) AS debit_cents,
+          COALESCE(SUM(jl.credit_cents), 0) AS credit_cents
+        FROM journal_lines jl
+        JOIN journal_entries je ON je.id = jl.entry_id
+        JOIN accounting_accounts aa ON aa.id = jl.account_id
+        WHERE ${conditions.join(" AND ")}
+        GROUP BY aa.id
+        ORDER BY aa.code ASC
+      `)
+      .all(...params);
+
+    const assets = [];
+    const liabilities = [];
+    const equity = [];
+    let totalAssetsCents = 0;
+    let totalLiabilitiesCents = 0;
+    let totalEquityCents = 0;
+    let currentEarningsCents = 0;
+
+    for (const row of rows) {
+      const amountCents = signedDeltaCents(row.normal_balance, row.debit_cents, row.credit_cents);
+      const item = {
+        account_id: row.account_id,
+        code: row.code,
+        name_ar: row.name_ar,
+        name_en: row.name_en,
+        amount_cents: amountCents,
+        amount: fromCents(amountCents)
+      };
+
+      if (row.account_type === "asset") {
+        totalAssetsCents += amountCents;
+        assets.push(item);
+      } else if (row.account_type === "liability") {
+        totalLiabilitiesCents += amountCents;
+        liabilities.push(item);
+      } else if (row.account_type === "equity") {
+        totalEquityCents += amountCents;
+        equity.push(item);
+      } else if (row.account_type === "revenue") {
+        currentEarningsCents += amountCents;
+      } else if (row.account_type === "expense") {
+        currentEarningsCents -= amountCents;
+      }
+    }
+
+    const totalEquityWithEarningsCents = totalEquityCents + currentEarningsCents;
+    const totalLiabilitiesAndEquityCents = totalLiabilitiesCents + totalEquityWithEarningsCents;
+
+    return res.json({
+      success: true,
+      data: {
+        branch_id: req.branchId,
+        currency_code: "EGP",
+        basis: "accrual",
+        as_of: asOf,
+        assets,
+        liabilities,
+        equity,
+        current_earnings_cents: currentEarningsCents,
+        current_earnings: fromCents(currentEarningsCents),
+        total_assets_cents: totalAssetsCents,
+        total_liabilities_cents: totalLiabilitiesCents,
+        total_equity_cents: totalEquityCents,
+        total_equity_with_earnings_cents: totalEquityWithEarningsCents,
+        total_liabilities_and_equity_cents: totalLiabilitiesAndEquityCents,
+        total_assets: fromCents(totalAssetsCents),
+        total_liabilities: fromCents(totalLiabilitiesCents),
+        total_equity: fromCents(totalEquityCents),
+        total_equity_with_earnings: fromCents(totalEquityWithEarningsCents),
+        total_liabilities_and_equity: fromCents(totalLiabilitiesAndEquityCents),
+        is_balanced: totalAssetsCents === totalLiabilitiesAndEquityCents
+      }
+    });
+  } catch (err) {
+    console.error("BALANCE SHEET ERROR:", err);
+    return res.status(500).json({ success: false, message: "Failed to load balance sheet" });
+  }
+});
+
 module.exports = router;
