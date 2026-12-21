@@ -966,6 +966,70 @@ async function run() {
       document.documentElement.dir = originalDirection;
     }
   });
+
+  await runCase("Physical stocktake captures keyboard-wedge barcode scans in increment mode", async () => {
+    const originalGet = api.get;
+    const originalPost = api.post;
+    const originalDirection = document.documentElement.dir;
+    document.documentElement.dir = "ltr";
+    const session = { id: 88, status: "counting", created_at: "2026-12-21 11:00:00", line_count: 0 };
+    let scanCount = 0;
+    const posts = [];
+
+    api.get = async (url) => {
+      if (url === "/stocktakes") return { data: { success: true, data: [session] } };
+      if (url === "/stocktakes/88") return { data: { success: true, data: {
+        stocktake: session,
+        lines: scanCount > 0 ? [{
+          product_id: 55,
+          product_name: "Scanned Widget",
+          counted_quantity: scanCount,
+          book_quantity_now: 5,
+          variance: scanCount - 5,
+          counted_at: "2026-12-21 11:02:00",
+          count_attempts: scanCount
+        }] : []
+      } } };
+      throw new Error("Unexpected stocktake scan request: " + url);
+    };
+    api.post = async (url, payload) => {
+      posts.push({ url, payload });
+      if (url === "/stocktakes/88/scan") {
+        scanCount += Number(payload.quantity || 1);
+        return { data: { success: true, data: {
+          id: scanCount,
+          stocktakeId: 88,
+          productId: 55,
+          productName: "Scanned Widget",
+          barcode: payload.barcode,
+          mode: payload.mode,
+          countedQuantity: scanCount,
+          countAttempts: scanCount
+        } } };
+      }
+      throw new Error("Unexpected stocktake scan write: " + url);
+    };
+
+    try {
+      await withRoot(async (root, host) => {
+        await act(async () => root.render(<Stocktakes branchId={1} />));
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Physical stocktake")));
+        await waitFor(() => [...host.querySelectorAll("button")].some((button) => button.textContent.includes("Session #88")), "Stocktake list did not load");
+        await click([...host.querySelectorAll("button")].find((button) => button.textContent.includes("Session #88")));
+        const scannerInput = await waitFor(() => host.querySelector("#stocktake-barcode-input"), "Barcode scanner input did not render");
+        await typeInto(scannerInput, "SW-55");
+        await click(host.querySelector('button[data-stocktake-scan-submit="true"]'));
+        await waitFor(() => host.textContent.includes("Scanned Widget"), "Scanned product did not appear in variance review");
+        assert(posts.some((call) => call.url === "/stocktakes/88/scan" && call.payload.barcode === "SW-55" && call.payload.mode === "increment"), "Barcode scan payload was not sent");
+        assert.equal(host.querySelector("#stocktake-barcode-input").value, "", "Barcode input should clear after a successful scan");
+        assert(host.querySelector('[role="status"]').textContent.includes("Scanned Widget"), "Status announcement did not report the scanned product");
+      });
+    } finally {
+      api.get = originalGet;
+      api.post = originalPost;
+      document.documentElement.dir = originalDirection;
+    }
+  });
   document.documentElement.dir = "ltr";
 
   window.testBridge.report(results);

@@ -168,6 +168,89 @@ test("owners can read stocktake data only in the selected branch", async () => {
   assert.equal(localCannotSwitch.response.status, 403);
 });
 
+test("barcode scan increment and set modes stay append-only and reflect later movements", async () => {
+  const barcode = "SCAN-INC-1001";
+  const productId = db.run(
+    "INSERT INTO products (name, barcode, price, cost_price, quantity, min_quantity, branch_id) VALUES ('Scanner Widget', ?, 30, 15, 10, 0, 1)",
+    [barcode]
+  ).lastInsertRowid;
+  const session = await request("/stocktakes", "POST", { note: "Barcode session" });
+  const sessionId = session.body.data.id;
+
+  const first = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode });
+  assert.equal(first.response.status, 201, JSON.stringify(first.body));
+  assert.equal(first.body.data.countedQuantity, 1);
+  assert.equal(first.body.data.previousCountedQuantity, null);
+  assert.equal(first.body.data.countAttempts, 1);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 10);
+
+  const sale = await request("/sales/sell", "POST", { id: productId, quantity: 3 });
+  assert.equal(sale.response.status, 200, JSON.stringify(sale.body));
+
+  const second = await request(`/stocktakes/${sessionId}/scan`, "POST", {
+    barcode,
+    quantity: 2,
+    mode: "increment",
+    expectedLastCountId: first.body.data.id
+  });
+  assert.equal(second.response.status, 201, JSON.stringify(second.body));
+  assert.equal(second.body.data.countedQuantity, 3);
+  assert.equal(second.body.data.previousCountedQuantity, 1);
+  assert.equal(second.body.data.countAttempts, 2);
+  assert.equal(db.get("SELECT quantity FROM products WHERE id=?", [productId]).quantity, 7);
+
+  const stale = await request(`/stocktakes/${sessionId}/scan`, "POST", {
+    barcode,
+    quantity: 1,
+    expectedLastCountId: first.body.data.id
+  });
+  assert.equal(stale.response.status, 409);
+
+  const replaced = await request(`/stocktakes/${sessionId}/scan`, "POST", {
+    barcode,
+    quantity: 7,
+    mode: "set",
+    note: "Verified shelf recount"
+  });
+  assert.equal(replaced.response.status, 201, JSON.stringify(replaced.body));
+  assert.equal(replaced.body.data.countedQuantity, 7);
+  assert.equal(replaced.body.data.countAttempts, 3);
+
+  const review = await request(`/stocktakes/${sessionId}`, "GET");
+  assert.equal(review.response.status, 200, JSON.stringify(review.body));
+  assert.equal(review.body.data.lines[0].counted_quantity, 7);
+  assert.equal(review.body.data.lines[0].book_quantity_now, 7);
+  assert.equal(review.body.data.lines[0].variance, 0);
+  assert.equal(review.body.data.lines[0].count_attempts, 3);
+  assert.equal(db.get("SELECT COUNT(*) AS total FROM stocktake_counts WHERE stocktake_id=?", [sessionId]).total, 3);
+});
+
+test("barcode scan rejects unknown, cross-branch, and invalid inputs", async () => {
+  const branchTwoId = db.run(
+    "INSERT INTO branches (code, name, is_active, is_default) VALUES ('SCAN-TWO', 'Scan Two', 1, 0)"
+  ).lastInsertRowid;
+  db.run(
+    "INSERT INTO products (name, barcode, price, cost_price, quantity, min_quantity, branch_id) VALUES ('Other Branch Scan', 'SCAN-OTHER-B2', 10, 5, 4, 0, ?)",
+    [branchTwoId]
+  );
+  const session = await request("/stocktakes", "POST", {});
+  const sessionId = session.body.data.id;
+
+  const empty = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode: "   " });
+  assert.equal(empty.response.status, 400);
+  const badMode = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode: "NOPE", mode: "replace" });
+  assert.equal(badMode.response.status, 400);
+  const zeroInc = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode: "NOPE", quantity: 0, mode: "increment" });
+  assert.equal(zeroInc.response.status, 400);
+  const badExpected = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode: "NOPE", expectedLastCountId: -1 });
+  assert.equal(badExpected.response.status, 400);
+  const missing = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode: "DOES-NOT-EXIST" });
+  assert.equal(missing.response.status, 404);
+  const crossBranch = await request(`/stocktakes/${sessionId}/scan`, "POST", { barcode: "SCAN-OTHER-B2" });
+  assert.equal(crossBranch.response.status, 404);
+  assert.equal(db.get("SELECT COUNT(*) AS total FROM stocktake_counts WHERE stocktake_id=?", [sessionId]).total, 0);
+});
+
 test.after(async () => {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   if (db.raw?.open) db.raw.close();

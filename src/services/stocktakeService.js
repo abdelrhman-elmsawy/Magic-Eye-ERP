@@ -38,3 +38,14 @@ export function recordStocktakeCount(id, productId, countedQuantity, note = "") 
     "Failed to save stock count"
   );
 }
+
+export function scanStocktakeBarcode(id, { barcode, quantity = 1, mode = "increment", note = "", expectedLastCountId } = {}) {
+  const payload = { barcode, quantity, mode, note };
+  if (expectedLastCountId !== undefined && expectedLastCountId !== null) {
+    payload.expectedLastCountId = expectedLastCountId;
+  }
+  return request(
+    () => api.post(`/stocktakes/${encodeURIComponent(String(id))}/scan`, payload),
+    "Failed to record scanned count"
+  );
+}

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, Plus, Search, X, ChevronLeft } from "lucide-react";
+import { ClipboardList, Plus, Search, ScanBarcode, X, ChevronLeft } from "lucide-react";
 import useAccessibleDialog from "../hooks/useAccessibleDialog";
 import { getProducts } from "../services/productService";
 import {
   createStocktake,
   getStocktake,
   getStocktakes,
-  recordStocktakeCount
+  recordStocktakeCount,
+  scanStocktakeBarcode
 } from "../services/stocktakeService";
 
 function quantity(value) {
@@ -28,10 +29,18 @@ export default function Stocktakes({ branchId }) {
   const [loading, setLoading] = useState(false);
   const [savingProductId, setSavingProductId] = useState(null);
   const [error, setError] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [scanMode, setScanMode] = useState("increment");
+  const [scanQuantity, setScanQuantity] = useState("1");
+  const [scanning, setScanning] = useState(false);
+  const [scanStatus, setScanStatus] = useState("");
   const requestVersion = useRef(0);
+  const scanInputRef = useRef(null);
+  const scanLockRef = useRef(false);
 
   function closeDialog() {
     requestVersion.current += 1;
+    scanLockRef.current = false;
     setOpen(false);
     setSession(null);
     setLines([]);
@@ -39,6 +48,11 @@ export default function Stocktakes({ branchId }) {
     setProducts([]);
     setCounts({});
     setNotes({});
+    setBarcode("");
+    setScanQuantity("1");
+    setScanMode("increment");
+    setScanning(false);
+    setScanStatus("");
     setError("");
   }
 
@@ -150,6 +164,45 @@ export default function Stocktakes({ branchId }) {
     }
   }
 
+  async function handleBarcodeScan(event) {
+    event.preventDefault();
+    if (!session || scanLockRef.current) return;
+    const code = barcode.trim();
+    if (!code) return;
+    const parsedQty = Number(scanQuantity);
+    if (!Number.isFinite(parsedQty) || parsedQty > 999999 || (scanMode === "increment" ? parsedQty <= 0 : parsedQty < 0)) {
+      setError(
+        scanMode === "increment"
+          ? (isArabic ? "أدخل كمية إضافة أكبر من صفر حتى 999999" : "Enter a scan quantity greater than 0 up to 999999")
+          : (isArabic ? "أدخل كمية من صفر إلى 999999" : "Enter a quantity from 0 to 999999")
+      );
+      return;
+    }
+    scanLockRef.current = true;
+    setScanning(true);
+    setError("");
+    try {
+      const result = await scanStocktakeBarcode(session.id, {
+        barcode: code,
+        quantity: parsedQty,
+        mode: scanMode
+      });
+      setBarcode("");
+      setScanStatus(
+        isArabic
+          ? `تم تسجيل ${result.productName} (${result.barcode || code}): الكمية المعدودة ${quantity(result.countedQuantity)} (محاولة #${result.countAttempts}).`
+          : `Recorded ${result.productName} (${result.barcode || code}): counted ${quantity(result.countedQuantity)} (attempt #${result.countAttempts}).`
+      );
+      await loadSession(session.id);
+    } catch (scanError) {
+      setError(scanError.message || (isArabic ? "تعذر تسجيل الباركود" : "Failed to record barcode scan"));
+    } finally {
+      scanLockRef.current = false;
+      setScanning(false);
+      scanInputRef.current?.focus();
+    }
+  }
+
   return (
     <>
       <button
@@ -201,19 +254,71 @@ export default function Stocktakes({ branchId }) {
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-3 mb-4">
-                  <button type="button" onClick={() => { setSession(null); setLines([]); setQuery(""); setError(""); }} className="px-3 py-2 rounded-xl bg-white/5 inline-flex items-center gap-1">
+                  <button type="button" onClick={() => { setSession(null); setLines([]); setQuery(""); setBarcode(""); setScanStatus(""); setError(""); }} className="px-3 py-2 rounded-xl bg-white/5 inline-flex items-center gap-1">
                     <ChevronLeft size={16} /> {isArabic ? "كل الجلسات" : "All sessions"}
                   </button>
                   <h3 className="font-semibold">{isArabic ? "جلسة" : "Session"} #{session.id}</h3>
                   <span className="text-sm text-slate-400">{session.created_at}</span>
                 </div>
 
+                <form onSubmit={handleBarcodeScan} className="mb-4 rounded-2xl border border-indigo-400/20 bg-indigo-500/5 p-3">
+                  <label className="block text-sm font-medium mb-2" htmlFor="stocktake-barcode-input">
+                    {isArabic ? "مسح الباركود (قارئ سلكي أو لاسلكي)" : "Scan barcode (keyboard-wedge scanner)"}
+                  </label>
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_110px_auto] items-center">
+                    <div className="relative">
+                      <ScanBarcode size={17} className="absolute start-3 top-3 text-indigo-300" />
+                      <input
+                        ref={scanInputRef}
+                        id="stocktake-barcode-input"
+                        value={barcode}
+                        onChange={(event) => setBarcode(event.target.value)}
+                        autoComplete="off"
+                        className="input w-full ps-10"
+                        placeholder={isArabic ? "امسح الباركود ثم Enter" : "Scan barcode and press Enter"}
+                      />
+                    </div>
+                    <select
+                      aria-label={isArabic ? "وضع المسح" : "Scan mode"}
+                      value={scanMode}
+                      onChange={(event) => setScanMode(event.target.value)}
+                      className="input w-full"
+                    >
+                      <option value="increment">{isArabic ? "إضافة للعدد" : "Add to count"}</option>
+                      <option value="set">{isArabic ? "تحديد كمية" : "Set exact count"}</option>
+                    </select>
+                    <input
+                      id="stocktake-scan-qty"
+                      type="number"
+                      min="0"
+                      max="999999"
+                      step="any"
+                      inputMode="decimal"
+                      aria-label={isArabic ? "كمية المسح" : "Scan quantity"}
+                      value={scanQuantity}
+                      onChange={(event) => setScanQuantity(event.target.value)}
+                      className="input w-full"
+                    />
+                    <button
+                      type="submit"
+                      data-stocktake-scan-submit="true"
+                      disabled={scanning || !barcode.trim()}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {scanning ? (isArabic ? "جارٍ المسح..." : "Scanning...") : (isArabic ? "تسجيل المسح" : "Record scan")}
+                    </button>
+                  </div>
+                  {scanStatus && (
+                    <p role="status" aria-live="polite" className="mt-2 text-xs text-emerald-200">{scanStatus}</p>
+                  )}
+                </form>
+
                 <label className="block text-sm font-medium mb-2" htmlFor="stocktake-product-search">
                   {isArabic ? "ابحث بالاسم أو الباركود" : "Search by product name or barcode"}
                 </label>
                 <div className="relative mb-3">
-                  <Search size={17} className="absolute left-3 top-3 text-slate-400" />
-                  <input id="stocktake-product-search" value={query} onChange={(event) => setQuery(event.target.value)} className="input w-full pl-10" placeholder={isArabic ? "اكتب اسم المنتج أو الباركود" : "Type a product name or barcode"} />
+                  <Search size={17} className="absolute start-3 top-3 text-slate-400" />
+                  <input id="stocktake-product-search" value={query} onChange={(event) => setQuery(event.target.value)} className="input w-full ps-10" placeholder={isArabic ? "اكتب اسم المنتج أو الباركود" : "Type a product name or barcode"} />
                 </div>
                 {products.length > 0 && (
                   <div className="grid gap-2 mb-4">

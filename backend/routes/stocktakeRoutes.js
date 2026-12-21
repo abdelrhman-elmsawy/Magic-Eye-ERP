@@ -158,4 +158,132 @@ router.post("/:id/counts", auth, branchContext, requireResource("products"), (re
   }
 });
 
+const MAX_BARCODE_LENGTH = 128;
+
+function cleanBarcode(value) {
+  return String(value || "").trim();
+}
+
+router.post("/:id/scan", auth, branchContext, requireResource("products"), (req, res) => {
+  const stocktakeId = validId(req.params.id);
+  const barcode = cleanBarcode(req.body?.barcode);
+  const mode = req.body?.mode === undefined ? "increment" : String(req.body.mode).trim();
+  const rawQty = req.body?.quantity === undefined ? 1 : Number(req.body.quantity);
+  const note = cleanNote(req.body?.note);
+  const hasExpectedLastCountId = req.body?.expectedLastCountId !== undefined && req.body?.expectedLastCountId !== null;
+  const expectedLastCountId = hasExpectedLastCountId ? Number(req.body.expectedLastCountId) : null;
+
+  if (!stocktakeId) {
+    return res.status(400).json({ success: false, message: "Invalid stocktake id" });
+  }
+  if (!barcode || barcode.length > MAX_BARCODE_LENGTH) {
+    return res.status(400).json({ success: false, message: "A valid barcode (1 to 128 characters) is required" });
+  }
+  if (mode !== "increment" && mode !== "set") {
+    return res.status(400).json({ success: false, message: "Scan mode must be increment or set" });
+  }
+  if (
+    !Number.isFinite(rawQty)
+    || rawQty > 999999
+    || (mode === "increment" ? rawQty <= 0 : rawQty < 0)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: mode === "increment"
+        ? "Scan quantity must be greater than 0 and up to 999999"
+        : "Counted quantity must be from 0 to 999999"
+    });
+  }
+  if (note.length > MAX_NOTE_LENGTH) {
+    return res.status(400).json({ success: false, message: "Note must be 500 characters or fewer" });
+  }
+  if (hasExpectedLastCountId && (!Number.isSafeInteger(expectedLastCountId) || expectedLastCountId < 0)) {
+    return res.status(400).json({ success: false, message: "Invalid expectedLastCountId" });
+  }
+
+  try {
+    const result = db.transaction(() => {
+      const stocktake = db.get(
+        "SELECT id FROM stocktakes WHERE id=? AND branch_id=? AND status='counting'",
+        [stocktakeId, req.branchId]
+      );
+      if (!stocktake) return { error: { status: 404, message: "Stocktake not found" } };
+
+      const matches = db.query(
+        "SELECT id, name, barcode, quantity FROM products WHERE barcode=? AND branch_id=? LIMIT 2",
+        [barcode, req.branchId]
+      );
+      if (matches.length === 0) {
+        return { error: { status: 404, message: "Barcode not found in this branch" } };
+      }
+      if (matches.length > 1) {
+        return { error: { status: 409, message: "Multiple products share this barcode; select the product manually" } };
+      }
+
+      const product = matches[0];
+      const bookQuantity = Number(product.quantity);
+      if (!Number.isFinite(bookQuantity) || bookQuantity < 0 || bookQuantity > 999999) {
+        return { error: { status: 409, message: "Product book quantity is invalid" } };
+      }
+
+      const latestCount = db.get(
+        `SELECT id, counted_quantity
+         FROM stocktake_counts
+         WHERE stocktake_id=? AND branch_id=? AND product_id=?
+         ORDER BY id DESC LIMIT 1`,
+        [stocktakeId, req.branchId, product.id]
+      );
+      const latestCountId = Number(latestCount?.id || 0);
+      if (hasExpectedLastCountId && latestCountId !== expectedLastCountId) {
+        return { error: { status: 409, message: "Count changed before scan was saved; refresh and scan again" } };
+      }
+
+      const previousCounted = latestCount ? Number(latestCount.counted_quantity) : 0;
+      const nextCounted = mode === "increment" ? previousCounted + rawQty : rawQty;
+      if (!Number.isFinite(nextCounted) || nextCounted < 0 || nextCounted > 999999) {
+        return { error: { status: 400, message: "Counted quantity must be from 0 to 999999" } };
+      }
+
+      const movementId = Number(db.get(
+        "SELECT COALESCE(MAX(id), 0) AS id FROM inventory_movements WHERE product_id=? AND branch_id=?",
+        [product.id, req.branchId]
+      )?.id || 0);
+      const info = db.run(
+        `INSERT INTO stocktake_counts
+          (stocktake_id, branch_id, product_id, product_name, counted_quantity,
+           book_quantity_at_count, movement_id_at_count, note, counted_by, counted_by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [stocktakeId, req.branchId, product.id, product.name, nextCounted,
+          bookQuantity, movementId, note, req.user.id || null, actorName(req.user)]
+      );
+      const countAttempts = Number(db.get(
+        "SELECT COUNT(*) AS total FROM stocktake_counts WHERE stocktake_id=? AND branch_id=? AND product_id=?",
+        [stocktakeId, req.branchId, product.id]
+      )?.total || 1);
+
+      return {
+        id: info.lastInsertRowid,
+        stocktakeId,
+        productId: product.id,
+        productName: product.name,
+        barcode: product.barcode,
+        mode,
+        previousCountedQuantity: latestCount ? previousCounted : null,
+        deltaQuantity: mode === "increment" ? rawQty : nextCounted - previousCounted,
+        countedQuantity: nextCounted,
+        bookQuantityAtCount: bookQuantity,
+        countAttempts
+      };
+    }).immediate();
+
+    if (result.error) {
+      return res.status(result.error.status).json({ success: false, message: result.error.message });
+    }
+    return res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    console.error("Scan stocktake barcode error:", error);
+    return res.status(500).json({ success: false, message: "Failed to record scanned count" });
+  }
+});
+
 module.exports = router;
