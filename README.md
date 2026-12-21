@@ -2,7 +2,7 @@
 
 Professional ERP & POS Desktop Solution built for stores, companies, and retail businesses.
 
-**Current release: 6.0.1** — Patch release with refreshed security automation, synchronized application version labels, and improved Windows thermal invoice printing. The `main` branch also includes the newly implemented ERP workspaces preparing for the upcoming `7.0.0` release.
+**Current release: 7.0.0** — Major ERP release introducing double-entry accounting and financial statements, cashboxes/banks and treasury transfers, multi-warehouse inventory and units, commercial documents and subledgers, fixed assets, checks, expenses, manufacturing (BOM/production orders), proprietary license metadata, and the GitHub Pages landing site.
 
 > Fast • Secure • Offline Ready • Desktop EXE • Modern UI
 

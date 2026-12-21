@@ -1,5 +1,23 @@
 # Changelog
 
+## [7.0.0] - 2026-12-21
+
+Major ERP release bringing the expanded accounting, treasury, warehouse, commercial document, financial operations, and manufacturing modules together with dedicated UI workspaces.
+
+### Added
+- Double-entry General Ledger, Trial Balance, Income Statement, and Balance Sheet workflows (Phase 5).
+- Cashboxes, banks, transfers, and GL-linked treasury movements (Phase 6).
+- Multi-warehouse inventory, units of measurement, and accounting report views (Phases 7 & 12).
+- Commercial documents, customer/supplier subledgers, fixed assets, checks, expenses, and manufacturing BOM/production orders (Phases 8–11).
+- Dedicated UI workspaces for accounting, treasury, documents, warehouses, finance ops, and manufacturing.
+- Proprietary `LICENSE` file and GitHub Pages landing site (`site/`) with automated deployment workflow (`.github/workflows/pages.yml`).
+
+### Maintenance
+- Updated `README.md` and `SECURITY.md` for the expanded ERP scope and `7.0.0` release baseline.
+- Cleaned up legacy branch filters in `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`, and added `desktop/backendHealth.js` and `desktop/firstRunSetup.js` to CI syntax checks.
+
+---
+
 ## [6.0.1] - 2026-12-03
 
 Patch release containing the latest maintenance and Windows desktop fixes merged after v6.0.0.
