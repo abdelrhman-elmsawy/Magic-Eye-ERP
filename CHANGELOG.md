@@ -1,5 +1,28 @@
 # Changelog
 
+## [7.3.0] - 2026-12-22
+
+Security hardening, encrypted backup, SBOM, asset optimization, and CI workflow release following v7.2.0.
+
+### Added
+- Added AES-256-GCM encrypted backup utility (`backend/utils/encryptedBackup.js`) with salted `crypto.scryptSync` key derivation (`MEBK2` header) and optional secondary backup directory copy (`BACKUP_ENCRYPTION_KEY`, `BACKUP_SECONDARY_DIR`).
+- Added `csrf-csrf` (`doubleCsrfProtection`) double-submit CSRF protection with `GET /api/csrf-token` and automatic `x-csrf-token` header handling in `src/api.js`, alongside an Origin/Referer guard for cookie-authenticated unsafe requests.
+- Added CycloneDX SBOM generation (`npm sbom --sbom-format=cyclonedx --omit=dev`) and optional Windows Authenticode signing hooks in `.github/workflows/ci.yml`.
+- Added Open Graph, Twitter Card, and JSON-LD `SoftwareApplication` metadata to `site/index.html`.
+
+### Security
+- Closed all open GitHub Code Scanning alerts (`#104`, `#106`, and dismissed `#107` as false positive after implementing `csrf-csrf` double-submit protection).
+- Redacted generated initial admin password from stdout logs, hardened JWT secret Windows ACL via `icacls`, masked `license_key` in `GET`/`PUT /settings`, mounted `auth` and rate limiting on `/uploads`, lowered global body limit to `4mb`, reduced default `JWT_EXPIRES` to `24h`, removed `'unsafe-inline'` from CSP `scriptSrc`, changed `GET /backup` to `POST /backup`, stopped trimming passwords, and moved account-disabled check after `bcrypt.compare`.
+- Hardened `.github/workflows/ci.yml`: scoped `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` secrets to push events, enforced tag upload failure safety, added job `timeout-minutes` and backend `node --check` checks, and switched the blocking audit gate to production dependencies (`--omit=dev`) while keeping the full audit JSON artifact.
+
+### Changed
+- Optimized branding PNG and ICO assets (`public/`, `src/`, `site/`), reducing total asset size by 92.9% (7.57 MB to 553 KB).
+- Extracted constants and helper modules from `BranchManagement`, `AccountingWorkspace`, `Dashboard`, `Installments`, and `Users`, and batched `MutationObserver` translations per `requestAnimationFrame` in `src/App.js`.
+- Migrated `src/socket.js` from `process.env.*` to Vite `import.meta.env.*` and made Electron GPU disable opt-in (`ELECTRON_DISABLE_GPU=1`).
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.3.0`.
+
+---
+
 ## [7.2.0] - 2026-12-21
 
 Documentation, UI polish, and release-pipeline hardening release following v7.1.0.
