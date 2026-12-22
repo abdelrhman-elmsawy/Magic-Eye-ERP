@@ -416,7 +416,7 @@ async function run() {
         await waitFor(() => host.textContent.includes("Top Widget"), "Dashboard top-products did not load");
         assert(!host.textContent.includes("987,654"), "Staff dashboard rendered top-product revenue");
         assert(host.textContent.includes("Inventory Drilldown Widget"), "Inventory health candidate did not render");
-        assert(host.textContent.includes("Collections & installments"), "Collections summary section did not render");
+        assert(host.textContent.includes("Collections & Installments"), "Collections summary section did not render");
         assert(host.textContent.includes("Due-date schedule unavailable"), "Missing due-date limitation was not explained");
         const openButton = [...host.querySelectorAll("button")].find((item) => item.textContent.includes("Open product"));
         await click(openButton);
