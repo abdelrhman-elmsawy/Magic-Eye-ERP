@@ -1,5 +1,28 @@
 # Changelog
 
+## [7.4.0] - 2026-12-22
+
+Full-stack UI/UX remediation, accessibility, RTL stability, compact navigation, and handover release following v7.3.0.
+
+### Added
+- Redesigned Electron startup splash window (`electron.js`) with a dark gradient layout, SVG logo, smooth progress indicator, bilingual status text, rounded corners, and `ready-to-show` transition to eliminate white flash.
+- Added reusable `LegacyRecordsBanner` (`src/components/ui/LegacyRecordsBanner.js`) in `Dashboard` and `Products` for owner-controlled roles to surface unassigned legacy branch records with a direct link to `Branches → Legacy record review`.
+- Added a Getting Started checklist on `Dashboard` when the workspace has zero products and zero sales, and added explicit labels across `CommercialDocuments`, `FinanceOps` (Fixed Assets), and `ManufacturingWorkspace` (New BOM).
+
+### Changed
+- Merged `Topbar` into a single compact header bar (~60px) with embedded `Ctrl+K` search badge, unified `money` formatting, and a single online/offline indicator; removed duplicate mini KPI cards and static banners (including `"Business Growing"`).
+- Converted `MainLayout` to a fixed-viewport shell (`h-screen flex overflow-hidden`) with an independently scrollable `<main>`, grouped the 18 modules in `Sidebar` into `Core`, `Operations`, `Finance`, and `System`, and compacted the footer.
+- Defined shared `.app-btn-primary` and `.app-input` styles in `src/styles.css` across all palettes and themes, styling all 18 primary action buttons consistently across `AccountingWorkspace`, `CommercialDocuments`, `FinanceOps`, `ManufacturingWorkspace`, and `WarehouseManagement`.
+- Unified Arabic/English copy and RTL/Bidi formatting across `Dashboard`, `PersonalPreferencesPage`, `LoginPage`, `Reports`, `Customers`, `BranchManagement`, `WarehouseManagement`, `AccountingWorkspace`, `SettingsPage`, and `src/utils/localization.js`.
+
+### Fixed
+- Fixed desktop RTL disappearance of `Sidebar` by scoping the closed transform strictly to mobile viewports (`max-width: 1023px`).
+- Resolved WCAG contrast issues on the `Mono` palette (dark and light) and muted slate labels, unified dark-mode KPI tile surfaces outside `pastel`, and softened `:focus-visible` outlines.
+- Fixed clipped action buttons (`Users`, `Suppliers`, `Installments`, `AlertsPanel`), search icon overlap in `ReorderReport`, toast placement (`bottom-end`) and duplicate icons, reconnect-only `"Connected to server"` socket toast, and Title Case assertion in `tests/frontend/main.jsx`.
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `electron.js`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.4.0`.
+
+---
+
 ## [7.3.0] - 2026-12-22
 
 Security hardening, encrypted backup, SBOM, asset optimization, and CI workflow release following v7.2.0.
