@@ -16,7 +16,11 @@ export default function PersonalPreferencesPage({
   const t = language === "ar"
     ? {
         title: "تفضيلاتي",
-        description: "خصص طريقة استخدامك لـ Magic Eye ERP",
+        description: (
+          <>
+            خصص طريقة استخدامك لـ <bdi dir="ltr">Magic Eye ERP</bdi>
+          </>
+        ),
         appearance: "المظهر",
         appearanceHint: "اختر المظهر المناسب لك",
         dark: "الوضع الداكن",

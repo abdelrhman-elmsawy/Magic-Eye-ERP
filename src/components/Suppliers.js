@@ -391,8 +391,9 @@ export default function Suppliers({
 
         {adminAccess && (
           <button
+            type="button"
             onClick={openAdd}
-            className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center gap-2"
+            className="h-11 px-5 w-auto shrink-0 whitespace-nowrap rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-2"
           >
             <Plus size={18} />
             Add Supplier

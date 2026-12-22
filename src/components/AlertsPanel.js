@@ -621,10 +621,9 @@ export default function AlertsPanel({
           </select>
 
           <button
-            onClick={
-              resetClosed
-            }
-            className="h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold"
+            type="button"
+            onClick={resetClosed}
+            className="h-11 px-5 w-auto shrink-0 whitespace-nowrap rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
           >
             Reset Closed Alerts
           </button>

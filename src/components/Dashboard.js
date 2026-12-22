@@ -16,9 +16,9 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money";
 import { canViewFinancialDetails, canAccess } from "../utils/permissions";
 import { formatDate, todayDate } from "../utils/dates";
-import { PALETTES, applyPalette, readPalette } from "../utils/theme";
 import KpiTile from "./ui/KpiTile";
 import PageHeader from "./ui/PageHeader";
+import LegacyRecordsBanner from "./ui/LegacyRecordsBanner";
 import { computeFallbackStats, mergeDashboardMetrics, unwrapList } from "./dashboard/helpers";
 
 export default function Dashboard({
@@ -39,17 +39,8 @@ export default function Dashboard({
   const [collections, setCollections] = useState(null);
   const [collectionsError, setCollectionsError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
-  const [palette, setPalette] = useState(() => readPalette(user?.id));
   const [inventoryFilter, setInventoryFilter] = useState("all");
   const [activeTrendDay, setActiveTrendDay] = useState(null);
-
-  useEffect(() => {
-    setPalette(readPalette(user?.id));
-  }, [user?.id]);
-
-  function handlePaletteChange(nextPalette) {
-    setPalette(applyPalette(nextPalette, user?.id));
-  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -183,66 +174,141 @@ export default function Dashboard({
     [trend]
   );
 
+  const canCreateSale = canAccess(user?.role, "sales");
+  const canCreateProduct = canAccess(user?.role, "products");
+  const isFreshWorkspace = !summaryLoading && metrics.products === 0 && sales.length === 0;
+
   const cards = [
-    { title: "Today's Revenue", value: money(metrics.todayRevenue), sub: "Sales recorded today", icon: <Wallet size={19} />, tone: "sky", sparkline: revenueSparkline },
-    { title: "Monthly Revenue", value: money(metrics.monthRevenue), sub: "Current month", icon: <Receipt size={19} />, tone: "mint", sparkline: revenueSparkline },
-    { title: "Products", value: metrics.products.toLocaleString(), sub: "Product catalog", icon: <Boxes size={19} />, tone: "glass" },
-    { title: "Active Installments", value: metrics.activeInstallments.toLocaleString(), sub: "Contracts with a balance", icon: <CreditCard size={19} />, tone: "lemon" },
-    { title: "Stock Units", value: metrics.stock.toLocaleString(), sub: "Current inventory quantity", icon: <Package size={19} />, tone: "glass" },
-    { title: "Low Stock", value: metrics.lowStock.toLocaleString(), sub: "Items at or below minimum", icon: <AlertTriangle size={19} />, tone: "coral" }
+    {
+      title: isArabic ? "إيرادات اليوم" : "Today's Revenue",
+      value: money(metrics.todayRevenue),
+      sub: isArabic ? "المبيعات المسجلة اليوم" : "Sales recorded today",
+      icon: <Wallet size={19} />,
+      tone: "sky",
+      sparkline: revenueSparkline
+    },
+    {
+      title: isArabic ? "إيرادات الشهر" : "Monthly Revenue",
+      value: money(metrics.monthRevenue),
+      sub: isArabic ? "الشهر الحالي" : "Current month",
+      icon: <Receipt size={19} />,
+      tone: "mint",
+      sparkline: revenueSparkline
+    },
+    {
+      title: isArabic ? "المنتجات" : "Products",
+      value: metrics.products.toLocaleString(),
+      sub: isArabic ? "كتالوج المنتجات" : "Product catalog",
+      icon: <Boxes size={19} />,
+      tone: "glass"
+    },
+    {
+      title: isArabic ? "الأقساط النشطة" : "Active Installments",
+      value: metrics.activeInstallments.toLocaleString(),
+      sub: isArabic ? "عقود برصيد متبقٍ" : "Contracts with a balance",
+      icon: <CreditCard size={19} />,
+      tone: "lemon"
+    },
+    {
+      title: isArabic ? "وحدات المخزون" : "Stock Units",
+      value: metrics.stock.toLocaleString(),
+      sub: isArabic ? "إجمالي الكمية المتاحة" : "Current inventory quantity",
+      icon: <Package size={19} />,
+      tone: "glass"
+    },
+    {
+      title: isArabic ? "مخزون منخفض" : "Low Stock",
+      value: metrics.lowStock.toLocaleString(),
+      sub: isArabic ? "أصناف عند أو أقل من الحد الأدنى" : "Items at or below minimum",
+      icon: <AlertTriangle size={19} />,
+      tone: "coral"
+    }
   ];
 
   if (canViewProfit) {
     cards.splice(2, 0, {
-      title: "Today's Profit",
+      title: isArabic ? "أرباح اليوم" : "Today's Profit",
       value: money(metrics.todayProfit),
-      sub: "Profit on today's recorded sales",
+      sub: isArabic ? "الربح من مبيعات اليوم المسجلة" : "Profit on today's recorded sales",
       icon: <TrendingUp size={19} />,
       tone: "ocean"
     });
     cards.push({
-      title: "Purchases",
+      title: isArabic ? "المشتريات" : "Purchases",
       value: money(metrics.purchases),
-      sub: "Recorded purchase total",
+      sub: isArabic ? "إجمالي المشتريات المسجلة" : "Recorded purchase total",
       icon: <ShoppingBag size={19} />,
       tone: "glass"
     });
   }
 
-  const paletteLabels = {
-    default: isArabic ? "افتراضي" : "Default",
-    pastel: isArabic ? "باستيل" : "Pastel",
-    ocean: isArabic ? "محيطي" : "Ocean",
-    sage: isArabic ? "هادئ" : "Sage",
-    mono: isArabic ? "أحادي" : "Mono"
-  };
-
   return (
     <div className="app-page">
       <PageHeader
-        eyebrow="Overview"
-        title="Dashboard"
-        description="A clear view of sales, stock and day-to-day operations."
+        eyebrow={isArabic ? "نظرة عامة" : "Overview"}
+        title={isArabic ? "لوحة التحكم" : "Dashboard"}
+        description={isArabic ? "رؤية واضحة للمبيعات والمخزون والعمليات اليومية." : "A clear view of sales, stock and day-to-day operations."}
         actions={
-          <div
-            className="cb-palette-bar"
-            role="group"
-            aria-label={isArabic ? "اختيار لوحة الألوان" : "Color palette"}
-          >
-            {PALETTES.map((item) => (
+          <div className="flex items-center gap-2 flex-wrap">
+            {canCreateProduct && (
               <button
-                key={item}
                 type="button"
-                className={palette === item ? "cb-palette-pill is-active" : "cb-palette-pill"}
-                aria-pressed={palette === item}
-                onClick={() => handlePaletteChange(item)}
+                onClick={() => navigate("/products")}
+                className="gray-btn shrink-0 whitespace-nowrap"
               >
-                {paletteLabels[item] || item}
+                {isArabic ? "+ إضافة منتج" : "+ Add Product"}
               </button>
-            ))}
+            )}
+            {canCreateSale && (
+              <button
+                type="button"
+                onClick={() => navigate("/sales")}
+                className="primary-btn shrink-0 whitespace-nowrap"
+              >
+                {isArabic ? "+ عملية بيع جديدة" : "+ New Sale"}
+              </button>
+            )}
           </div>
         }
       />
+
+      <LegacyRecordsBanner user={user} branchId={branchId} />
+
+      {isFreshWorkspace && (
+        <section className="app-surface app-section border border-indigo-500/20" aria-labelledby="getting-started-heading">
+          <div className="app-section-heading mb-3">
+            <div>
+              <h2 id="getting-started-heading" className="app-section-title">
+                {isArabic ? "قائمة البداية السريعة" : "Getting Started"}
+              </h2>
+              <p className="app-section-description">
+                {isArabic ? "ابدأ بتجهيز نشاطك التجاري في ثلاث خطوات بسيطة." : "Set up your workspace in three quick steps."}
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {[
+              { step: 1, title: isArabic ? "أضف أول منتج" : "Add your first product", desc: isArabic ? "سجّل الأصناف والأسعار والباركود" : "Configure catalog items, prices & barcode", route: "/products", allowed: canCreateProduct },
+              { step: 2, title: isArabic ? "أنشئ مخزنًا أو فرعًا" : "Review branches & warehouses", desc: isArabic ? "تأكد من جاهزية الفروع والمخازن" : "Verify active branch and storage setup", route: "/warehouses", allowed: canAccess(user?.role, "warehouses") },
+              { step: 3, title: isArabic ? "سجّل أول عملية بيع" : "Record your first sale", desc: isArabic ? "ابدأ إصدار الفواتير ومتابعة الأرباح" : "Issue invoices and track daily profit", route: "/sales", allowed: canCreateSale }
+            ].map((item) => (
+              <button
+                key={item.step}
+                type="button"
+                disabled={!item.allowed}
+                onClick={() => navigate(item.route)}
+                className="app-surface--subtle rounded-2xl p-4 text-start hover:border-indigo-500/40 transition disabled:opacity-60"
+              >
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-400 text-xs font-bold mb-2">
+                  {item.step}
+                </span>
+                <div className="font-semibold text-sm">{item.title}</div>
+                <div className="text-xs text-slate-400 mt-1">{item.desc}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="app-kpi-grid">
         {cards.map((card, index) => (
@@ -263,7 +329,7 @@ export default function Dashboard({
         <div className="app-section-heading">
           <div>
             <h2 id="inventory-health-heading" className="app-section-title">
-              {isArabic ? "صحة المخزون" : "Inventory health"}
+              {isArabic ? "صحة المخزون" : "Inventory Health"}
             </h2>
             <p className="app-section-description">
               {isArabic
@@ -271,9 +337,20 @@ export default function Dashboard({
                 : "Operational signals based on on-hand stock and recorded sales"}
             </p>
           </div>
-          <span className="text-xs text-slate-400">
-            {inventoryHealth?.asOfDate || (isArabic ? "جارٍ التحميل" : "Loading")}
-          </span>
+          <div className="flex items-center gap-2">
+            {inventoryFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setInventoryFilter("all")}
+                className="text-xs font-semibold text-indigo-400 hover:underline"
+              >
+                {isArabic ? "عرض الكل" : "Show all"}
+              </button>
+            )}
+            <span className="text-xs text-slate-400">
+              {inventoryHealth?.asOfDate || (isArabic ? "جارٍ التحميل" : "Loading")}
+            </span>
+          </div>
         </div>
 
         <div className="cb-health-grid">
@@ -281,13 +358,13 @@ export default function Dashboard({
             {
               key: "zeroStockProducts",
               status: "zero_stock",
-              label: isArabic ? "نفد المخزون" : "Zero stock",
+              label: isArabic ? "نفد المخزون" : "Zero Stock",
               value: inventorySummary?.zeroStockProducts
             },
             {
               key: "lowStockProducts",
               status: "low_stock",
-              label: isArabic ? "مخزون منخفض" : "Low stock",
+              label: isArabic ? "مخزون منخفض" : "Low Stock",
               value: inventorySummary?.lowStockProducts
             },
             {
@@ -299,7 +376,7 @@ export default function Dashboard({
             {
               key: "slowMovingProducts",
               status: "slow_moving",
-              label: isArabic ? "بطيء الحركة" : "Slow moving",
+              label: isArabic ? "بطيء الحركة" : "Slow Moving",
               value: inventorySummary?.slowMovingProducts
             }
           ].map((metric) => {
@@ -316,35 +393,6 @@ export default function Dashboard({
                 <p className="mt-1 text-2xl font-bold app-number">
                   {metric.value === undefined ? "—" : metric.value.toLocaleString()}
                 </p>
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          className="cb-filter-tabs"
-          role="tablist"
-          aria-label={isArabic ? "تصفية حالة المخزون" : "Filter inventory status"}
-        >
-          {[
-            { key: "all", label: isArabic ? "الكل" : "All", count: inventoryItems.length },
-            { key: "zero_stock", label: isArabic ? "نفد المخزون" : "Zero stock", count: inventorySummary?.zeroStockProducts ?? inventoryItems.filter((item) => item.status === "zero_stock").length },
-            { key: "low_stock", label: isArabic ? "مخزون منخفض" : "Low stock", count: inventorySummary?.lowStockProducts ?? inventoryItems.filter((item) => item.status === "low_stock").length },
-            { key: "overstock", label: isArabic ? "مخزون زائد" : "Overstock", count: inventorySummary?.overstockProducts ?? inventoryItems.filter((item) => item.status === "overstock").length },
-            { key: "slow_moving", label: isArabic ? "بطيء الحركة" : "Slow moving", count: inventorySummary?.slowMovingProducts ?? inventoryItems.filter((item) => item.status === "slow_moving").length }
-          ].map((tab) => {
-            const isActive = inventoryFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setInventoryFilter(tab.key)}
-                className={isActive ? "cb-filter-tab is-active" : "cb-filter-tab"}
-              >
-                <span>{tab.label}</span>
-                <span className="cb-filter-count">{num(tab.count).toLocaleString()}</span>
               </button>
             );
           })}
@@ -424,7 +472,7 @@ export default function Dashboard({
         <div className="app-section-heading">
           <div>
             <h2 id="collections-heading" className="app-section-title">
-              {isArabic ? "ملخص التحصيل والأقساط" : "Collections & installments"}
+              {isArabic ? "ملخص التحصيل والأقساط" : "Collections & Installments"}
             </h2>
             <p className="app-section-description">
               {isArabic ? "لقطة من الأرصدة الحالية للعقود" : "Snapshot of current contract balances"}
@@ -446,7 +494,7 @@ export default function Dashboard({
             {isArabic ? "تعذر تحميل ملخص التحصيل." : "Collections summary could not be loaded."}
           </div>
         ) : !collections ? (
-          <div className="app-empty-state">{summaryLoading ? "Loading collections…" : "No collections summary."}</div>
+          <div className="app-empty-state">{summaryLoading ? (isArabic ? "جارٍ تحميل التحصيل…" : "Loading collections…") : (isArabic ? "لا يوجد ملخص تحصيل." : "No collections summary.")}</div>
         ) : !collections.available ? (
           <div className="app-empty-state">
             {isArabic ? "هذا الملخص غير متاح لدور المستخدم الحالي." : collections.reason || "Installment access is not available for this role."}
@@ -488,14 +536,16 @@ export default function Dashboard({
                   : `${num(collections.contracts.inconsistent)} contract(s) have inconsistent recorded balances and are excluded from reconciled totals.`}
               </p>
             )}
-            <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
-              <p className="font-semibold">{isArabic ? "تواريخ الاستحقاق غير متاحة" : "Due-date schedule unavailable"}</p>
-              <p className="mt-1 text-slate-400">
-                {isArabic
-                  ? "النظام الحالي يحفظ رصيد العقد المجمع فقط، ولا يحفظ تواريخ استحقاق الأقساط أو سجل كل دفعة؛ لذلك لا يتم اختراع مبالغ مستحقة أو متأخرة."
-                  : collections.schedule.reason + " Due and overdue amounts are intentionally not estimated."}
-              </p>
-            </div>
+            {num(collections.contracts.total) > 0 && (
+              <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
+                <p className="font-semibold">{isArabic ? "تواريخ الاستحقاق غير متاحة" : "Due-date schedule unavailable"}</p>
+                <p className="mt-1 text-slate-400">
+                  {isArabic
+                    ? "النظام الحالي يحفظ رصيد العقد المجمع فقط، ولا يحفظ تواريخ استحقاق الأقساط أو سجل كل دفعة؛ لذلك لا يتم اختراع مبالغ مستحقة أو متأخرة."
+                    : collections.schedule.reason + " Due and overdue amounts are intentionally not estimated."}
+                </p>
+              </div>
+            )}
           </>
         )}
       </section>
@@ -504,8 +554,8 @@ export default function Dashboard({
         <section className="app-surface app-section">
           <div className="app-section-heading flex-wrap">
             <div>
-              <h2 className="app-section-title">Sales trend</h2>
-              <p className="app-section-description">Daily revenue over the last seven days</p>
+              <h2 className="app-section-title">{isArabic ? "اتجاه المبيعات" : "Sales Trend"}</h2>
+              <p className="app-section-description">{isArabic ? "الإيرادات اليومية خلال آخر 7 أيام" : "Daily revenue over the last seven days"}</p>
             </div>
             {activeTrendPoint && (
               <div className="cb-trend-tip" role="status" aria-live="polite">
@@ -517,10 +567,10 @@ export default function Dashboard({
 
           {trend.length === 0 ? (
             <div className="app-empty-state">
-              {summaryLoading ? "Loading recent sales…" : "No sales recorded in the last seven days."}
+              {summaryLoading ? (isArabic ? "جارٍ تحميل المبيعات الأخيرة…" : "Loading recent sales…") : (isArabic ? "لا توجد مبيعات مسجلة خلال آخر 7 أيام." : "No sales recorded in the last seven days.")}
             </div>
           ) : (
-            <div className="app-trend-chart" role="group" aria-label="Daily sales revenue">
+            <div className="app-trend-chart" role="group" aria-label={isArabic ? "الإيرادات اليومية للمبيعات" : "Daily sales revenue"}>
               {trend.map((item) => {
                 const dayKey = String(item.day);
                 const value = num(item.revenue);
@@ -556,21 +606,21 @@ export default function Dashboard({
         <section className="app-surface app-section">
           <div className="app-section-heading">
             <div>
-              <h2 className="app-section-title">Low stock attention</h2>
-              <p className="app-section-description">Products requiring a stock check</p>
+              <h2 className="app-section-title">{isArabic ? "تنبيهات المخزون المنخفض" : "Low Stock Attention"}</h2>
+              <p className="app-section-description">{isArabic ? "منتجات تحتاج مراجعة الكمية" : "Products requiring a stock check"}</p>
             </div>
             <span className="text-sm font-bold text-amber-500">{metrics.lowStock}</span>
           </div>
 
           {visibleLowStock.length === 0 ? (
-            <div className="app-empty-state">No low-stock products found.</div>
+            <div className="app-empty-state">{isArabic ? "لا توجد منتجات منخفضة المخزون." : "No low-stock products found."}</div>
           ) : (
             <div>
               {visibleLowStock.map((item) => (
                 <div className="app-list-row" key={item.id}>
                   <div className="min-w-0">
                     <p className="app-list-primary truncate">{item.name}</p>
-                    <p className="app-list-secondary">Minimum: {num(item.min_quantity)}</p>
+                    <p className="app-list-secondary">{isArabic ? `الحد الأدنى: ${num(item.min_quantity)}` : `Minimum: ${num(item.min_quantity)}`}</p>
                   </div>
                   <span className="app-number text-amber-500 font-bold">{num(item.quantity)}</span>
                 </div>
@@ -585,30 +635,30 @@ export default function Dashboard({
           <div className="app-section p-4 pb-2">
             <div className="app-section-heading mb-0">
               <div>
-                <h2 className="app-section-title">Recent sales</h2>
-                <p className="app-section-description">Latest recorded transactions</p>
+                <h2 className="app-section-title">{isArabic ? "أحدث المبيعات" : "Recent Sales"}</h2>
+                <p className="app-section-description">{isArabic ? "آخر المعاملات المسجلة" : "Latest recorded transactions"}</p>
               </div>
             </div>
           </div>
           {recentSales.length === 0 ? (
-            <div className="app-empty-state">No sales to display yet.</div>
+            <div className="app-empty-state">{isArabic ? "لا توجد مبيعات للعرض بعد." : "No sales to display yet."}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="app-data-table min-w-[620px]">
                 <thead>
                   <tr>
-                    <th>Product</th>
-                    <th>Customer</th>
-                    <th>Qty</th>
-                    <th>Total</th>
-                    <th>Date</th>
+                    <th>{isArabic ? "المنتج" : "Product"}</th>
+                    <th>{isArabic ? "العميل" : "Customer"}</th>
+                    <th>{isArabic ? "الكمية" : "Qty"}</th>
+                    <th>{isArabic ? "الإجمالي" : "Total"}</th>
+                    <th>{isArabic ? "التاريخ" : "Date"}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {recentSales.map((item) => (
                     <tr key={item.id}>
                       <td className="font-semibold">{item.product_name || "—"}</td>
-                      <td>{item.customer_name || "Cash"}</td>
+                      <td>{item.customer_name || (isArabic ? "نقدي" : "Cash")}</td>
                       <td className="app-number">{num(item.quantity)}</td>
                       <td className="app-number font-semibold">{money(item.total)}</td>
                       <td className="whitespace-nowrap">{formatDate(item.created_at)}</td>
@@ -623,13 +673,13 @@ export default function Dashboard({
         <section className="app-surface app-section">
           <div className="app-section-heading">
             <div>
-              <h2 className="app-section-title">Top products</h2>
-              <p className="app-section-description">Ranked by units sold</p>
+              <h2 className="app-section-title">{isArabic ? "أفضل المنتجات" : "Top Products"}</h2>
+              <p className="app-section-description">{isArabic ? "الأكثر مبيعًا حسب الوحدات" : "Ranked by units sold"}</p>
             </div>
           </div>
 
           {visibleTopProducts.length === 0 ? (
-            <div className="app-empty-state">Sales data will appear here.</div>
+            <div className="app-empty-state">{isArabic ? "ستظهر بيانات المبيعات هنا." : "Sales data will appear here."}</div>
           ) : (
             <div>
               {visibleTopProducts.map((item, index) => (
@@ -639,8 +689,8 @@ export default function Dashboard({
                       {index + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="app-list-primary truncate">{item.product_name || item.name || "Unknown"}</p>
-                      <p className="app-list-secondary">{num(item.qty)} units sold</p>
+                      <p className="app-list-primary truncate">{item.product_name || item.name || (isArabic ? "غير معروف" : "Unknown")}</p>
+                      <p className="app-list-secondary">{isArabic ? `${num(item.qty)} وحدة مباعة` : `${num(item.qty)} units sold`}</p>
                     </div>
                   </div>
                   {canViewProfit && <span className="app-number text-sm">{money(item.revenue)}</span>}

@@ -410,8 +410,20 @@ export default function AccountingWorkspace({ user, language = "ar", branchId = 
                     <tr key={acc.id}>
                       <td className="app-number font-semibold">{acc.code}</td>
                       <td>{isArabic ? acc.name_ar : acc.name_en}</td>
-                      <td>{acc.account_type}</td>
-                      <td>{acc.normal_balance}</td>
+                      <td>
+                        <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold capitalize">
+                          {acc.account_type}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                          String(acc.normal_balance).toLowerCase() === "debit"
+                            ? "bg-sky-500/15 text-sky-400"
+                            : "bg-emerald-500/15 text-emerald-400"
+                        }`}>
+                          {acc.normal_balance}
+                        </span>
+                      </td>
                       <td>{Number(acc.is_active) === 1 ? (isArabic ? "نشط" : "Active") : (isArabic ? "موقوف" : "Inactive")}</td>
                       {canWrite && (
                         <td>

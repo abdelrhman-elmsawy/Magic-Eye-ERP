@@ -164,6 +164,9 @@ export function connectSocket(token, branchId) {
      EVENTS
   ===================================== */
 
+  let hasConnectedOnce = false;
+  let lostConnection = false;
+
   socket.on(
     "connect",
     () => {
@@ -173,10 +176,15 @@ export function connectSocket(token, branchId) {
         socket.id
       );
 
-      toast(
-        "Connected to server",
-        "success"
-      );
+      if (hasConnectedOnce && lostConnection) {
+        toast(
+          "Connected to server",
+          "success"
+        );
+      }
+
+      hasConnectedOnce = true;
+      lostConnection = false;
     }
   );
 
@@ -195,6 +203,7 @@ export function connectSocket(token, branchId) {
         reason !==
         "io client disconnect"
       ) {
+        lostConnection = true;
         toast(
           "Connection lost",
           "warning"

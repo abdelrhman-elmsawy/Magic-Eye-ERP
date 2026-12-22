@@ -222,7 +222,11 @@ export default function WarehouseManagement({ user, products = [], language = "a
           <section className="app-surface app-section">
             <h2 className="app-section-title mb-3">{isArabic ? "أرصدة المخزن المحدد" : "Selected warehouse stock"}</h2>
             {whStock.length === 0 ? (
-              <div className="app-empty-state">{isArabic ? "لا توجد أرصدة مسجلة في هذا المخزن." : "No stock balances recorded in this warehouse."}</div>
+              <div className="app-empty-state">
+                {warehouses.length === 0
+                  ? (isArabic ? "لا توجد مخازن بعد — استخدم النموذج أعلاه لإنشاء أول مخزن." : "No warehouses yet — use the form above to create your first warehouse.")
+                  : (isArabic ? "لا توجد أرصدة مسجلة في هذا المخزن." : "No stock balances recorded in this warehouse.")}
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="app-data-table min-w-[560px]">

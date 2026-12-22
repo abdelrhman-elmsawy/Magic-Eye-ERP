@@ -2,289 +2,129 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
-  memo
+  useState
 } from "react";
 
 import {
   Bell,
   Moon,
   Sun,
-  Wallet,
-  Boxes,
-  Users,
-  AlertTriangle,
-  Clock3,
   Languages,
   Sparkles,
-  TrendingUp,
-  Activity,
-  CheckCircle2,
+  Menu,
+  X,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  LogOut
 } from "lucide-react";
 import { logoOrDefault } from "../utils/branding";
 import GlobalSearch from "./GlobalSearch";
+import BranchSelector from "./BranchSelector";
 import { useNavigate } from "react-router-dom";
 import { canAccess } from "../utils/permissions";
 import { resolveAlertDestination } from "../../shared/alertNavigation.mjs";
 
-const Stat = memo(function Stat({
-  icon,
-  value,
-  label
-}) {
-  return (
-    <div className="app-mini-stat">
-      <div className="flex items-center gap-3">
-        <div>{icon}</div>
-
-        <div className="min-w-0">
-          <div className="app-mini-stat__value font-bold truncate">
-            {value}
-          </div>
-
-          <div className="app-mini-stat__label text-xs truncate">
-            {label}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-});
-
-const LiveClock =
-  memo(function LiveClock({ language = "en" }) {
-    const [now, setNow] =
-      useState(
-        new Date()
-      );
-
-    useEffect(() => {
-      const t =
-        setInterval(
-          () =>
-            setNow(
-              new Date()
-            ),
-          1000
-        );
-
-      return () =>
-        clearInterval(
-          t
-        );
-    }, []);
-
-    return (
-      <Stat
-        icon={
-          <Clock3 size={16} />
-        }
-        value={now.toLocaleTimeString(language === "ar" ? "ar-EG" : "en-US")}
-        label={now.toLocaleDateString(language === "ar" ? "ar-EG" : "en-US")}
-      />
-    );
-  });
-
 export default function Topbar({
   user,
-  revenue = 0,
   products = [],
   installments = [],
-  users = [],
   theme = "dark",
   setTheme,
   language = "en",
   setLanguage,
+  branches = [],
+  selectedBranchId = null,
+  onBranchChange,
+  canSwitchBranches = false,
+  connected = true,
+  refreshing = false,
+  onRefresh,
+  onToggleMenu,
+  menuOpen = false,
+  menuButtonRef,
   onPreferences,
+  onLogout,
   onSelectSearchResult
 }) {
   const navigate = useNavigate();
-  const [company, setCompany] =
-    useState(
-      "Magic Eye Store"
-    );
+  const isArabic = language === "ar";
+  const [company, setCompany] = useState("Magic Eye Store");
+  const [logo, setLogo] = useState(logoOrDefault());
+  const [showAlerts, setShowAlerts] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
 
-  const [logo, setLogo] =
-    useState(logoOrDefault());
-
-  const [showAlerts, setShowAlerts] =
-    useState(false);
-
-  const [showUserMenu, setShowUserMenu] =
-    useState(false);
-
-  const alertsRef =
-    useRef(null);
-
-  const userRef =
-    useRef(null);
-
-  /* ========================= */
+  const alertsRef = useRef(null);
+  const userRef = useRef(null);
 
   useEffect(() => {
     try {
-      const s =
-        JSON.parse(
-          localStorage.getItem(
-            "app_settings"
-          ) || "{}"
-        );
-
-      setCompany(
-        s.company_name ||
-          s.companyName ||
-          "Magic Eye Store"
-      );
-
-      setLogo(
-        logoOrDefault(s.logo)
-      );
+      const s = JSON.parse(localStorage.getItem("app_settings") || "{}");
+      setCompany(s.company_name || s.companyName || "Magic Eye Store");
+      setLogo(logoOrDefault(s.logo));
     } catch {}
   }, []);
 
   useEffect(() => {
     function closeAll(e) {
-      if (
-        alertsRef.current &&
-        !alertsRef.current.contains(
-          e.target
-        )
-      ) {
-        setShowAlerts(
-          false
-        );
+      if (alertsRef.current && !alertsRef.current.contains(e.target)) {
+        setShowAlerts(false);
       }
-
-      if (
-        userRef.current &&
-        !userRef.current.contains(
-          e.target
-        )
-      ) {
-        setShowUserMenu(
-          false
-        );
+      if (userRef.current && !userRef.current.contains(e.target)) {
+        setShowUserMenu(false);
       }
-
     }
 
     function key(e) {
-      if (
-        e.key ===
-        "Escape"
-      ) {
-        setShowAlerts(
-          false
-        );
-        setShowUserMenu(
-          false
-        );
+      if (e.key === "Escape") {
+        setShowAlerts(false);
+        setShowUserMenu(false);
       }
     }
 
-    document.addEventListener(
-      "mousedown",
-      closeAll
-    );
-
-    document.addEventListener(
-      "keydown",
-      key
-    );
-
+    document.addEventListener("mousedown", closeAll);
+    document.addEventListener("keydown", key);
     return () => {
-      document.removeEventListener(
-        "mousedown",
-        closeAll
-      );
-
-      document.removeEventListener(
-        "keydown",
-        key
-      );
+      document.removeEventListener("mousedown", closeAll);
+      document.removeEventListener("keydown", key);
     };
   }, []);
 
-  /* ========================= */
+  const lowStock = useMemo(
+    () =>
+      products.filter(
+        (x) => Number(x.quantity || 0) <= Number(x.min_quantity || 3)
+      ),
+    [products]
+  );
 
-  const lowStock =
-    useMemo(
-      () =>
-        products.filter(
-          (x) =>
-            Number(
-              x.quantity || 0
-            ) <=
-            Number(
-              x.min_quantity || 3
-            )
-        ),
-      [products]
-    );
+  const activeInstallments = useMemo(
+    () => installments.filter((x) => Number(x.remaining || 0) > 0),
+    [installments]
+  );
 
-  const activeInstallments =
-    useMemo(
-      () =>
-        installments.filter(
-          (x) =>
-            Number(
-              x.remaining || 0
-            ) > 0
-        ),
-      [installments]
-    );
+  const alerts = useMemo(
+    () => [
+      ...lowStock.map((x) => ({
+        id: `stock-${x.id}`,
+        type: "stock",
+        title: isArabic ? "مخزون منخفض" : "Low Stock",
+        text: x.name,
+        searchQuery: x.name
+      })),
+      ...activeInstallments.slice(0, 5).map((x) => ({
+        id: `installment-${x.id}`,
+        type: "finance",
+        title: isArabic ? "قسط مستحق" : "Pending Installment",
+        text: x.customer_name,
+        searchQuery: x.customer_name
+      }))
+    ],
+    [lowStock, activeInstallments, isArabic]
+  );
 
-  const alerts =
-    useMemo(
-      () => [
-        ...lowStock.map(
-          (x) => ({
-            id: `stock-${x.id}`,
-            type: "stock",
-            title:
-              "Low Stock",
-            text:
-              x.name,
-            searchQuery: x.name
-          })
-        ),
-        ...activeInstallments
-          .slice(0, 5)
-          .map((x) => ({
-            id: `installment-${x.id}`,
-            type: "finance",
-            title:
-              "Pending Installment",
-            text:
-              x.customer_name,
-            searchQuery: x.customer_name
-          }))
-      ],
-      [
-        lowStock,
-        activeInstallments
-      ]
-    );
-
-  function money(v) {
-    return (
-      Number(
-        v || 0
-      ).toLocaleString() +
-      " EGP"
-    );
-  }
-
-  const initials =
-    (
-      user?.username ||
-      "U"
-    )
-      .charAt(0)
-      .toUpperCase();
-
-  const unread =
-    alerts.length;
+  const initials = (user?.username || "U").charAt(0).toUpperCase();
+  const unread = alerts.length;
 
   function openAlert(alert) {
     const destination = resolveAlertDestination(alert);
@@ -297,287 +137,223 @@ export default function Topbar({
   }
 
   return (
-    <div className="app-topbar space-y-4 relative">
+    <header className="app-topbar app-surface app-topbar-compact relative z-30">
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
 
-      {/* HEADER */}
+        {/* START: Mobile menu + Welcome + Branch + Connection */}
+        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={onToggleMenu}
+            aria-label={isArabic ? (menuOpen ? "إغلاق القائمة" : "فتح القائمة") : (menuOpen ? "Close navigation" : "Open navigation")}
+            aria-expanded={menuOpen}
+            aria-controls="app-sidebar-nav"
+            className="lg:hidden app-icon-btn"
+          >
+            {menuOpen ? <X size={17} /> : <Menu size={17} />}
+          </button>
 
-      <div className="app-surface app-topbar-card">
-        <div className="grid xl:grid-cols-3 gap-4 items-center">
+          <img
+            src={logoOrDefault(logo)}
+            alt={company}
+            className="hidden sm:block w-9 h-9 rounded-xl object-cover shrink-0"
+          />
 
-          {/* LEFT */}
-
-          <div className="flex items-center gap-3 min-w-0">
-
-            {logo ? (
-              <img
-                src={logoOrDefault(logo)}
-                alt="logo"
-                className="w-12 h-12 rounded-2xl object-cover"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-2xl bg-indigo-600 grid place-items-center font-bold">
-                M
-              </div>
-            )}
-
-            <div className="min-w-0">
-              <p className="text-sm text-slate-400">
-                {language === "ar" ? "مرحبًا بعودتك" : "Welcome back"}
-              </p>
-
-              <h2 className="font-bold text-lg truncate">
-                {user?.username}
-              </h2>
-
-              <p className="text-xs text-slate-500 truncate">
-                {company}
-              </p>
+          <div className="min-w-0 hidden md:block">
+            <div className="app-topbar-title truncate font-bold text-sm leading-tight">
+              {isArabic ? `مرحبًا، ${user?.username || ""}` : `Hi, ${user?.username || ""}`}
             </div>
-
+            <div className="app-topbar-sub truncate text-[11px] leading-tight">
+              {company}
+            </div>
           </div>
 
-          {/* GLOBAL SEARCH */}
+          {branches.length > 0 && (
+            <div className="app-branch-pill hidden sm:flex items-center gap-1.5 rounded-xl px-2.5 h-9 shrink-0">
+              <span className="text-[11px] app-topbar-sub whitespace-nowrap">
+                {isArabic ? "الفرع" : "Branch"}
+              </span>
+              <BranchSelector
+                branches={branches}
+                value={selectedBranchId}
+                onChange={onBranchChange}
+                disabled={!canSwitchBranches || branches.length < 2}
+                language={language}
+              />
+            </div>
+          )}
 
+          <div
+            className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-semibold shrink-0 whitespace-nowrap ${
+              connected
+                ? "app-status-online"
+                : "app-status-offline"
+            }`}
+            title={connected ? (isArabic ? "الخادم متصل" : "Server connected") : (isArabic ? "انقطع الاتصال" : "Disconnected")}
+          >
+            {connected ? <Wifi size={13} /> : <WifiOff size={13} />}
+            <span className="hidden xl:inline">{isArabic ? (connected ? "متصل" : "غير متصل") : (connected ? "Online" : "Offline")}</span>
+          </div>
+
+          {refreshing && (
+            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] app-topbar-sub whitespace-nowrap">
+              <RefreshCw size={12} className="animate-spin" />
+              {isArabic ? "مزامنة..." : "Syncing..."}
+            </span>
+          )}
+        </div>
+
+        {/* CENTER: Global Search */}
+        <div className="flex-1 min-w-[180px] max-w-md order-3 lg:order-2 w-full lg:w-auto">
           <GlobalSearch
             language={language}
             onSelect={onSelectSearchResult}
           />
+        </div>
 
-          {/* RIGHT */}
-
-          <div className="flex justify-end gap-2">
-
+        {/* END: Quick Actions */}
+        <div className="flex items-center gap-1.5 shrink-0 order-2 lg:order-3">
+          {onRefresh && (
             <button
-              onClick={() =>
-                setTheme?.(
-                  theme ===
-                    "dark"
-                    ? "light"
-                    : "dark"
-                )
-              }
               type="button"
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
+              onClick={onRefresh}
+              aria-label={isArabic ? "تحديث البيانات" : "Refresh data"}
+              title={isArabic ? "تحديث البيانات" : "Refresh data"}
+              className="app-icon-btn"
             >
-              {theme ===
-              "dark" ? (
-                <Sun size={18} className="shrink-0" />
-              ) : (
-                <Moon size={18} className="shrink-0" />
+              <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+            </button>
+          )}
+
+          <button
+            onClick={() => setTheme?.(theme === "dark" ? "light" : "dark")}
+            type="button"
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="app-icon-btn"
+          >
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+
+          <button
+            onClick={() => setLanguage?.(language === "ar" ? "en" : "ar")}
+            type="button"
+            aria-label={isArabic ? "Switch to English" : "التبديل إلى العربية"}
+            title={isArabic ? "Switch to English" : "التبديل إلى العربية"}
+            className="app-icon-btn"
+          >
+            <Languages size={16} />
+          </button>
+
+          {/* ALERTS */}
+          <div ref={alertsRef} className="relative">
+            <button
+              onClick={() => setShowAlerts(!showAlerts)}
+              type="button"
+              aria-label={isArabic ? "الإشعارات" : "Notifications"}
+              aria-expanded={showAlerts}
+              className="app-icon-btn relative"
+            >
+              <Bell size={16} />
+              {unread > 0 && (
+                <span className="absolute -top-1 -end-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold grid place-items-center">
+                  {unread}
+                </span>
               )}
             </button>
 
-            <button
-              onClick={() => setLanguage?.(language === "ar" ? "en" : "ar")}
-              type="button"
-              aria-label={language === "ar" ? "Switch to English" : "التبديل إلى العربية"}
-              title={language === "ar" ? "Switch to English" : "التبديل إلى العربية"}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
-            >
-              <Languages size={18} className="shrink-0" />
-            </button>
-
-            {/* ALERTS */}
-
-            <div
-              ref={
-                alertsRef
-              }
-              className="relative"
-            >
-              <button
-                onClick={() =>
-                  setShowAlerts(
-                    !showAlerts
-                  )
-                }
-                type="button"
-                aria-label="Notifications"
-                aria-expanded={showAlerts}
-                className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5"
-              >
-                <Bell size={18} className="shrink-0" />
-
-                {unread >
-                  0 && (
-                  <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-[10px] grid place-items-center">
-                    {unread}
-                  </span>
-                )}
-              </button>
-
-              {showAlerts && (
-                <div className="absolute right-0 top-14 w-80 rounded-3xl border border-white/10 bg-slate-900 p-3 z-50">
-
-                  <div className="font-semibold mb-3">
-                    Notifications
-                  </div>
-
-                  <div className="space-y-2 max-h-80 overflow-auto">
-
-                    {alerts.length ? (
-                      alerts.map((a, i) => {
-                        const destination = resolveAlertDestination(a);
-                        const canOpen = Boolean(
-                          destination && canAccess(user?.role, destination.route)
-                        );
-
-                        return (
-                          <div
-                            key={a.id || i}
-                            className="rounded-2xl bg-white/5 p-3"
-                          >
-                            <div className="font-medium text-sm">{a.title}</div>
-                            <div className="text-xs text-slate-400 mt-1">{a.text}</div>
-                            {canOpen && (
-                              <button
-                                type="button"
-                                onClick={() => openAlert(a)}
-                                className="mt-2 text-xs font-semibold text-indigo-300 hover:text-indigo-200"
-                              >
-                                {language === "ar" ? "فتح السجل" : "Open record"}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="text-sm text-slate-400">
-                        No alerts
-                      </div>
-                    )}
-
-                  </div>
-
+            {showAlerts && (
+              <div className="app-popover absolute end-0 top-11 w-80 rounded-2xl p-3 z-50">
+                <div className="font-semibold text-sm mb-2.5">
+                  {isArabic ? "الإشعارات" : "Notifications"}
                 </div>
-              )}
-            </div>
 
-            {/* USER */}
+                <div className="space-y-2 max-h-72 overflow-auto">
+                  {alerts.length ? (
+                    alerts.map((a, i) => {
+                      const destination = resolveAlertDestination(a);
+                      const canOpen = Boolean(
+                        destination && canAccess(user?.role, destination.route)
+                      );
 
-            <div
-              ref={userRef}
-              className="relative"
-            >
-              <button
-                onClick={() =>
-                  setShowUserMenu(
-                    !showUserMenu
-                  )
-                }
-                className="w-11 h-11 rounded-2xl bg-indigo-600 text-white font-bold"
-              >
-                {initials}
-              </button>
-
-              {showUserMenu && (
-                <div className="absolute right-0 top-14 w-64 rounded-3xl border border-white/10 bg-slate-900 p-3 z-50">
-
-                  <div className="font-semibold">
-                    {user?.username}
-                  </div>
-
-                  <div className="text-xs text-slate-400">
-                    {user?.role}
-                  </div>
-
-                  <div className="mt-3 space-y-1">
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onPreferences) onPreferences();
-                        else navigate("/preferences");
-                        setShowUserMenu(false);
-                      }}
-                      className="w-full px-3 py-2 rounded-xl hover:bg-white/5 text-sm flex gap-2"
-                    >
-                      <Sparkles size={15} />
-                      {language === "ar" ? "تفضيلاتي" : "Personal preferences"}
-                    </button>
-
-                  </div>
-
+                      return (
+                        <div key={a.id || i} className="app-popover-item rounded-xl p-2.5">
+                          <div className="font-medium text-xs">{a.title}</div>
+                          <div className="text-xs app-topbar-sub mt-0.5 truncate">{a.text}</div>
+                          {canOpen && (
+                            <button
+                              type="button"
+                              onClick={() => openAlert(a)}
+                              className="mt-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+                            >
+                              {isArabic ? "فتح السجل" : "Open record"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="text-xs app-topbar-sub py-4 text-center">
+                      {isArabic ? "لا توجد تنبيهات" : "No alerts"}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-
+              </div>
+            )}
           </div>
 
-        </div>
-      </div>
+          {/* USER MENU */}
+          <div ref={userRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              aria-label={isArabic ? "قائمة المستخدم" : "User menu"}
+              aria-expanded={showUserMenu}
+              className="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shrink-0 hover:bg-indigo-500"
+            >
+              {initials}
+            </button>
 
-      {/* STATS */}
+            {showUserMenu && (
+              <div className="app-popover absolute end-0 top-11 w-56 rounded-2xl p-2.5 z-50">
+                <div className="px-2 py-1.5 border-b border-white/10 mb-1.5">
+                  <div className="font-semibold text-sm truncate">{user?.username}</div>
+                  <div className="text-xs app-topbar-sub capitalize">{user?.role}</div>
+                </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onPreferences) onPreferences();
+                    else navigate("/preferences");
+                    setShowUserMenu(false);
+                  }}
+                  className="app-popover-action w-full px-2.5 py-2 rounded-xl text-sm flex items-center gap-2 text-start"
+                >
+                  <Sparkles size={15} />
+                  {isArabic ? "تفضيلاتي" : "Personal preferences"}
+                </button>
 
-        <Stat
-          icon={
-            <Wallet size={16} />
-          }
-          value={money(
-            revenue
-          )}
-          label="Revenue"
-        />
-
-        <Stat
-          icon={
-            <Boxes size={16} />
-          }
-          value={
-            products.length
-          }
-          label="Products"
-        />
-
-        <Stat
-          icon={
-            <Users size={16} />
-          }
-          value={
-            users.length
-          }
-          label="Users"
-        />
-
-        <Stat
-          icon={
-            <AlertTriangle size={16} />
-          }
-          value={
-            lowStock.length
-          }
-          label="Low Stock"
-        />
-
-        <LiveClock language={language} />
-
-      </div>
-
-      {/* STATUS */}
-
-      <div className="grid md:grid-cols-3 gap-3">
-
-        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm flex items-center gap-2">
-          <CheckCircle2 size={16} />
-          {language === "ar" ? "النظام يعمل جيدًا" : "System Healthy"}
-        </div>
-
-        <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/10 px-4 py-3 text-sm flex items-center gap-2">
-          <TrendingUp size={16} />
-          {language === "ar" ? "النشاط التجاري ينمو" : "Business Growing"}
-        </div>
-
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm flex items-center gap-2">
-          <Activity size={16} />
-          {language === "ar" ? `${activeInstallments.length} أقساط نشطة` : `${activeInstallments.length} Active Installments`}
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      onLogout();
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl text-sm flex items-center gap-2 text-start text-red-400 hover:bg-red-500/10 mt-1"
+                  >
+                    <LogOut size={15} />
+                    {isArabic ? "تسجيل الخروج" : "Logout"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
       </div>
-
-    </div>
+    </header>
   );
 }

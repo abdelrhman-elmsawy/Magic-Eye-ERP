@@ -449,13 +449,13 @@ export default function Reports({
 
           </div>
 
-          <div className="h-64 flex items-end gap-3">
-
-            {bars.map(
-              (
-                item,
-                i
-              ) => (
+          {bars.every((item) => Number(item.total || 0) === 0) ? (
+            <div className="h-64 flex items-center justify-center rounded-2xl border border-dashed border-white/10 text-sm text-slate-400">
+              No sales data for this period
+            </div>
+          ) : (
+            <div className="h-64 flex items-end gap-3">
+              {bars.map((item, i) => (
                 <div
                   key={i}
                   className="flex-1 flex flex-col justify-end items-center gap-2"
@@ -470,10 +470,9 @@ export default function Reports({
                     {item.date.slice(5)}
                   </span>
                 </div>
-              )
-            )}
-
-          </div>
+              ))}
+            </div>
+          )}
 
         </div>
 

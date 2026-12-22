@@ -24,7 +24,6 @@ import {
   Sparkles,
   SlidersHorizontal,
   Crown,
-  CheckCircle2,
   BookOpen,
   FileText,
   Warehouse,
@@ -149,6 +148,55 @@ function getFirstAllowed(role) {
   );
 }
 
+const MENU_GROUPS = [
+  {
+    key: "core",
+    label: "Core",
+    labelAr: "الأساسية",
+    items: ["dashboard", "sales", "products", "customers"]
+  },
+  {
+    key: "operations",
+    label: "Operations",
+    labelAr: "العمليات",
+    items: ["purchases", "suppliers", "warehouses", "manufacturing", "documents"]
+  },
+  {
+    key: "finance",
+    label: "Finance",
+    labelAr: "المالية",
+    items: ["installments", "accounting", "finance-ops", "reports"]
+  },
+  {
+    key: "system",
+    label: "System",
+    labelAr: "النظام",
+    items: ["branches", "users", "alerts", "preferences", "settings"]
+  }
+];
+
+const AR_MENU_LABELS = {
+  Dashboard: "لوحة التحكم",
+  Products: "المنتجات",
+  Branches: "الفروع",
+  Sell: "بيع",
+  Sales: "المبيعات",
+  Purchases: "المشتريات",
+  Customers: "العملاء",
+  Suppliers: "الموردون",
+  Installments: "الأقساط",
+  Users: "المستخدمون",
+  Alerts: "التنبيهات",
+  Reports: "التقارير",
+  Accounting: "المحاسبة",
+  Documents: "المستندات",
+  Warehouses: "المخازن",
+  "Finance Ops": "الأصول والشيكات",
+  Manufacturing: "التصنيع",
+  Settings: "الإعدادات",
+  Preferences: "تفضيلاتي"
+};
+
 /* =====================================
    ITEM
 ===================================== */
@@ -160,31 +208,21 @@ const Item = memo(function Item({
   setPage,
   language = "en"
 }) {
+  const displayLabel = language === "ar" ? (AR_MENU_LABELS[item.label] || item.label) : item.label;
   return (
     <button
-      onClick={() =>
-        setPage(item.key)
-      }
-      title={
-        collapsed
-          ? item.label
-          : ""
-      }
+      type="button"
+      onClick={() => setPage(item.key)}
+      title={collapsed ? displayLabel : ""}
       aria-current={active ? "page" : undefined}
       className={`app-sidebar-item ${active ? "is-active" : ""}`}
     >
-      {item.icon}
+      <span className="shrink-0 flex items-center justify-center">{item.icon}</span>
 
       {!collapsed && (
-        <>
-          <span className="flex-1 text-left truncate font-medium">
-            {language === "ar" ? ({Dashboard:"لوحة التحكم",Products:"المنتجات",Branches:"الفروع",Sell:"بيع",Sales:"المبيعات",Purchases:"المشتريات",Customers:"العملاء",Suppliers:"الموردون",Installments:"الأقساط",Users:"المستخدمون",Alerts:"التنبيهات",Reports:"التقارير",Accounting:"المحاسبة",Documents:"المستندات",Warehouses:"المخازن","Finance Ops":"الأصول والشيكات",Manufacturing:"التصنيع",Settings:"الإعدادات",Preferences:"تفضيلاتي"}[item.label] || item.label) : item.label}
-          </span>
-
-          {active && (
-            <CheckCircle2 size={15} />
-          )}
-        </>
+        <span className="flex-1 text-start truncate font-medium text-[13.5px]">
+          {displayLabel}
+        </span>
       )}
     </button>
   );
@@ -367,15 +405,23 @@ export default function Sidebar({
   }
 
   const sidebarClass = `
-    app-sidebar-panel fixed lg:static z-50 top-0 h-screen
-    flex flex-col transition-all duration-300
-    ${collapsed ? "w-[92px]" : "w-[290px]"}
+    app-sidebar-panel fixed lg:static z-50 top-0 h-screen shrink-0
+    flex flex-col overflow-hidden transition-all duration-300
+    ${collapsed ? "w-[82px]" : "w-[258px]"}
     ${
       mobileOpen
         ? "translate-x-0 visible"
-        : "-translate-x-full invisible lg:translate-x-0 lg:visible"
+        : "max-lg:invisible max-lg:pointer-events-none lg:visible lg:translate-x-0 sidebar-closed-mobile"
     }
   `;
+
+  const groupedMenus = useMemo(() => {
+    const byKey = new Map(menus.map((m) => [m.key, m]));
+    return MENU_GROUPS.map((group) => ({
+      ...group,
+      rows: group.items.map((k) => byKey.get(k)).filter(Boolean)
+    })).filter((g) => g.rows.length > 0);
+  }, [menus]);
 
   return (
     <>
@@ -394,35 +440,35 @@ export default function Sidebar({
 
         {/* HEADER */}
 
-        <div className="p-4 border-b border-white/10">
+        <div className="p-3.5 shrink-0 border-b border-white/10">
 
-          <div className={`flex items-center ${
+          <div className={`flex items-center gap-2 ${
             collapsed
               ? "justify-center"
               : "justify-between"
           }`}>
 
             {!collapsed && (
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
 
                 {logo ? (
                   <img
                     src={logoOrDefault(logo)}
                     alt="logo"
-                    className="w-11 h-11 rounded-2xl object-cover"
+                    className="w-9 h-9 rounded-xl object-cover shrink-0"
                   />
                 ) : (
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 grid place-items-center font-bold">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 grid place-items-center font-bold shrink-0">
                     M
                   </div>
                 )}
 
-                <div className="truncate">
-                  <h2 className="font-bold truncate">
+                <div className="min-w-0 truncate">
+                  <h2 className="font-bold text-sm truncate leading-tight">
                     {company}
                   </h2>
 
-                  <p className="text-xs text-slate-400">
+                  <p className="text-[11px] text-slate-400 truncate leading-tight mt-0.5">
                     {language === "ar" ? "نظام تخطيط موارد المؤسسة" : "ERP System"}
                   </p>
                 </div>
@@ -430,20 +476,18 @@ export default function Sidebar({
               </div>
             )}
 
-            <div className="flex gap-2">
+            <div className="flex gap-1.5 shrink-0">
 
               <button
-                onClick={() =>
-                  setCollapsed(
-                    !collapsed
-                  )
-                }
-                className="w-10 h-10 rounded-xl bg-white/5"
+                type="button"
+                onClick={() => setCollapsed(!collapsed)}
+                aria-label={language === "ar" ? (collapsed ? "توسيع القائمة" : "طي القائمة") : (collapsed ? "Expand sidebar" : "Collapse sidebar")}
+                className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center"
               >
                 {collapsed ? (
-                  <ChevronRight size={16} />
+                  language === "ar" ? <ChevronLeft size={15} /> : <ChevronRight size={15} />
                 ) : (
-                  <ChevronLeft size={16} />
+                  language === "ar" ? <ChevronRight size={15} /> : <ChevronLeft size={15} />
                 )}
               </button>
 
@@ -451,9 +495,9 @@ export default function Sidebar({
                 type="button"
                 onClick={() => onClose?.()}
                 aria-label={language === "ar" ? "إغلاق القائمة" : "Close navigation"}
-                className="lg:hidden w-10 h-10 rounded-xl bg-white/5"
+                className="lg:hidden w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center"
               >
-                <X size={16} />
+                <X size={15} />
               </button>
 
             </div>
@@ -465,40 +509,40 @@ export default function Sidebar({
         {/* USER */}
 
         {!collapsed && (
-          <div className="p-4">
+          <div className="px-3.5 pt-3 pb-2 shrink-0">
 
-            <div className="rounded-3xl bg-white/5 border border-white/10 p-4 flex gap-3">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-2.5 flex items-center gap-2.5">
 
-              <div className="w-11 h-11 rounded-2xl bg-indigo-600 grid place-items-center font-bold">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 grid place-items-center font-bold text-sm shrink-0">
                 {initials}
               </div>
 
               <div className="min-w-0">
 
-                <p className="font-semibold truncate">
+                <p className="font-semibold text-sm truncate leading-tight">
                   {user?.username}
                 </p>
 
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-center gap-1.5 mt-0.5">
 
                   {isOwner ? (
                     <>
-                      <Crown size={13} className="text-amber-400" />
-                      <span className="text-xs text-amber-400 uppercase">
+                      <Crown size={12} className="text-amber-400 shrink-0" />
+                      <span className="text-[11px] text-amber-400 uppercase font-semibold">
                         {language === "ar" ? "المالك" : "Owner"}
                       </span>
                     </>
                   ) : isAdmin ? (
                     <>
-                      <Shield size={13} className="text-indigo-300" />
-                      <span className="text-xs text-indigo-300 uppercase">
+                      <Shield size={12} className="text-indigo-300 shrink-0" />
+                      <span className="text-[11px] text-indigo-300 uppercase font-semibold">
                         {language === "ar" ? "مدير النظام" : "Admin"}
                       </span>
                     </>
                   ) : (
                     <>
-                      <Sparkles size={13} className="text-sky-400" />
-                      <span className="text-xs text-sky-400 uppercase">
+                      <Sparkles size={12} className="text-sky-400 shrink-0" />
+                      <span className="text-[11px] text-sky-400 uppercase font-semibold">
                         {language === "ar" && role.toLowerCase() === "staff" ? "موظف" : role}
                       </span>
                     </>
@@ -515,72 +559,61 @@ export default function Sidebar({
 
         {/* MENUS */}
 
-        <nav aria-label={language === "ar" ? "روابط التنقل" : "Navigation links"} className="flex-1 overflow-y-auto px-4 pb-4">
+        <nav aria-label={language === "ar" ? "روابط التنقل" : "Navigation links"} className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 pt-1 app-sidebar-nav">
 
-          {!collapsed && (
-            <p className="text-xs uppercase tracking-widest text-slate-500 px-2 mb-3">
-              {language === "ar" ? "التنقل" : "Navigation"}
-            </p>
-          )}
-
-          {menus.map(
-            (item) => (
-              <Item
-                key={item.key}
-                item={item}
-                active={
-                  page === item.key
-                }
-                collapsed={collapsed}
-                language={language}
-                setPage={(p) => {
-                  setPage(p);
-                  onMobileOpenChange(false);
-                }}
-              />
-            )
-          )}
+          {groupedMenus.map((group) => (
+            <div key={group.key} className="mb-3 last:mb-0">
+              {!collapsed && (
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400/80 px-2.5 mb-1">
+                  {language === "ar" ? group.labelAr : group.label}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {group.rows.map((item) => (
+                  <Item
+                    key={item.key}
+                    item={item}
+                    active={page === item.key}
+                    collapsed={collapsed}
+                    language={language}
+                    setPage={(p) => {
+                      setPage(p);
+                      onMobileOpenChange(false);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
 
         </nav>
 
         {/* FOOTER */}
 
-        <div className="p-4 border-t border-white/10">
+        <div className="p-3 shrink-0 border-t border-white/10">
 
           <button
+            type="button"
             onClick={handleLogout}
             disabled={busy}
-            className="w-full h-12 rounded-2xl bg-red-500/10 text-red-400 flex items-center justify-center gap-3"
+            className="w-full h-9 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 flex items-center justify-center gap-2 text-xs font-semibold"
           >
-            <LogOut size={18} />
+            <LogOut size={15} />
 
             {!collapsed && (
               <span>
                 {busy
                   ? "..."
-                  : "Logout"}
+                  : (language === "ar" ? "تسجيل الخروج" : "Logout")}
               </span>
             )}
 
           </button>
 
           {!collapsed && (
-            <>
-              <div className="mt-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 text-xs text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 size={13} />
-                {language === "ar" ? "النظام متصل" : "System Online"}
-              </div>
-
-              <p className="text-center text-xs text-slate-500 mt-3">
-                {language === "ar" ? "الإصدار" : "Version"} {APP_VERSION} {language === "ar" ? "المميز" : "Premium"}
-              </p>
-              <p className="text-center text-[10px] leading-4 text-slate-500 mt-2" dir="ltr">
-                © 2026 Abdelrhman Elmsawy
-              </p>
-              <p className="text-center text-[10px] leading-4 text-slate-500" dir={language === "ar" ? "rtl" : "ltr"}>
-                {language === "ar" ? "جميع الحقوق محفوظة" : "All rights reserved"}
-              </p>
-            </>
+            <p className="text-center text-[10px] leading-4 text-slate-400/80 mt-2" dir="ltr">
+              v{APP_VERSION} · © 2026 Abdelrhman Elmsawy
+            </p>
           )}
 
         </div>

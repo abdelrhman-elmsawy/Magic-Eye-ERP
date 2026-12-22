@@ -322,35 +322,24 @@ export default function SettingsPage({
             {t.logo}
           </label>
 
-          <label className="h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center gap-2 cursor-pointer">
-
-            <Upload size={16} />
-            Upload Logo
-
-            <input
-              hidden
-              type="file"
-              accept="image/*"
-              onChange={
-                handleLogo
-              }
-            />
-
-          </label>
-
-          {logo ? (
+          <div className="flex items-center gap-4">
             <img
-              src={logoOrDefault(logo)}
-              alt="logo"
-              className="w-20 h-20 rounded-2xl mt-3 object-cover"
+              src={logoOrDefault(logo || "")}
+              alt={logo ? "logo" : "Magic Eye default logo"}
+              className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-white/10"
             />
-          ) : (
-            <img
-              src={logoOrDefault("")}
-              alt="Magic Eye default logo"
-              className="w-20 h-20 rounded-2xl mt-3 object-cover"
-            />
-          )}
+
+            <label className="h-11 px-5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 inline-flex items-center justify-center gap-2 cursor-pointer text-sm font-medium shrink-0">
+              <Upload size={16} />
+              <span>{language === "ar" ? "رفع الشعار" : "Upload Logo"}</span>
+              <input
+                hidden
+                type="file"
+                accept="image/*"
+                onChange={handleLogo}
+              />
+            </label>
+          </div>
 
         </div>
 

@@ -176,7 +176,7 @@ export default function GlobalSearch({ language = "en", onSelect }) {
   return (
     <div ref={containerRef} className="relative min-w-0">
       <div className="relative">
-        <Search size={16} className={`absolute ${isArabic ? "right-3" : "left-3"} top-3.5 text-slate-400 pointer-events-none`} />
+        <Search size={15} className={`absolute ${isArabic ? "right-3" : "left-3"} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
         <input
           ref={inputRef}
           value={query}
@@ -186,7 +186,7 @@ export default function GlobalSearch({ language = "en", onSelect }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder={isArabic ? "ابحث في المنتجات والعملاء والمبيعات..." : "Search products, customers, sales..."}
+          placeholder={isArabic ? "ابحث في المنتجات والعملاء..." : "Search products, customers..."}
           aria-label={isArabic ? "بحث شامل" : "Global search"}
           aria-autocomplete="list"
           aria-controls="global-search-results"
@@ -195,9 +195,9 @@ export default function GlobalSearch({ language = "en", onSelect }) {
           aria-activedescendant={results[activeIndex]?.id}
           role="combobox"
           autoComplete="off"
-          className={`w-full h-11 rounded-2xl bg-slate-900 border border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 ${isArabic ? "pr-10 pl-4 text-right" : "pl-10 pr-10 text-left"}`}
+          className={`app-search-input w-full h-9 rounded-xl text-sm focus:outline-none ${isArabic ? "pr-9 pl-16 text-right" : "pl-9 pr-16 text-left"}`}
         />
-        {query && (
+        {query ? (
           <button
             type="button"
             onClick={() => {
@@ -207,10 +207,18 @@ export default function GlobalSearch({ language = "en", onSelect }) {
               inputRef.current?.focus();
             }}
             aria-label={isArabic ? "مسح البحث" : "Clear search"}
-            className={`absolute ${isArabic ? "left-3" : "right-3"} top-3 text-slate-400 hover:text-white`}
+            className={`absolute ${isArabic ? "left-2.5" : "right-2.5"} top-1/2 -translate-y-1/2 text-slate-400 hover:text-current`}
           >
-            <X size={15} />
+            <X size={14} />
           </button>
+        ) : (
+          <kbd
+            dir="ltr"
+            aria-hidden="true"
+            className={`app-kbd-hint hidden sm:inline-flex items-center absolute ${isArabic ? "left-2" : "right-2"} top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold pointer-events-none`}
+          >
+            Ctrl+K
+          </kbd>
         )}
       </div>
 
@@ -219,10 +227,10 @@ export default function GlobalSearch({ language = "en", onSelect }) {
           id="global-search-results"
           role="listbox"
           aria-label={isArabic ? "نتائج البحث" : "Search results"}
-          className="absolute z-[80] top-12 left-0 right-0 max-h-[min(70vh,440px)] overflow-y-auto rounded-2xl border border-white/10 bg-slate-900 p-2 shadow-2xl"
+          className="app-popover absolute z-[80] top-11 left-0 right-0 max-h-[min(70vh,440px)] overflow-y-auto rounded-2xl p-2 shadow-2xl"
         >
           {loading ? (
-            <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-slate-400">
+            <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm app-topbar-sub">
               <LoaderCircle size={16} className="animate-spin" />
               {isArabic ? "جارٍ البحث..." : "Searching..."}
             </div>
@@ -243,37 +251,30 @@ export default function GlobalSearch({ language = "en", onSelect }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="font-medium text-sm truncate">{result.title}</span>
-                      <span className="shrink-0 rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-400">
+                      <span className="shrink-0 rounded-lg bg-white/5 px-2 py-0.5 text-[10px] app-topbar-sub">
                         {isArabic ? result.labelAr : result.label}
                       </span>
                     </span>
                     {result.detail && (
-                      <span className="block mt-1 text-xs text-slate-400 truncate">{result.detail}</span>
+                      <span className="block mt-0.5 text-xs app-topbar-sub truncate">{result.detail}</span>
                     )}
                   </span>
-                  <ChevronRight size={15} className={`shrink-0 text-slate-500 ${isArabic ? "-scale-x-100" : ""}`} />
+                  <ChevronRight size={15} className={`shrink-0 opacity-60 ${isArabic ? "-scale-x-100" : ""}`} />
                 </button>
               ))}
             </div>
           ) : (
             <div className="px-3 py-6 text-center">
-              <p className="text-sm text-slate-300">{isArabic ? "لا توجد نتائج" : "No results found"}</p>
-              <p className="mt-1 text-xs text-slate-500">{isArabic ? "جرّب كلمة بحث أخرى" : "Try another search term"}</p>
+              <p className="text-sm font-medium">{isArabic ? "لا توجد نتائج" : "No results found"}</p>
+              <p className="mt-1 text-xs app-topbar-sub">{isArabic ? "جرّب كلمة بحث أخرى" : "Try another search term"}</p>
             </div>
           )}
-          <div className="mt-2 border-t border-white/10 px-3 pt-2 text-[10px] text-slate-500 flex items-center justify-between">
+          <div className="mt-2 border-t border-white/10 px-3 pt-2 text-[10px] app-topbar-sub flex items-center justify-between">
             <span>{isArabic ? "استخدم الأسهم للتنقل و Enter للفتح" : "Use arrows to navigate · Enter to open"}</span>
             <span>Esc</span>
           </div>
         </div>
       )}
-
-      <div className="mt-1 hidden xl:flex items-center justify-center gap-1 text-[10px] text-slate-500">
-        <kbd className="rounded border border-white/10 px-1.5 py-0.5">{isArabic ? "Ctrl/Cmd" : "Ctrl / Cmd"}</kbd>
-        <span>+</span>
-        <kbd className="rounded border border-white/10 px-1.5 py-0.5">K</kbd>
-        <span>{isArabic ? "للبحث السريع" : "to search"}</span>
-      </div>
     </div>
   );
 }

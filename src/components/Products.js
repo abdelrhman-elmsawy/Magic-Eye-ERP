@@ -25,6 +25,7 @@ import { num } from "../utils/numbers";
 import { money } from "../utils/money"; // Import centralized money helper
 import StatCard from "./ui/StatCard";
 import PageHeader from "./ui/PageHeader";
+import LegacyRecordsBanner from "./ui/LegacyRecordsBanner";
 import SavedSearches from "./SavedSearches";
 import { getProductByBarcode, getStockMovements } from "../services/productService";
 import { isOperationsAdmin, canViewFinancialDetails, canAccessResource } from "../utils/permissions";
@@ -423,6 +424,8 @@ export default function Products({
         title="Products & inventory"
         description="Manage your catalog, stock levels and barcode sales"
       />
+
+      <LegacyRecordsBanner user={user} branchId={branchId} tableFilter="products" />
 
       <div className="flex justify-end">
         <Stocktakes branchId={branchId} user={user} />

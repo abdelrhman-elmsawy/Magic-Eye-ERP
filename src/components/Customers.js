@@ -582,7 +582,7 @@ id
         )}
       />
 
-      {isFullAdmin && (
+      {isFullAdmin && unlinkedHistory.length > 0 && (
         <div className="rounded-3xl border border-amber-400/20 bg-amber-400/5 p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>

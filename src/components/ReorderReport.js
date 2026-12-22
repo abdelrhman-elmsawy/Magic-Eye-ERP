@@ -92,14 +92,14 @@ export default function ReorderReport({ branchId }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="no-print relative w-full sm:w-80">
-          <Search size={16} className="absolute start-3 top-3 text-slate-400" />
+          <Search size={16} className="absolute start-3 top-3.5 text-slate-400 pointer-events-none" />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label={isArabic ? "تصفية تقرير إعادة الطلب" : "Filter reorder report"}
             placeholder={isArabic ? "ابحث بالاسم أو الباركود أو التصنيف" : "Search by name, barcode, or category"}
-            className="input w-full ps-10"
+            className="input w-full !ps-10"
           />
         </div>
 

@@ -13,8 +13,7 @@ import {
   AlertTriangle,
   Info,
   XCircle,
-  X,
-  BellRing
+  X
 } from "lucide-react";
 
 const ToastContext =
@@ -337,7 +336,7 @@ export function ToastProvider({
     <ToastContext.Provider value={value}>
       {children}
 
-      <div className="app-toast-region fixed top-4 z-[9999] space-y-3" role="region" aria-label="Notifications">
+      <div className="app-toast-region fixed bottom-4 z-[9999] space-y-3" role="region" aria-label="Notifications">
 
         {toasts.map(
           (toast) => (
@@ -346,23 +345,21 @@ export function ToastProvider({
               role={toast.type === "error" ? "alert" : "status"}
               aria-live={toast.type === "error" ? "assertive" : "polite"}
               aria-atomic="true"
-              className={`rounded-3xl border shadow-2xl backdrop-blur-md px-4 py-4 animate-[toastIn_.25s_ease] ${getStyle(
+              className={`rounded-2xl border shadow-2xl backdrop-blur-md px-4 py-3.5 animate-[toastIn_.25s_ease] ${getStyle(
                 toast.type
               )}`}
             >
-              <div className="flex gap-3">
+              <div className="flex items-start gap-3">
 
-                <div className="mt-0.5" aria-hidden="true">
+                <div className="mt-0.5 shrink-0" aria-hidden="true">
                   {getIcon(
                     toast.type
                   )}
                 </div>
 
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
 
                   <div className="font-semibold text-sm flex items-center gap-2">
-                    <BellRing size={14} aria-hidden="true" />
-
                     {toast.title ||
                       getTitle(
                         toast.type
@@ -397,7 +394,7 @@ export function ToastProvider({
                       toast.id
                     )
                   }
-                  className="w-8 h-8 rounded-xl hover:bg-white/10 flex items-center justify-center"
+                  className="w-8 h-8 shrink-0 rounded-xl hover:bg-white/10 flex items-center justify-center"
                 >
                   <X size={15} aria-hidden="true" />
                 </button>
@@ -414,7 +411,7 @@ export function ToastProvider({
         @keyframes toastIn{
           from{
             opacity:0;
-            transform:translateY(-12px) scale(.96);
+            transform:translateY(12px) scale(.96);
           }
           to{
             opacity:1;

@@ -178,30 +178,48 @@ export default function CommercialDocuments({ products = [], language = "ar", br
 
         <div className="space-y-2">
           {form.lines.map((line, idx) => (
-            <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-              <select
-                value={line.product_id}
-                onChange={(e) => {
-                  const prod = products.find((p) => String(p.id) === e.target.value);
-                  setForm((s) => ({
-                    ...s,
-                    lines: s.lines.map((l, i) =>
-                      i === idx
-                        ? { ...l, product_id: e.target.value, description: prod?.name || l.description, unit_price: prod?.price ?? l.unit_price }
-                        : l
-                    )
-                  }));
-                }}
-                className="app-input sm:col-span-3"
-              >
-                <option value="">{isArabic ? "اختر صنفاً (اختياري)" : "Product (optional)"}</option>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-              <input placeholder={isArabic ? "الوصف" : "Description"} value={line.description} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l)) }))} className="app-input sm:col-span-3" />
-              <input required type="number" step="0.01" min="0.01" placeholder={isArabic ? "الكمية" : "Qty"} value={line.quantity} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, quantity: e.target.value } : l)) }))} className="app-input sm:col-span-1" />
-              <input required type="number" step="0.01" min="0" placeholder={isArabic ? "السعر" : "Price"} value={line.unit_price} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, unit_price: e.target.value } : l)) }))} className="app-input sm:col-span-2" />
-              <input type="number" step="0.01" min="0" placeholder={isArabic ? "خصم" : "Disc"} value={line.discount} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, discount: e.target.value } : l)) }))} className="app-input sm:col-span-1" />
-              <input type="number" step="0.01" min="0" placeholder={isArabic ? "ضريبة" : "Tax"} value={line.tax} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, tax: e.target.value } : l)) }))} className="app-input sm:col-span-1" />
+            <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-end">
+              <div className="sm:col-span-3 space-y-1">
+                {idx === 0 && <label className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الصنف" : "Product"}</label>}
+                <select
+                  value={line.product_id}
+                  onChange={(e) => {
+                    const prod = products.find((p) => String(p.id) === e.target.value);
+                    setForm((s) => ({
+                      ...s,
+                      lines: s.lines.map((l, i) =>
+                        i === idx
+                          ? { ...l, product_id: e.target.value, description: prod?.name || l.description, unit_price: prod?.price ?? l.unit_price }
+                          : l
+                      )
+                    }));
+                  }}
+                  className="app-input"
+                >
+                  <option value="">{isArabic ? "اختر صنفاً (اختياري)" : "Product (optional)"}</option>
+                  {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </div>
+              <div className="sm:col-span-3 space-y-1">
+                {idx === 0 && <label className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الوصف" : "Description"}</label>}
+                <input placeholder={isArabic ? "الوصف" : "Description"} value={line.description} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l)) }))} className="app-input" />
+              </div>
+              <div className="sm:col-span-1 space-y-1">
+                {idx === 0 && <label className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الكمية" : "Qty"}</label>}
+                <input required type="number" step="0.01" min="0.01" aria-label={isArabic ? "الكمية" : "Qty"} placeholder={isArabic ? "الكمية" : "Qty"} value={line.quantity} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, quantity: e.target.value } : l)) }))} className="app-input" />
+              </div>
+              <div className="sm:col-span-2 space-y-1">
+                {idx === 0 && <label className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "السعر" : "Price"}</label>}
+                <input required type="number" step="0.01" min="0" aria-label={isArabic ? "السعر" : "Price"} placeholder={isArabic ? "السعر" : "Price"} value={line.unit_price} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, unit_price: e.target.value } : l)) }))} className="app-input" />
+              </div>
+              <div className="sm:col-span-1 space-y-1">
+                {idx === 0 && <label className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الخصم" : "Discount"}</label>}
+                <input type="number" step="0.01" min="0" aria-label={isArabic ? "الخصم" : "Discount"} placeholder={isArabic ? "خصم" : "Disc"} value={line.discount} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, discount: e.target.value } : l)) }))} className="app-input" />
+              </div>
+              <div className="sm:col-span-1 space-y-1">
+                {idx === 0 && <label className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الضريبة" : "Tax"}</label>}
+                <input type="number" step="0.01" min="0" aria-label={isArabic ? "الضريبة" : "Tax"} placeholder={isArabic ? "ضريبة" : "Tax"} value={line.tax} onChange={(e) => setForm((s) => ({ ...s, lines: s.lines.map((l, i) => (i === idx ? { ...l, tax: e.target.value } : l)) }))} className="app-input" />
+              </div>
               <button
                 type="button"
                 disabled={form.lines.length <= 1}

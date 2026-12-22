@@ -262,12 +262,27 @@ export default function FinanceOps({ customers = [], suppliers = [], language = 
 
       {activeTab === "assets" && (
         <div className="grid gap-4">
-          <form onSubmit={handleCreateAsset} className="app-surface app-section grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <input required placeholder={isArabic ? "كود الأصل" : "Asset code"} value={assetForm.asset_code} onChange={(e) => setAssetForm((s) => ({ ...s, asset_code: e.target.value }))} className="app-input" />
-            <input required placeholder={isArabic ? "الاسم بالعربية" : "Arabic name"} value={assetForm.name_ar} onChange={(e) => setAssetForm((s) => ({ ...s, name_ar: e.target.value }))} className="app-input" />
-            <input required placeholder={isArabic ? "الاسم بالإنجليزية" : "English name"} value={assetForm.name_en} onChange={(e) => setAssetForm((s) => ({ ...s, name_en: e.target.value }))} className="app-input" />
-            <input required type="number" step="0.01" min="0.01" placeholder={isArabic ? "التكلفة" : "Cost"} value={assetForm.cost} onChange={(e) => setAssetForm((s) => ({ ...s, cost: e.target.value }))} className="app-input" />
-            <input required type="number" min="1" placeholder={isArabic ? "العمر (شهور)" : "Life (mo)"} value={assetForm.useful_life_months} onChange={(e) => setAssetForm((s) => ({ ...s, useful_life_months: e.target.value }))} className="app-input" />
+          <form onSubmit={handleCreateAsset} className="app-surface app-section grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6 items-end">
+            <label className="space-y-1">
+              <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "كود الأصل" : "Asset code"}</span>
+              <input required placeholder={isArabic ? "FA-01" : "FA-01"} value={assetForm.asset_code} onChange={(e) => setAssetForm((s) => ({ ...s, asset_code: e.target.value }))} className="app-input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الاسم بالعربية" : "Arabic name"}</span>
+              <input required placeholder={isArabic ? "الاسم بالعربية" : "Arabic name"} value={assetForm.name_ar} onChange={(e) => setAssetForm((s) => ({ ...s, name_ar: e.target.value }))} className="app-input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الاسم بالإنجليزية" : "English name"}</span>
+              <input required placeholder={isArabic ? "الاسم بالإنجليزية" : "English name"} value={assetForm.name_en} onChange={(e) => setAssetForm((s) => ({ ...s, name_en: e.target.value }))} className="app-input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "التكلفة" : "Cost"}</span>
+              <input required type="number" step="0.01" min="0.01" placeholder="0.00" value={assetForm.cost} onChange={(e) => setAssetForm((s) => ({ ...s, cost: e.target.value }))} className="app-input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "العمر الإنتاجي (شهور)" : "Useful life (months)"}</span>
+              <input required type="number" min="1" placeholder="60" value={assetForm.useful_life_months} onChange={(e) => setAssetForm((s) => ({ ...s, useful_life_months: e.target.value }))} className="app-input" />
+            </label>
             <button type="submit" disabled={busy} className="app-btn-primary inline-flex items-center justify-center gap-1.5"><Plus size={14} aria-hidden="true" />{isArabic ? "إضافة" : "Add"}</button>
           </form>
 

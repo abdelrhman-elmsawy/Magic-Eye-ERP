@@ -603,7 +603,9 @@ export default function BranchManagement({ language = "en" }) {
           <Building2 size={19} className="text-indigo-300" />
           <div>
             <h2 className="text-lg font-semibold">{t.registry}</h2>
-            <p className="text-sm text-slate-400">{formatNumber(branches.length)} branches</p>
+            <p className="text-sm text-slate-400">
+              {formatNumber(branches.length)} {branches.length === 1 ? "branch" : "branches"}
+            </p>
           </div>
         </div>
 

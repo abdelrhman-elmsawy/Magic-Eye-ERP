@@ -154,25 +154,46 @@ export default function ManufacturingWorkspace({ products = [], language = "ar",
         <div className="grid gap-4">
           <form onSubmit={handleCreateBom} className="app-surface app-section space-y-3">
             <h2 className="app-section-title">{isArabic ? "إنشاء قائمة مواد جديدة" : "New BOM"}</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <input required placeholder={isArabic ? "الكود (مثل BOM-01)" : "BOM code"} value={bomForm.bom_code} onChange={(e) => setBomForm((s) => ({ ...s, bom_code: e.target.value }))} className="app-input" />
-              <input required placeholder={isArabic ? "الاسم بالعربية" : "Arabic name"} value={bomForm.name_ar} onChange={(e) => setBomForm((s) => ({ ...s, name_ar: e.target.value }))} className="app-input" />
-              <input required placeholder={isArabic ? "الاسم بالإنجليزية" : "English name"} value={bomForm.name_en} onChange={(e) => setBomForm((s) => ({ ...s, name_en: e.target.value }))} className="app-input" />
-              <select required value={bomForm.finished_product_id} onChange={(e) => setBomForm((s) => ({ ...s, finished_product_id: e.target.value }))} className="app-input">
-                <option value="">{isArabic ? "المنتج التام" : "Finished product"}</option>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-              <input required type="number" step="0.01" min="0.01" placeholder={isArabic ? "الكمية الناتجة" : "Output qty"} value={bomForm.output_quantity} onChange={(e) => setBomForm((s) => ({ ...s, output_quantity: e.target.value }))} className="app-input" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+              <label className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "كود القائمة" : "BOM Code"}</span>
+                <input required placeholder={isArabic ? "BOM-01" : "BOM-01"} value={bomForm.bom_code} onChange={(e) => setBomForm((s) => ({ ...s, bom_code: e.target.value }))} className="app-input" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الاسم بالعربية" : "Arabic Name"}</span>
+                <input required placeholder={isArabic ? "الاسم بالعربية" : "Arabic name"} value={bomForm.name_ar} onChange={(e) => setBomForm((s) => ({ ...s, name_ar: e.target.value }))} className="app-input" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "الاسم بالإنجليزية" : "English Name"}</span>
+                <input required placeholder={isArabic ? "الاسم بالإنجليزية" : "English name"} value={bomForm.name_en} onChange={(e) => setBomForm((s) => ({ ...s, name_en: e.target.value }))} className="app-input" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "المنتج التام" : "Finished Product"}</span>
+                <select required value={bomForm.finished_product_id} onChange={(e) => setBomForm((s) => ({ ...s, finished_product_id: e.target.value }))} className="app-input">
+                  <option value="">{isArabic ? "اختر المنتج التام" : "Select finished product"}</option>
+                  {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "كمية الناتج" : "Output Qty"}</span>
+                <input required type="number" step="0.01" min="0.01" placeholder="1" value={bomForm.output_quantity} onChange={(e) => setBomForm((s) => ({ ...s, output_quantity: e.target.value }))} className="app-input" />
+              </label>
             </div>
 
             <div className="space-y-2">
               {bomForm.components.map((c, idx) => (
-                <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-6">
-                  <select required value={c.component_product_id} onChange={(e) => setBomForm((s) => ({ ...s, components: s.components.map((x, i) => (i === idx ? { ...x, component_product_id: e.target.value } : x)) }))} className="app-input sm:col-span-3">
-                    <option value="">{isArabic ? "اختر الخامة / المكون" : "Component product"}</option>
-                    {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                  <input required type="number" step="0.01" min="0.01" placeholder={isArabic ? "الكمية المطلوبة" : "Qty required"} value={c.quantity_required} onChange={(e) => setBomForm((s) => ({ ...s, components: s.components.map((x, i) => (i === idx ? { ...x, quantity_required: e.target.value } : x)) }))} className="app-input sm:col-span-2" />
+                <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-6 items-end">
+                  <label className="sm:col-span-3 space-y-1">
+                    {idx === 0 && <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "المكوّن / الخامة" : "Component Product"}</span>}
+                    <select required value={c.component_product_id} onChange={(e) => setBomForm((s) => ({ ...s, components: s.components.map((x, i) => (i === idx ? { ...x, component_product_id: e.target.value } : x)) }))} className="app-input">
+                      <option value="">{isArabic ? "اختر الخامة / المكون" : "Component product"}</option>
+                      {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="sm:col-span-2 space-y-1">
+                    {idx === 0 && <span className="text-[11px] font-semibold text-slate-400 block">{isArabic ? "كمية المكوّن" : "Component Qty"}</span>}
+                    <input required type="number" step="0.01" min="0.01" placeholder={isArabic ? "الكمية المطلوبة" : "Qty required"} value={c.quantity_required} onChange={(e) => setBomForm((s) => ({ ...s, components: s.components.map((x, i) => (i === idx ? { ...x, quantity_required: e.target.value } : x)) }))} className="app-input" />
+                  </label>
                   <button type="button" disabled={bomForm.components.length <= 1} onClick={() => setBomForm((s) => ({ ...s, components: s.components.filter((_, i) => i !== idx) }))} className="inline-flex h-10 items-center justify-center rounded-xl border border-white/10 hover:bg-rose-500/20 disabled:opacity-40">
                     <Trash2 size={14} aria-hidden="true" />
                   </button>

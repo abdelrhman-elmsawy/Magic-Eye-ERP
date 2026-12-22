@@ -13,15 +13,6 @@ import {
   useLocation
 } from "react-router-dom";
 
-import {
-  Menu,
-  X,
-  LogOut,
-  RefreshCw,
-  Wifi,
-  WifiOff
-} from "lucide-react";
-
 import api from "../api";
 
 import {
@@ -31,7 +22,6 @@ import {
 import Sidebar from "../components/Sidebar";
 import SkipLink from "../components/ui/SkipLink";
 import Topbar from "../components/Topbar";
-import BranchSelector from "../components/BranchSelector";
 import ThermalInvoice from "../components/ThermalInvoice";
 import ErrorBoundary from "../components/ErrorBoundary";
 
@@ -329,7 +319,7 @@ export default function MainLayout({
   ===================================== */
 
   return (
-    <div className="app-shell min-h-screen flex overflow-hidden">
+    <div className="app-shell h-screen flex overflow-hidden">
 
       <SkipLink language={language} targetId="main-content" />
 
@@ -356,127 +346,30 @@ export default function MainLayout({
 
       {/* CONTENT */}
 
-      <main id="main-content" tabIndex={-1} aria-label={language === "ar" ? "المحتوى الرئيسي" : "Main content"} className="app-main flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6">
+      <main id="main-content" tabIndex={-1} aria-label={language === "ar" ? "المحتوى الرئيسي" : "Main content"} className="app-main flex-1 min-w-0 h-screen overflow-x-hidden overflow-y-auto px-4 pb-6 pt-3 md:px-6 md:pt-4">
 
-        {/* MOBILE TOPBAR */}
-
-        <div className="flex items-center justify-between mb-4 lg:hidden">
-
-          <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={toggleMenu}
-            aria-label={language === "ar" ? (menuOpen ? "إغلاق القائمة" : "فتح القائمة") : (menuOpen ? "Close navigation" : "Open navigation")}
-            aria-expanded={menuOpen}
-            aria-controls="app-sidebar-nav"
-            className="w-11 h-11 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center"
-          >
-            {menuOpen ? (
-              <X size={18} />
-            ) : (
-              <Menu size={18} />
-            )}
-          </button>
-
-          <div className="flex gap-2">
-
-            <button
-              onClick={
-                refreshNow
-              }
-              className="w-11 h-11 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center"
-            >
-              <RefreshCw
-                size={18}
-                className={
-                  refreshing
-                    ? "animate-spin"
-                    : ""
-                }
-              />
-            </button>
-
-            <button
-              onClick={
-                logout
-              }
-              className="w-11 h-11 rounded-2xl bg-red-500/20 border border-red-500/20 flex items-center justify-center"
-            >
-              <LogOut size={18} />
-            </button>
-
-          </div>
-
-        </div>
-
-        {/* STATUS */}
-
-        <div className="mb-4 flex gap-3 flex-wrap items-center">
-          {branchResolvedForUser && branches.length > 0 && (
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
-              <span className="text-sm text-slate-400">
-                {language === "ar" ? "الفرع" : "Branch"}
-              </span>
-              <BranchSelector
-                branches={branches}
-                value={selectedBranchId}
-                onChange={handleBranchChange}
-                disabled={!canSwitchBranches || branches.length < 2}
-                language={language}
-              />
-            </div>
-          )}
-
-          <div className={`text-sm px-4 py-2 rounded-2xl border flex items-center gap-2 ${
-            connected
-              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300"
-              : "bg-red-500/10 border-red-500/20 text-red-300"
-          }`}>
-            {connected ? (
-              <>
-                <Wifi size={14} />
-                {language === "ar" ? "متصل" : "Online"}
-              </>
-            ) : (
-              <>
-                <WifiOff size={14} />
-                {language === "ar" ? "غير متصل" : "Offline"}
-              </>
-            )}
-          </div>
-
-          {refreshing && (
-            <div className="text-sm px-4 py-2 rounded-2xl bg-indigo-600/20 border border-indigo-500/20">
-              {language === "ar" ? "جارٍ مزامنة أحدث البيانات..." : "Syncing latest data..."}
-            </div>
-          )}
-
-        </div>
-
-        {/* TOPBAR */}
+        {/* COMPACT TOPBAR (Merged Mobile Trigger + Branch + Online + Welcome + Search + Actions) */}
 
         <Topbar
           user={user}
-          revenue={revenue}
-          products={
-            stats.products
-          }
-          users={
-            stats.users
-          }
-          installments={
-            stats.installments
-          }
+          products={stats.products}
+          installments={stats.installments}
           theme={theme}
-          setTheme={
-            setTheme
-          }
-          language={
-            language
-          }
-          setLanguage={
-            setLanguage
-          }
+          setTheme={setTheme}
+          language={language}
+          setLanguage={setLanguage}
+          branches={branchResolvedForUser ? branches : []}
+          selectedBranchId={selectedBranchId}
+          onBranchChange={handleBranchChange}
+          canSwitchBranches={canSwitchBranches}
+          connected={connected}
+          refreshing={refreshing}
+          onRefresh={refreshNow}
+          onToggleMenu={toggleMenu}
+          menuOpen={menuOpen}
+          menuButtonRef={menuButtonRef}
+          onPreferences={() => navigate("/preferences")}
+          onLogout={logout}
           onSelectSearchResult={handleSearchSelect}
         />
 
