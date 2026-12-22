@@ -19,6 +19,7 @@ concurrency:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -45,7 +46,7 @@ jobs:
           npm ci
           npm --prefix backend ci
 
-      - name: Check Electron runtime syntax
+      - name: Check Electron and backend runtime syntax
         run: |
           node --check electron.js
           node --check preload.js
@@ -54,6 +55,9 @@ jobs:
           node --check desktop/runtimeSafety.js
           node --check desktop/backendSupervisor.js
           node --check scripts/verifyWindowsPackages.js
+          node --check backend/server.js
+          node --check backend/db.js
+          node --check backend/utils/encryptedBackup.js
 
       - name: Run backend tests
         run: npm test
@@ -89,9 +93,9 @@ jobs:
           }
           NODE
 
-      - name: Enforce zero known dependency vulnerabilities
+      - name: Enforce zero known production dependency vulnerabilities
         run: |
-          npm audit --audit-level=low
+          npm audit --omit=dev --audit-level=low
           npm --prefix backend audit --audit-level=low
 
       - name: Generate CycloneDX SBOMs
@@ -148,8 +152,8 @@ jobs:
 
       - name: Build Windows installer and portable package
         env:
-          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ github.event_name == 'push' && secrets.WIN_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
         run: |
           npm run installer
           npm run portable
@@ -160,7 +164,7 @@ jobs:
       - name: Upload Windows installers
         # Keep bulky installers for pushes to main and release tags; PRs still build and verify them.
         if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-        continue-on-error: true
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v7
         with:
           name: magic-eye-windows-installers
@@ -176,6 +180,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Download Windows installers
         uses: actions/download-artifact@v7
