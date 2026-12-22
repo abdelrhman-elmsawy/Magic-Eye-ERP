@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.4.1] - 2026-12-22
+
+Minor P2 UI/UX polish release following v7.4.0.
+
+### Changed
+- Clarified the `Live Sync` badge in `Sales` and the `Instant Contact` pill in `Customers` with descriptive tooltips.
+- Balanced `Save Settings` and `Reset Settings` button sizing in `SettingsPage` and improved `Deactivate / Activate` button contrast in `BranchManagement`.
+- Removed the duplicate `Today` badge above the range dropdown in `Reports`.
+- Hid single-page pagination controls (`1 / 1`) in `Products` and `Purchases` when only one page is present, and added `disabled:opacity-40` styling on the previous button in `Purchases`.
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `electron.js`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.4.1`.
+
+---
+
 ## [7.4.0] - 2026-12-22
 
 Full-stack UI/UX remediation, accessibility, RTL stability, compact navigation, and handover release following v7.3.0.

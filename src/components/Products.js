@@ -735,6 +735,7 @@ export default function Products({
 
       {/* PAGINATION */}
 
+      {pages > 1 && (
       <div className="flex items-center justify-center gap-3">
 
         <button
@@ -770,6 +771,7 @@ export default function Products({
         </button>
 
       </div>
+      )}
 
       {formOpen && (
         <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">

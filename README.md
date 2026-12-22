@@ -2,7 +2,7 @@
 
 Professional ERP & POS Desktop Solution built for stores, companies, and retail businesses.
 
-**Current release: 7.4.0** — Added AES-256-GCM encrypted backup support (`scrypt`), `csrf-csrf` double-submit CSRF protection with Origin/Referer guard, CycloneDX SBOM generation, hardened CI workflow, optimized branding assets, and modularized UI helpers.
+**Current release: 7.4.1** — Added AES-256-GCM encrypted backup support (`scrypt`), `csrf-csrf` double-submit CSRF protection with Origin/Referer guard, CycloneDX SBOM generation, hardened CI workflow, optimized branding assets, and modularized UI helpers.
 
 > Fast • Secure • Offline Ready • Desktop EXE • Modern UI
 
@@ -80,7 +80,7 @@ Protected routes with secure login.
 - Sales Reports
 - Product Reports
 
-## 🧮 Expanded ERP Modules (included in `7.4.0`)
+## 🧮 Expanded ERP Modules (included in `7.4.1`)
 
 - **Accounting & Financial Statements** — Chart of accounts, general journal, general ledger, trial balance, income statement, and balance sheet (`AccountingWorkspace`, `AccountingReports`).
 - **Treasury & Banking** — Cashboxes, bank accounts, transfers, and GL-linked treasury movements.

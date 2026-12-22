@@ -725,10 +725,13 @@ id
             aria-label="Search customers..." />
           </div>
 
-          <div className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-4 flex items-center gap-2 text-slate-400">
-            <MessageCircle size={18} />
-            Instant Contact
-          </div>
+          <span
+            title={isArabic ? "يمكنك التواصل المباشر من داخل بطاقة كل عميل" : "Contact customers directly from each row action"}
+            className="h-11 rounded-2xl bg-white/5 border border-white/10 px-4 inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0"
+          >
+            <MessageCircle size={16} aria-hidden="true" />
+            {isArabic ? "تواصل مباشر من الصفوف" : "Instant Contact"}
+          </span>
 
         </div>
 

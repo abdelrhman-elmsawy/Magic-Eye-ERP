@@ -873,7 +873,7 @@ export default function BranchManagement({ language = "en" }) {
                       <button type="button" onClick={() => beginActivityEdit(activity)} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs hover:bg-white/5">
                         <Pencil size={14} />{t.edit}
                       </button>
-                      <button type="button" onClick={() => toggleActivity(activity)} disabled={saving} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs hover:bg-white/5 disabled:opacity-40">
+                      <button type="button" onClick={() => toggleActivity(activity)} disabled={saving} className="inline-flex h-9 items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-40 shrink-0 whitespace-nowrap">
                         <Power size={14} />{Number(activity.is_active) === 1 ? t.deactivateActivity : t.activateActivity}
                       </button>
                     </>

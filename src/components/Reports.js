@@ -294,16 +294,6 @@ export default function Reports({
       <PageHeader
         title="Reports"
         description="Executive business analytics center"
-        actions={
-          <span className="text-sm px-4 py-2 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2">
-            <CalendarDays size={14} />
-            {range === "today" ? "Today" :
-              range === "month" ? "This Month" :
-              range === "last7" ? "Last 7 Days" :
-              range === "last30" ? "Last 30 Days" :
-              range === "custom" ? "Custom Range" : "All Time"}
-          </span>
-        }
       />
 
       {/* Toolbar */}

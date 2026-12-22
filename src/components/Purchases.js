@@ -666,6 +666,7 @@ false
 
       {/* PAGINATION */}
 
+      {pages > 1 && (
       <div className="flex justify-center gap-3">
 
         <button
@@ -675,7 +676,7 @@ false
               page - 1
             )
           }
-          className="p-2 rounded-xl bg-white/5"
+          className="p-2 rounded-xl bg-white/5 disabled:opacity-40"
         >
           <ChevronLeft size={18} />
         </button>
@@ -693,12 +694,13 @@ false
               page + 1
             )
           }
-          className="p-2 rounded-xl bg-white/5"
+          className="p-2 rounded-xl bg-white/5 disabled:opacity-40"
         >
           <ChevronRight size={18} />
         </button>
 
       </div>
+      )}
 
       {open && (
         <div className="app-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">

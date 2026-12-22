@@ -360,10 +360,13 @@ export default function Sales({
             </select>
           </div>
 
-          <div className="h-11 rounded-2xl bg-slate-900 border border-white/10 px-4 flex items-center gap-2 text-slate-400">
-            <CalendarDays size={18} />
-            Real Time Records
-          </div>
+          <span
+            title={typeof document !== "undefined" && document.documentElement.dir === "rtl" ? "تتزامن المبيعات لحظيًا مع الخادم" : "Sales sync automatically in real time"}
+            className="h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-300 whitespace-nowrap shrink-0"
+          >
+            <CalendarDays size={16} aria-hidden="true" />
+            {typeof document !== "undefined" && document.documentElement.dir === "rtl" ? "سجلات لحظية" : "Live Sync"}
+          </span>
 
         </div>
 

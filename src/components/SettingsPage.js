@@ -345,13 +345,14 @@ export default function SettingsPage({
 
         {/* ACTIONS */}
 
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="flex flex-wrap items-center gap-3">
 
           <button
+            type="button"
             onClick={
               saveSettings
             }
-            className="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-semibold flex items-center justify-center gap-2"
+            className="h-11 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
           >
             <Save size={16} />
 
@@ -361,10 +362,11 @@ export default function SettingsPage({
           </button>
 
           <button
+            type="button"
             onClick={
               resetSettings
             }
-            className="h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center gap-2"
+            className="h-11 px-5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 font-medium flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
           >
             <RotateCcw size={16} />
             {t.reset}
