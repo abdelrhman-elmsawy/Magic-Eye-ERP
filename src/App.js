@@ -248,15 +248,34 @@ useEffect(()=>{
 const root=document.getElementById("root");
 if(!root) return;
 const translateSubtree=applyArabicTranslations(language,root);
+// Only observe DOM mutations when Arabic translation is active.
+if(language!=="ar") return;
+const pending=new Set();
+let rafId=0;
+const flush=()=>{
+rafId=0;
+pending.forEach(node=>{
+if(node.isConnected) translateSubtree(node);
+});
+pending.clear();
+};
+const schedule=(node)=>{
+if(!node) return;
+pending.add(node);
+if(!rafId) rafId=window.requestAnimationFrame(flush);
+};
 const observer=new MutationObserver(records=>{
 for(const record of records){
-if(record.type==="characterData") translateSubtree(record.target);
-else if(record.type==="attributes") translateSubtree(record.target);
-else record.addedNodes.forEach(translateSubtree);
+if(record.type==="characterData"||record.type==="attributes") schedule(record.target);
+else record.addedNodes.forEach(schedule);
 }
 });
 observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});
-return()=>observer.disconnect();
+return()=>{
+observer.disconnect();
+if(rafId) window.cancelAnimationFrame(rafId);
+pending.clear();
+};
 },[language]);
 
 /* EVENTS */

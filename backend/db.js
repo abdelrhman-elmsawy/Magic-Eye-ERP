@@ -646,11 +646,38 @@ async function backup() {
 
   await db.backup(file);
 
+  let artifactPath = file;
+  if (process.env.BACKUP_ENCRYPTION_KEY) {
+    try {
+      const { encryptBackupFile } = require("./utils/encryptedBackup");
+      artifactPath = encryptBackupFile(
+        file,
+        `${file}.enc`,
+        process.env.BACKUP_ENCRYPTION_KEY
+      );
+      log("Encrypted backup copy created");
+    } catch (err) {
+      log("Encrypted backup failed:", err.message);
+    }
+  }
+
+  if (process.env.BACKUP_SECONDARY_DIR) {
+    try {
+      const secondaryDir = path.resolve(process.env.BACKUP_SECONDARY_DIR);
+      fs.mkdirSync(secondaryDir, { recursive: true });
+      const target = path.join(secondaryDir, path.basename(artifactPath));
+      fs.copyFileSync(artifactPath, target);
+      log("Secondary backup copy written");
+    } catch (err) {
+      log("Secondary backup copy failed:", err.message);
+    }
+  }
+
   log(
     "Backup created"
   );
 
-  return file;
+  return artifactPath;
 }
 
 /* ==========================================
