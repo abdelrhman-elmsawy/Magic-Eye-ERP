@@ -13,6 +13,7 @@ const helmet = require("helmet");
 const compression = require("compression");
 const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
+const { doubleCsrf } = require("csrf-csrf");
 
 const { Server } = require("socket.io");
 
@@ -226,6 +227,37 @@ app.use((req, res, next) => {
     message: "CSRF protection: cross-origin request rejected"
   });
 });
+
+const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
+  getSecret: () => JWT_SECRET,
+  getSessionIdentifier: (req) => req.cookies?.token || "",
+  cookieName: NODE_ENV === "production" ? "__Host-psifi.x-csrf-token" : "x-csrf-token",
+  cookieOptions: {
+    sameSite: "strict",
+    path: "/",
+    secure: NODE_ENV === "production",
+    httpOnly: true
+  },
+  getCsrfTokenFromRequest: (req) => req.headers["x-csrf-token"],
+  skipCsrfProtection: (req) => {
+    if (typeof req.headers.authorization === "string" && req.headers.authorization.startsWith("Bearer ")) {
+      return true;
+    }
+    if (!req.cookies?.token) {
+      return true;
+    }
+    return false;
+  }
+});
+
+app.get("/api/csrf-token", (req, res) => {
+  return res.json({
+    success: true,
+    csrfToken: generateCsrfToken(req, res)
+  });
+});
+
+app.use(doubleCsrfProtection);
 
 /* ==================================
    HELPERS

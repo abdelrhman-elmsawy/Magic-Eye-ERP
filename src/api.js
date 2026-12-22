@@ -186,14 +186,35 @@ function sleep(ms){
    REQUEST INTERCEPTOR
 ===================================== */
 
+let cachedCsrfToken = null;
+const UNSAFE_HTTP_METHODS = new Set(["post", "put", "patch", "delete"]);
+
+async function ensureCsrfToken() {
+  if (cachedCsrfToken) return cachedCsrfToken;
+  try {
+    const res = await axios.get(`${getBaseURL()}/csrf-token`, { withCredentials: true });
+    const token = res?.data?.csrfToken;
+    if (typeof token === "string" && token) {
+      cachedCsrfToken = token;
+      return token;
+    }
+  } catch {}
+  return null;
+}
+
 api.interceptors.request.use(
 
-(config)=>{
+async (config)=>{
 
    const token = localStorage.getItem("token");
    config.headers = config.headers || {};
    if (token) {
      config.headers.Authorization = `Bearer ${token}`;
+   } else if (UNSAFE_HTTP_METHODS.has(String(config.method || "").toLowerCase())) {
+     const csrfToken = await ensureCsrfToken();
+     if (csrfToken) {
+       config.headers["x-csrf-token"] = csrfToken;
+     }
    }
 
    try {
