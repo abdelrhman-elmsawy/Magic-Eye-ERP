@@ -184,6 +184,49 @@ app.use(
   cookieParser()
 );
 
+// CSRF origin guard for cookie-authenticated state-changing requests.
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const ALLOWED_ORIGIN_SET = new Set(CLIENT_URLS);
+
+app.use((req, res, next) => {
+  if (!UNSAFE_METHODS.has(req.method)) return next();
+  if (!req.cookies?.token) return next();
+  if (typeof req.headers.authorization === "string" && req.headers.authorization.startsWith("Bearer ")) {
+    return next();
+  }
+
+  const originHeader = req.headers.origin;
+  const refererHeader = req.headers.referer;
+  let candidateOrigin = null;
+
+  if (originHeader) {
+    candidateOrigin = originHeader;
+  } else if (refererHeader) {
+    try {
+      candidateOrigin = new URL(refererHeader).origin;
+    } catch {
+      return res.status(403).json({
+        success: false,
+        message: "CSRF protection: invalid referer origin"
+      });
+    }
+  }
+
+  if (!candidateOrigin) {
+    return next();
+  }
+
+  const hostOrigin = req.headers.host ? `${req.protocol}://${req.headers.host}` : null;
+  if (ALLOWED_ORIGIN_SET.has(candidateOrigin) || (hostOrigin && candidateOrigin === hostOrigin)) {
+    return next();
+  }
+
+  return res.status(403).json({
+    success: false,
+    message: "CSRF protection: cross-origin request rejected"
+  });
+});
+
 /* ==================================
    HELPERS
 ================================== */
@@ -266,7 +309,7 @@ app.use(
    STATIC
 ================================== */
 
-app.use("/uploads", auth, uploadsRateLimit, createUploadStaticMiddleware(UPLOADS));
+app.use("/uploads", uploadsRateLimit, auth, createUploadStaticMiddleware(UPLOADS));
 
 /* ==================================
    HEALTH

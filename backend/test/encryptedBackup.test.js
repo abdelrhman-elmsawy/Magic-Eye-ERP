@@ -21,7 +21,7 @@ test("encryptBackupFile and decryptBackupFile round-trip binary data with AES-25
     encryptBackupFile(src, enc, key);
 
     const encryptedBytes = fs.readFileSync(enc);
-    assert.ok(encryptedBytes.subarray(0, 5).equals(Buffer.from("MEBK1", "ascii")));
+    assert.ok(encryptedBytes.subarray(0, 5).equals(Buffer.from("MEBK2", "ascii")));
     assert.equal(encryptedBytes.includes(Buffer.from("test-payload-12345")), false);
 
     decryptBackupFile(enc, dec, key);
