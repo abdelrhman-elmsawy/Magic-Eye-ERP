@@ -17,18 +17,7 @@ import { isAdmin } from "../utils/permissions";
 import { money } from "../utils/money";
 import { num } from "../utils/numbers";
 import PageHeader from "./ui/PageHeader";
-
-const ACCOUNT_TYPES = [
-  { value: "asset", ar: "أصل", en: "Asset" },
-  { value: "liability", ar: "التزام", en: "Liability" },
-  { value: "equity", ar: "حقوق ملكية", en: "Equity" },
-  { value: "revenue", ar: "إيراد", en: "Revenue" },
-  { value: "expense", ar: "مصروف", en: "Expense" }
-];
-
-function emptyLine() {
-  return { account_id: "", debit: "", credit: "", line_memo: "" };
-}
+import { ACCOUNT_TYPES, computeJournalTotals, emptyLine } from "./accountingWorkspace/constants";
 
 export default function AccountingWorkspace({ user, language = "ar", branchId = null }) {
   const isArabic = language === "ar" || (typeof document !== "undefined" && document.documentElement.dir === "rtl");
@@ -127,19 +116,10 @@ export default function AccountingWorkspace({ user, language = "ar", branchId = 
     [accounts]
   );
 
-  const jeTotals = useMemo(() => {
-    let debit = 0;
-    let credit = 0;
-    jeForm.lines.forEach((l) => {
-      const d = Number(l.debit || 0);
-      const c = Number(l.credit || 0);
-      if (Number.isFinite(d) && d > 0) debit += d;
-      if (Number.isFinite(c) && c > 0) credit += c;
-    });
-    const dCents = Math.round(debit * 100);
-    const cCents = Math.round(credit * 100);
-    return { debit, credit, balanced: dCents > 0 && dCents === cCents };
-  }, [jeForm.lines]);
+  const jeTotals = useMemo(
+    () => computeJournalTotals(jeForm.lines),
+    [jeForm.lines]
+  );
 
   async function handleCreateAccount(e) {
     e.preventDefault();

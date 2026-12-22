@@ -28,6 +28,11 @@ import StatCard from "./ui/StatCard"; // Centralized StatCard
 import PageHeader from "./ui/PageHeader";
 import useAccessibleDialog from "../hooks/useAccessibleDialog";
 import { getInstallmentPaymentHistory } from "../services/installmentService";
+import {
+  DEFAULT_INSTALLMENT_FORM,
+  INSTALLMENTS_PAGE_SIZE,
+  filterInstallments
+} from "./installments/helpers";
 
 /* =====================================
    HELPERS
@@ -51,7 +56,7 @@ export default function Installments({
       user?.role
     );
 
-  const limit = 10;
+  const limit = INSTALLMENTS_PAGE_SIZE;
 
   const [search, setSearch] =
     useState(initialSearch);
@@ -106,49 +111,16 @@ export default function Installments({
     useState(false);
 
   const [form, setForm] =
-    useState({
-      customer_id: "",
-      customer_name: "",
-      phone: "",
-      product_name: "",
-      total: "",
-      paid: "",
-      months: ""
-    });
+    useState(DEFAULT_INSTALLMENT_FORM);
 
   /* =====================================
      FILTER
   ===================================== */
 
-  const filtered =
-    useMemo(() => {
-      const q =
-        search
-          .trim()
-          .toLowerCase();
-
-      return installments.filter(
-        (x) =>
-          String(
-            x.customer_name || ""
-          )
-            .toLowerCase()
-            .includes(q) ||
-
-          String(
-            x.phone || ""
-          ).includes(search) ||
-
-          String(
-            x.product_name || ""
-          )
-            .toLowerCase()
-            .includes(q)
-      );
-    }, [
-      installments,
-      search
-    ]);
+  const filtered = useMemo(
+    () => filterInstallments(installments, search),
+    [installments, search]
+  );
 
   useEffect(() => {
     setPage(1);

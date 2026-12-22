@@ -19,12 +19,7 @@ import { formatDate, todayDate } from "../utils/dates";
 import { PALETTES, applyPalette, readPalette } from "../utils/theme";
 import KpiTile from "./ui/KpiTile";
 import PageHeader from "./ui/PageHeader";
-
-function unwrapList(result) {
-  if (result.status !== "fulfilled") return null;
-  const payload = result.value?.data;
-  return Array.isArray(payload?.data) ? payload.data : null;
-}
+import { computeFallbackStats, mergeDashboardMetrics, unwrapList } from "./dashboard/helpers";
 
 export default function Dashboard({
   sales = [],
@@ -118,38 +113,12 @@ export default function Dashboard({
 
   const now = useMemo(() => todayDate(), []);
 
-  const fallbackStats = useMemo(() => {
-    const todaySales = sales.filter(
-      (item) => String(item.created_at || "").slice(0, 10) === now.today
-    );
-    const monthSales = sales.filter(
-      (item) => String(item.created_at || "").slice(0, 7) === now.month
-    );
+  const fallbackStats = useMemo(
+    () => computeFallbackStats({ sales, products, purchases, installments, now }),
+    [sales, products, purchases, installments, now]
+  );
 
-    return {
-      todayRevenue: todaySales.reduce((sum, item) => sum + num(item.total), 0),
-      monthRevenue: monthSales.reduce((sum, item) => sum + num(item.total), 0),
-      todayProfit: todaySales.reduce((sum, item) => sum + num(item.profit), 0),
-      products: products.length,
-      stock: products.reduce((sum, item) => sum + num(item.quantity), 0),
-      activeInstallments: installments.filter((item) => num(item.remaining) > 0).length,
-      lowStock: products.filter(
-        (item) => num(item.quantity) <= num(item.min_quantity ?? 3)
-      ).length,
-      purchases: purchases.reduce((sum, item) => sum + num(item.total), 0)
-    };
-  }, [sales, products, purchases, installments, now]);
-
-  const metrics = {
-    todayRevenue: num(summary?.todayRevenue ?? fallbackStats.todayRevenue),
-    monthRevenue: num(summary?.monthRevenue ?? fallbackStats.monthRevenue),
-    todayProfit: num(summary?.todayProfit ?? fallbackStats.todayProfit),
-    products: num(summary?.products ?? fallbackStats.products),
-    stock: num(summary?.stock ?? fallbackStats.stock),
-    activeInstallments: num(summary?.activeInstallments ?? fallbackStats.activeInstallments),
-    lowStock: num(summary?.lowStock ?? fallbackStats.lowStock),
-    purchases: num(summary?.purchases ?? fallbackStats.purchases)
-  };
+  const metrics = mergeDashboardMetrics(summary, fallbackStats);
 
   const recentSales = useMemo(
     () => sales

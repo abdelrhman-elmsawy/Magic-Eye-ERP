@@ -28,6 +28,13 @@ import api from "../api";
 import { isAdmin, roleIds, ownerRoleIds, roleLabels } from "../utils/permissions";
 import StatCard from "./ui/StatCard"; // Import centralized StatCard
 import useAccessibleDialog from "../hooks/useAccessibleDialog";
+import {
+  ACTIVITY_PAGE_SIZE,
+  DEFAULT_USER_FORM,
+  USERS_PAGE_SIZE,
+  canRoleManageOwners,
+  getActivityScopeKey
+} from "./users/helpers";
 
 /* =====================================
 HELPERS
@@ -55,23 +62,14 @@ export default function Users({
       user?.role
     );
 
-  const canManageOwners =
-    ["owner", "superadmin"].includes(
-      String(user?.role || "").trim().toLowerCase()
-    );
+  const canManageOwners = canRoleManageOwners(user?.role);
 
   const roleOptions = canManageOwners
     ? roleIds
     : roleIds.filter((role) => !ownerRoleIds.includes(role));
 
   const isArabic = typeof document !== "undefined" && document.documentElement.dir === "rtl";
-  let activityBranchScope = String(user?.branch_id ?? "");
-  try {
-    if (canManageOwners) {
-      activityBranchScope = localStorage.getItem("selected_branch_id") || activityBranchScope;
-    }
-  } catch {}
-  const activityScopeKey = `${user?.id ?? "anonymous"}:${user?.role ?? ""}:${activityBranchScope}`;
+  const activityScopeKey = getActivityScopeKey(user, canManageOwners);
 
   const [activityRows, setActivityRows] = useState([]);
   const [activityActions, setActivityActions] = useState([]);
@@ -82,10 +80,10 @@ export default function Users({
   const [activityPage, setActivityPage] = useState(1);
   const [activityTotal, setActivityTotal] = useState(0);
   const [activityReload, setActivityReload] = useState(0);
-  const activityLimit = 10;
+  const activityLimit = ACTIVITY_PAGE_SIZE;
   const activityPages = Math.max(1, Math.ceil(activityTotal / activityLimit));
 
-const limit=10;
+const limit = USERS_PAGE_SIZE;
 
 const[
 search,
@@ -136,13 +134,7 @@ setShowPass
 const[
 form,
 setForm
-]=useState({
-
-username:"",
-password:"",
-role:"staff"
-
-});
+]=useState(DEFAULT_USER_FORM);
 
 /* =====================================
 UPDATE FIELD
