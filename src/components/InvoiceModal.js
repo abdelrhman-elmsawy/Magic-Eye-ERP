@@ -67,6 +67,7 @@ export default function InvoiceModal({
       onClick={onClose}
     >
       <section
+        id="invoice-print"
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -119,6 +120,7 @@ export default function InvoiceModal({
             icon={<Hash size={18} />}
             label="Invoice No"
             value={invoiceNo}
+            ltr
           />
 
           <Box
@@ -142,7 +144,7 @@ export default function InvoiceModal({
             {invoice.phone && (
               <div className="flex items-center gap-2">
                 <Phone size={16} />
-                <span>
+                <span dir="ltr" className="tabular-nums">
                   {invoice.phone}
                 </span>
               </div>
@@ -198,7 +200,7 @@ export default function InvoiceModal({
         <div className="text-center text-slate-400 leading-7 mt-5">
           <CheckCircle2
             size={18}
-            className="inline mr-2"
+            className="inline me-2"
           />
           Thank you for your purchase
           <br />
@@ -207,7 +209,7 @@ export default function InvoiceModal({
 
         {/* Actions */}
 
-        <div className="grid gap-3 mt-6">
+        <div className="no-print grid gap-3 mt-6">
 
           <button
             type="button"
@@ -244,6 +246,52 @@ export default function InvoiceModal({
         </div>
 
       </section>
+
+      <style>
+        {`
+        @media print {
+          html,
+          body {
+            background: #fff !important;
+            color: #000 !important;
+            overflow: visible !important;
+          }
+
+          body * {
+            visibility: hidden;
+          }
+
+          .app-dialog-backdrop {
+            position: static !important;
+            display: block !important;
+            padding: 0 !important;
+            background: #fff !important;
+            backdrop-filter: none !important;
+          }
+
+          #invoice-print,
+          #invoice-print * {
+            visibility: visible;
+          }
+
+          #invoice-print {
+            position: relative !important;
+            width: 100% !important;
+            max-width: none !important;
+            max-height: none !important;
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: 0 !important;
+            background: #fff !important;
+            color: #000 !important;
+          }
+
+          .no-print {
+            display: none !important;
+          }
+        }
+        `}
+      </style>
     </div>
   );
 }
@@ -255,7 +303,8 @@ export default function InvoiceModal({
 function Box({
   icon,
   label,
-  value
+  value,
+  ltr = false
 }) {
   return (
     <div className="card glow">
@@ -267,7 +316,7 @@ function Box({
             {label}
           </p>
 
-          <h3 className="font-bold text-lg">
+          <h3 className={ltr ? "font-bold text-lg tabular-nums" : "font-bold text-lg"} dir={ltr ? "ltr" : undefined}>
             {value}
           </h3>
         </div>
@@ -288,10 +337,11 @@ function Row({
       </span>
 
       <strong
+        dir="auto"
         className={
           big
-            ? "text-xl text-emerald-400"
-            : ""
+            ? "text-xl text-emerald-400 tabular-nums"
+            : "tabular-nums"
         }
       >
         {value}

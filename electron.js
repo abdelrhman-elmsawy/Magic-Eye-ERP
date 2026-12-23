@@ -160,14 +160,21 @@ function startBackend() {
 
   if (!backendSupervisor) {
     backendSupervisor = createBackendSupervisor({
-      spawn: () => fork(
-        backendPath(),
-        [],
-        {
-          silent: true,
-          env: { ...process.env }
-        }
-      ),
+      spawn: () => {
+        const childEnv = { ...process.env };
+        const child = fork(
+          backendPath(),
+          [],
+          {
+            silent: true,
+            env: childEnv
+          }
+        );
+        // Clear one-time bootstrap secrets from the Electron main process environment after handoff.
+        delete process.env.ADMIN_PASS;
+        delete process.env.RESET_ADMIN_PASSWORD;
+        return child;
+      },
       onSpawn: (child) => {
         backendProcess = child;
         child.stdout?.on("data", (chunk) => log("Backend:", chunk.toString().trimEnd()));
@@ -249,9 +256,9 @@ function waitForServer(retries = 40) {
 function createSplash() {
   const pkgVersion = (() => {
     try {
-      return require("./package.json").version || "7.4.1";
+      return require("./package.json").version || "7.4.2";
     } catch {
-      return "7.4.1";
+      return "7.4.2";
     }
   })();
 

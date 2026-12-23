@@ -73,9 +73,10 @@ export default function ThermalInvoice({
       "EGP"
     );
 
+  const configuredPrinterWidth = settings.printerWidth || settings.printer_width;
   const width =
-    ["58mm", "80mm"].includes(settings.printerWidth)
-      ? settings.printerWidth
+    ["58mm", "80mm"].includes(configuredPrinterWidth)
+      ? configuredPrinterWidth
       : "80mm";
 
   /* ===============================
@@ -228,7 +229,7 @@ Date:${dateText}`,
             type="button"
             aria-label="Close thermal invoice dialog"
             onClick={onClose}
-            className="flex-1 h-11 rounded-2xl bg-white/5"
+            className="flex-1 h-11 rounded-2xl bg-white/5 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
           >
             <div className="flex items-center justify-center gap-2">
               <X size={16} />
@@ -243,7 +244,7 @@ Date:${dateText}`,
             onClick={
               printNow
             }
-            className="flex-1 h-11 rounded-2xl bg-indigo-600"
+            className="flex-1 h-11 rounded-2xl bg-indigo-600 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
           >
             <div className="flex items-center justify-center gap-2">
               <Printer size={16} />

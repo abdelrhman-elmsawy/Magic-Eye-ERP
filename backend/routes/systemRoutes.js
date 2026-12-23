@@ -195,6 +195,12 @@ router.put(
           message: "Logo must not exceed the 2 MB source-image limit"
         });
       }
+      if (logo && !/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo)) {
+        return res.status(400).json({
+          success: false,
+          message: "Logo must be a valid base64 PNG, JPEG, or WebP image data URL"
+        });
+      }
 
       const data = {
         company_name:

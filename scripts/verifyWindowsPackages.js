@@ -73,6 +73,14 @@ function isForbiddenPath(value) {
       ["backups", "logs", "uploads", "node_modules"].includes(parts[index + 1])) return true;
     if (parts[index] === "node_modules" && parts[index + 1] === ".cache") return true;
   }
+
+  if (
+    parts.length === 2 &&
+    parts[0] === "backend" &&
+    ["debug-login.js", "reset-admin.js", "seed.js", "import-all.js"].includes(parts[1])
+  ) {
+    return true;
+  }
   return false;
 }
 

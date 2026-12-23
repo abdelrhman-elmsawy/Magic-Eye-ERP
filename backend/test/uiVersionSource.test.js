@@ -48,7 +48,8 @@ test("sidebar footer and splash screen display the shared application version", 
 test("thermal receipt printing lets the printer driver choose a supported page size", () => {
   const source = readSource("src/components/ThermalInvoice.js");
 
-  assert.match(source, /\["58mm", "80mm"\]\.includes\(settings\.printerWidth\)/);
+  assert.match(source, /\["58mm", "80mm"\]\.includes\(configuredPrinterWidth\)/);
+  assert.match(source, /settings\.printerWidth\s*\|\|\s*settings\.printer_width/);
   assert.match(source, /@page\s*\{\s*size:\s*auto;/);
   assert.doesNotMatch(source, /size:\s*\$\{width\}\s+auto/);
   assert.match(source, /#thermal-print[\s\S]*?max-width:\s*100%/);

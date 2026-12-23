@@ -657,7 +657,11 @@ async function backup() {
       );
       log("Encrypted backup copy created");
     } catch (err) {
+      try {
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+      } catch {}
       log("Encrypted backup failed:", err.message);
+      throw new Error("Encrypted backup failed; unencrypted snapshot was removed");
     }
   }
 

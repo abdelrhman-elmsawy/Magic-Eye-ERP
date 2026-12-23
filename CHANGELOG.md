@@ -1,5 +1,25 @@
 # Changelog
 
+## [7.4.2] - 2026-12-23
+
+Security hardening, CI/CD supply-chain pinning, backup fail-closed safety, and invoice print/accessibility fixes following v7.4.1.
+
+### Security
+- Pinned all GitHub Actions in `.github/workflows/ci.yml` and `.github/workflows/codeql.yml` to immutable full commit SHAs, enforced CycloneDX SBOM generation on release tags, and added a Windows Authenticode signature check warning (`Get-AuthenticodeSignature`).
+- Added an explicit dev-script denylist (`backend/debug-login.js`, `backend/reset-admin.js`, `backend/seed.js`, `backend/import-all.js`) inside `scripts/verifyWindowsPackages.js`.
+- Enforced server-side base64 MIME allowlisting (`png`, `jpeg`, `jpg`, `webp`) on the `logo` setting in `PUT /api/system/settings` (`backend/routes/systemRoutes.js`).
+- Made encrypted backup failures fail-closed in `backend/db.js` when `BACKUP_ENCRYPTION_KEY` is configured by removing the unencrypted `.db` snapshot and throwing.
+- Separated the `csrf-csrf` signing secret from `JWT_SECRET` in `backend/server.js` using `CSRF_SECRET` or a derived `HMAC-SHA256` key.
+- Cleared one-time bootstrap variables (`ADMIN_PASS`, `RESET_ADMIN_PASSWORD`) from the Electron main process environment after handing them to the backend process (`electron.js`), and logged a non-secret warning when `icacls` fails in `desktop/firstRunSetup.js`.
+
+### Fixed
+- Read `settings.printerWidth || settings.printer_width` in `src/components/ThermalInvoice.js` so `58mm` printer settings persist properly, and added explicit `text-white` and `focus-visible:ring-2` styles to dialog action buttons.
+- Added `@media print` isolation (`#invoice-print`), logical RTL spacing (`me-2`), and bidi-safe numeric formatting (`dir="ltr"` / `tabular-nums`) to `src/components/InvoiceModal.js`.
+- Updated `backend/test/uiVersionSource.test.js` to validate both `printerWidth` and `printer_width`.
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `electron.js`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.4.2`.
+
+---
+
 ## [7.4.1] - 2026-12-22
 
 Minor P2 UI/UX polish release following v7.4.0.

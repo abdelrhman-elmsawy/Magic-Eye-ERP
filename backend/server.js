@@ -228,8 +228,12 @@ app.use((req, res, next) => {
   });
 });
 
+const CSRF_SECRET =
+  process.env.CSRF_SECRET ||
+  crypto.createHmac("sha256", JWT_SECRET).update("magic-eye-csrf-token-key").digest("hex");
+
 const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
-  getSecret: () => JWT_SECRET,
+  getSecret: () => CSRF_SECRET,
   getSessionIdentifier: (req) => req.cookies?.token || "",
   cookieName: NODE_ENV === "production" ? "__Host-psifi.x-csrf-token" : "x-csrf-token",
   cookieOptions: {

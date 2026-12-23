@@ -15,8 +15,9 @@ function restrictWindowsSecretPermissions(secretPath, env = process.env) {
       [secretPath, "/inheritance:r", "/grant:r", `${username}:(R,W)`],
       { stdio: "ignore", windowsHide: true }
     );
-  } catch {
-    // Non-fatal fallback: keep startup working on restricted environments.
+  } catch (error) {
+    // Non-fatal fallback: keep startup working on restricted environments, but surface ACL failure without secrets.
+    console.warn(`[FirstRun] Could not restrict Windows ACLs on jwt-secret: ${error?.message || "unknown error"}`);
   }
 }
 
