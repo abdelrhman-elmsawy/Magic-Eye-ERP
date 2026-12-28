@@ -12,6 +12,12 @@ const fs =
 const path =
   require("path");
 
+const bcrypt =
+  require("bcryptjs");
+
+const Database =
+  require("better-sqlite3");
+
 const db =
   require("../db");
 
@@ -51,24 +57,48 @@ function emit(req) {
 }
 
 function addLog(
-  userId,
+  userOrReq,
   action,
   details = ""
 ) {
   try {
+    const isReq = Boolean(userOrReq && typeof userOrReq === "object" && userOrReq.user);
+    const userId = isReq ? userOrReq.user.id : userOrReq;
+    const username = isReq ? (userOrReq.user.username || null) : null;
+    const ipAddress = isReq ? (userOrReq.ip || null) : null;
+    const branchId = isReq ? (userOrReq.user.branch_id || null) : null;
+
     db.run(
       `
       INSERT INTO logs
-      (user_id, action, details)
-      VALUES (?,?,?)
+      (user_id, username, action, details, ip_address, branch_id)
+      VALUES (?,?,?,?,?,?)
       `,
       [
         userId,
+        username,
         action,
-        details
+        details,
+        ipAddress,
+        branchId
       ]
     );
   } catch {}
+}
+
+const SAFE_BACKUP_FILENAME = /^[A-Za-z0-9._-]+\.(?:db|db\.enc)$/;
+
+function resolveSafeBackupPath(filename) {
+  const name = clean(filename);
+  if (!SAFE_BACKUP_FILENAME.test(name) || name.includes("..")) {
+    return null;
+  }
+  const baseDir = path.resolve(db.backupDirectory);
+  const fullPath = path.resolve(baseDir, name);
+  if (!fullPath.startsWith(baseDir + path.sep)) {
+    return null;
+  }
+  return { name, fullPath };
 }
 
 function getSetting(
@@ -256,7 +286,7 @@ router.put(
       persistSettings(data);
 
       addLog(
-        req.user.id,
+        req,
         "UPDATE_SETTINGS",
         data.company_name
       );
@@ -291,7 +321,7 @@ router.post(
       persistSettings(DEFAULTS);
 
       addLog(
-        req.user.id,
+        req,
         "RESET_SETTINGS",
         "Defaults restored"
       );
@@ -323,16 +353,18 @@ router.post(
   ownerOnly,
   async (req, res) => {
     try {
-      await db.backup();
+      const artifactPath = await db.backup();
 
       addLog(
-        req.user.id,
+        req,
         "BACKUP",
-        "Manual backup"
+        `Manual backup: ${path.basename(artifactPath || "")}`
       );
 
       return res.json({
         success: true,
+        file: artifactPath ? path.basename(artifactPath) : null,
+        encrypted: Boolean(artifactPath && artifactPath.endsWith(".db.enc")),
         message:
           "Backup created successfully"
       });
@@ -377,9 +409,8 @@ router.get(
             dir
           )
           .filter((x) =>
-            x.endsWith(
-              ".db"
-            )
+            x.endsWith(".db") ||
+            x.endsWith(".db.enc")
           )
           .map((name) => {
             const full =
@@ -395,6 +426,7 @@ router.get(
 
             return {
               name,
+              encrypted: name.endsWith(".db.enc"),
               size:
                 stat.size,
               modified:
@@ -416,6 +448,230 @@ router.get(
         success: false,
         message:
           "Failed to load backups"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   DOWNLOAD BACKUP (OWNER ONLY)
+========================================== */
+
+router.get(
+  "/backups/:name/download",
+  auth,
+  ownerOnly,
+  (req, res) => {
+    try {
+      const resolved = resolveSafeBackupPath(req.params.name);
+      if (!resolved || !fs.existsSync(resolved.fullPath)) {
+        return res.status(404).json({
+          success: false,
+          message: "Backup file not found"
+        });
+      }
+
+      addLog(req, "DOWNLOAD_BACKUP", resolved.name);
+      res.setHeader("Content-Type", "application/octet-stream");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${resolved.name}"`
+      );
+      return res.sendFile(resolved.fullPath);
+    } catch {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to download backup"
+      });
+    }
+  }
+);
+
+/* ==========================================
+   STAGE VERIFIED BACKUP RESTORE (OWNER ONLY)
+========================================== */
+
+router.post(
+  "/backups/restore",
+  auth,
+  ownerOnly,
+  async (req, res) => {
+    let tempDecryptedPath = null;
+    try {
+      const filename = clean(req.body?.filename);
+      const password = typeof req.body?.password === "string" ? req.body.password : "";
+      if (!filename || !password) {
+        return res.status(400).json({
+          success: false,
+          message: "Backup filename and owner password are required"
+        });
+      }
+
+      const owner = db.get("SELECT id, password FROM users WHERE id = ? LIMIT 1", [req.user.id]);
+      if (!owner || !(await bcrypt.compare(password, owner.password))) {
+        return res.status(401).json({
+          success: false,
+          message: "Owner password verification failed"
+        });
+      }
+
+      const resolved = resolveSafeBackupPath(filename);
+      if (!resolved || !fs.existsSync(resolved.fullPath)) {
+        return res.status(404).json({
+          success: false,
+          message: "Backup file not found"
+        });
+      }
+
+      const dbDirectory = path.dirname(db.dbPath);
+      const stagingPath = path.join(dbDirectory, "restore-pending.db");
+      let inspectPath = resolved.fullPath;
+
+      if (resolved.name.endsWith(".db.enc")) {
+        const key = process.env.BACKUP_ENCRYPTION_KEY;
+        if (!key) {
+          return res.status(400).json({
+            success: false,
+            message: "BACKUP_ENCRYPTION_KEY is required to restore an encrypted backup"
+          });
+        }
+        const { decryptBackupFile } = require("../utils/encryptedBackup");
+        tempDecryptedPath = path.join(dbDirectory, `restore-verify-${Date.now()}.tmp.db`);
+        decryptBackupFile(resolved.fullPath, tempDecryptedPath, key);
+        inspectPath = tempDecryptedPath;
+      }
+
+      // Validate SQLite magic header, integrity_check, and core schema before staging.
+      const headerBuf = Buffer.alloc(16);
+      const fd = fs.openSync(inspectPath, "r");
+      try {
+        fs.readSync(fd, headerBuf, 0, 16, 0);
+      } finally {
+        fs.closeSync(fd);
+      }
+      if (headerBuf.toString("ascii", 0, 15) !== "SQLite format 3") {
+        return res.status(400).json({
+          success: false,
+          message: "Selected file is not a valid SQLite database backup"
+        });
+      }
+
+      let probe;
+      try {
+        probe = new Database(inspectPath, { readonly: true, fileMustExist: true });
+        const integrity = probe.pragma("integrity_check", { simple: true });
+        const hasUsers = probe
+          .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'")
+          .get();
+        if (String(integrity).toLowerCase() !== "ok" || !hasUsers) {
+          return res.status(400).json({
+            success: false,
+            message: "Backup failed integrity or schema verification"
+          });
+        }
+      } finally {
+        if (probe?.open) probe.close();
+      }
+
+      // Create an automatic safety backup of current live data before staging restore.
+      const safetyBackupPath = await db.backup();
+      fs.copyFileSync(inspectPath, stagingPath);
+
+      addLog(
+        req,
+        "STAGE_BACKUP_RESTORE",
+        `Staged ${resolved.name} (safety backup: ${path.basename(safetyBackupPath || "")})`
+      );
+
+      return res.json({
+        success: true,
+        staged: true,
+        restartRequired: true,
+        safetyBackup: safetyBackupPath ? path.basename(safetyBackupPath) : null,
+        message: "Backup verified and staged. Restart Magic Eye ERP to complete the restore."
+      });
+    } catch (err) {
+      console.error("Restore stage failed:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to verify and stage backup restore"
+      });
+    } finally {
+      if (tempDecryptedPath && fs.existsSync(tempDecryptedPath)) {
+        try { fs.unlinkSync(tempDecryptedPath); } catch {}
+      }
+    }
+  }
+);
+
+/* ==========================================
+   SAFE FACTORY RESET (OWNER ONLY)
+   Creates a mandatory safety backup first, then stages a clean-slate reset.
+========================================== */
+
+router.post(
+  "/factory-reset",
+  auth,
+  ownerOnly,
+  async (req, res) => {
+    try {
+      const password = typeof req.body?.password === "string" ? req.body.password : "";
+      const confirmCompanyName = clean(req.body?.confirmCompanyName);
+      const confirmPhrase = clean(req.body?.confirmPhrase);
+
+      if (!password || confirmPhrase !== "RESET_ALL_DATA") {
+        return res.status(400).json({
+          success: false,
+          message: "Owner password and exact confirmation phrase RESET_ALL_DATA are required"
+        });
+      }
+
+      const currentCompany = clean(getSetting("company_name", DEFAULTS.company_name));
+      if (!confirmCompanyName || confirmCompanyName !== currentCompany) {
+        return res.status(400).json({
+          success: false,
+          message: "Company name confirmation does not match current settings"
+        });
+      }
+
+      const owner = db.get("SELECT id, password FROM users WHERE id = ? LIMIT 1", [req.user.id]);
+      if (!owner || !(await bcrypt.compare(password, owner.password))) {
+        return res.status(401).json({
+          success: false,
+          message: "Owner password verification failed"
+        });
+      }
+
+      // Mandatory safety backup before staging a fresh database reset.
+      const safetyBackupPath = await db.backup();
+      const flagPath = path.join(path.dirname(db.dbPath), "factory-reset-pending.flag");
+      fs.writeFileSync(
+        flagPath,
+        JSON.stringify({
+          requestedAt: new Date().toISOString(),
+          requestedBy: req.user.username,
+          safetyBackup: safetyBackupPath ? path.basename(safetyBackupPath) : null
+        })
+      );
+
+      addLog(
+        req,
+        "FACTORY_RESET_STAGED",
+        `Safety backup: ${path.basename(safetyBackupPath || "")}`
+      );
+
+      return res.json({
+        success: true,
+        staged: true,
+        restartRequired: true,
+        safetyBackup: safetyBackupPath ? path.basename(safetyBackupPath) : null,
+        message: "Safety backup created and factory reset staged. Restart Magic Eye ERP to start fresh."
+      });
+    } catch (err) {
+      console.error("Factory reset staging failed:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to stage factory reset"
       });
     }
   }

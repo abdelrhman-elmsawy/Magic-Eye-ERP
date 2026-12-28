@@ -44,7 +44,40 @@ const DEFAULT_ACCOUNTS = [
   { code: "5500", name_ar: "مصروفات عامة وإدارية", name_en: "General & Admin Expenses", account_type: "expense", normal_balance: "debit", parent_code: "5000", allow_manual_posting: 1, is_system: 0 }
 ];
 
-function migrateAccountingCore(db) {
+function seedDefaultAccounts(db, currencyCode = "EGP") {
+  const normalizedCurrency = String(currencyCode || "EGP").trim().toUpperCase().slice(0, 8) || "EGP";
+  const countRow = db.prepare("SELECT COUNT(*) AS total FROM accounting_accounts").get();
+  if (Number(countRow?.total || 0) > 0) return 0;
+
+  const insert = db.prepare(`
+    INSERT OR IGNORE INTO accounting_accounts (
+      code, name_ar, name_en, account_type, normal_balance,
+      parent_id, currency_code, allow_manual_posting, is_active, is_system
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+  const findByCode = db.prepare("SELECT id FROM accounting_accounts WHERE code = ?");
+
+  let inserted = 0;
+  for (const acc of DEFAULT_ACCOUNTS) {
+    const parentId = acc.parent_code ? (findByCode.get(acc.parent_code)?.id || null) : null;
+    const res = insert.run(
+      acc.code,
+      acc.name_ar,
+      acc.name_en,
+      acc.account_type,
+      acc.normal_balance,
+      parentId,
+      normalizedCurrency,
+      acc.allow_manual_posting,
+      acc.is_system
+    );
+    inserted += Number(res.changes || 0);
+  }
+  return inserted;
+}
+
+function migrateAccountingCore(db, options = {}) {
+  const { cleanSlate = false, currencyCode = "EGP" } = options;
   const run = db.transaction(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS accounting_accounts (
@@ -161,29 +194,8 @@ function migrateAccountingCore(db) {
         END;
     `);
 
-    const countRow = db.prepare("SELECT COUNT(*) AS total FROM accounting_accounts").get();
-    if (Number(countRow?.total || 0) === 0) {
-      const insert = db.prepare(`
-        INSERT OR IGNORE INTO accounting_accounts (
-          code, name_ar, name_en, account_type, normal_balance,
-          parent_id, currency_code, allow_manual_posting, is_active, is_system
-        ) VALUES (?, ?, ?, ?, ?, ?, 'EGP', ?, 1, ?)
-      `);
-      const findByCode = db.prepare("SELECT id FROM accounting_accounts WHERE code = ?");
-
-      for (const acc of DEFAULT_ACCOUNTS) {
-        const parentId = acc.parent_code ? (findByCode.get(acc.parent_code)?.id || null) : null;
-        insert.run(
-          acc.code,
-          acc.name_ar,
-          acc.name_en,
-          acc.account_type,
-          acc.normal_balance,
-          parentId,
-          acc.allow_manual_posting,
-          acc.is_system
-        );
-      }
+    if (!cleanSlate) {
+      seedDefaultAccounts(db, currencyCode);
     }
 
     db.exec(`
@@ -204,5 +216,6 @@ function migrateAccountingCore(db) {
 
 module.exports = {
   migrateAccountingCore,
+  seedDefaultAccounts,
   DEFAULT_ACCOUNTS
 };

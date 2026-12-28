@@ -33,6 +33,9 @@ lazy(
 )
 );
 
+const SetupWizardPage = lazy(() => import("./pages/SetupWizardPage"));
+const SignupPage = lazy(() => import("./pages/SignupPage"));
+
 /* =====================================
    HELPERS
 ===================================== */
@@ -151,6 +154,9 @@ setBooting
 useState(
 true
 );
+
+const [needsSetup, setNeedsSetup] = useState(false);
+const [saasMode, setSaasMode] = useState(false);
 
 const[
 user,
@@ -324,6 +330,22 @@ new AbortController();
 async function boot(){
 
 try{
+  try {
+    const setupRes = await api.get("/setup/status", {
+      signal: controller.signal,
+      _skipAuthLogout: true
+    });
+    if (setupRes?.data?.saasMode) {
+      setSaasMode(true);
+    }
+    if (setupRes?.data?.needsSetup === true) {
+      setNeedsSetup(true);
+      setUser(null);
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+      return;
+    }
+  } catch {}
 
 const res=
 
@@ -432,10 +454,45 @@ fallback={
 <Routes>
 
 <Route
+path="/setup"
+element={
+  needsSetup ? (
+    <SetupWizardPage
+      setUser={setUser}
+      setNeedsSetup={setNeedsSetup}
+      language={language}
+      setLanguage={setLanguage}
+      theme={theme}
+      setTheme={setTheme}
+    />
+  ) : (
+    <Navigate to={user ? "/" : "/login"} replace />
+  )
+}
+/>
+
+<Route
+path="/signup"
+element={
+  user ? (
+    <Navigate to="/" replace />
+  ) : (
+    <SignupPage
+      setUser={setUser}
+      language={language}
+      setLanguage={setLanguage}
+    />
+  )
+}
+/>
+
+<Route
 path="/login"
 element={
 
-user
+needsSetup ? (
+  <Navigate to="/setup" replace />
+) : user
 
 ?
 
@@ -450,6 +507,7 @@ replace
 setUser={
 setUser
 }
+saasMode={saasMode}
 />
 
 }
@@ -459,7 +517,9 @@ setUser
 path="/*"
 element={
 
-user
+needsSetup ? (
+  <Navigate to="/setup" replace />
+) : user
 
 ?
 
@@ -488,6 +548,8 @@ language
 setLanguage={
 setLanguage
 }
+
+saasMode={saasMode}
 
 />
 

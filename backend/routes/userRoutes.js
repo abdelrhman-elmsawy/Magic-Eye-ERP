@@ -18,6 +18,7 @@ const branchContext = require("../middleware/branchContext");
 
 const fullAdmin =
   require("../middleware/fullAdmin");
+const { requirePlanQuota } = require("../saas/tenantContext");
 
 const logActivity =
   require("../utils/logger");
@@ -282,6 +283,7 @@ router.post(
   auth,
   branchContext,
   fullAdmin,
+  requirePlanQuota("users"),
   async (req, res) => {
     try {
       const username =

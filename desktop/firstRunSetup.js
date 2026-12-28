@@ -22,14 +22,32 @@ function restrictWindowsSecretPermissions(secretPath, env = process.env) {
 }
 
 /**
+ * Resolve the per-install desktop data directory.
+ * Portable Windows executables store their data in a sibling MagicEyeData
+ * directory so every fresh machine/USB starts completely isolated and clean.
+ */
+function resolveDesktopDataDirectory({
+  userDataPath,
+  portableExecutableDir = process.env.PORTABLE_EXECUTABLE_DIR,
+  pathApi = path
+}) {
+  if (typeof portableExecutableDir === "string" && portableExecutableDir.trim() !== "") {
+    return pathApi.join(portableExecutableDir.trim(), "MagicEyeData");
+  }
+  return userDataPath;
+}
+
+/**
  * Prepare the per-user desktop data directory before the backend process starts.
- * Existing databases are never copied over or reset; credentials are generated
- * only when a new database is detected.
+ * Existing databases are never copied over or reset; new installs can either
+ * launch into the Clean-Slate Setup Wizard (setupWizard: true) or generate
+ * legacy one-time admin credentials.
  */
 function configureFirstRun({
   dataDirectory,
   resourcesPath,
   isPackaged,
+  setupWizard = false,
   env = process.env,
   fileSystem = fs,
   pathApi = path,
@@ -56,23 +74,32 @@ function configureFirstRun({
     ? "magic-eye://erp"
     : "http://127.0.0.1:3000";
   delete env.RESET_ADMIN_PASSWORD;
+  delete env.CLEAN_SLATE_SETUP;
 
-  // Copy a packaged legacy seed only into a new installation, never over user data.
   const isNewDatabase = !fileSystem.existsSync(databasePath);
   let firstRunCredentials = null;
 
   if (isNewDatabase) {
-    if (isPackaged && fileSystem.existsSync(bundledDatabasePath)) {
-      fileSystem.copyFileSync(bundledDatabasePath, databasePath);
-      env.RESET_ADMIN_PASSWORD = "1";
-    }
+    if (setupWizard) {
+      // Fresh zeroed-out database: user creates company, branch, currency, and
+      // owner credentials interactively in the First-Run Setup Wizard.
+      env.CLEAN_SLATE_SETUP = "1";
+      delete env.ADMIN_USER;
+      delete env.ADMIN_PASS;
+    } else {
+      // Copy a packaged legacy seed only into a new installation, never over user data.
+      if (isPackaged && fileSystem.existsSync(bundledDatabasePath)) {
+        fileSystem.copyFileSync(bundledDatabasePath, databasePath);
+        env.RESET_ADMIN_PASSWORD = "1";
+      }
 
-    firstRunCredentials = {
-      username: "admin",
-      password: cryptoApi.randomBytes(18).toString("base64url")
-    };
-    env.ADMIN_USER = firstRunCredentials.username;
-    env.ADMIN_PASS = firstRunCredentials.password;
+      firstRunCredentials = {
+        username: "admin",
+        password: cryptoApi.randomBytes(18).toString("base64url")
+      };
+      env.ADMIN_USER = firstRunCredentials.username;
+      env.ADMIN_PASS = firstRunCredentials.password;
+    }
   }
 
   if (isNewDatabase || !fileSystem.existsSync(secretPath)) {
@@ -88,8 +115,9 @@ function configureFirstRun({
     secretPath,
     bundledDatabasePath,
     isNewDatabase,
+    setupWizard: Boolean(isNewDatabase && setupWizard),
     firstRunCredentials
   };
 }
 
-module.exports = { configureFirstRun };
+module.exports = { configureFirstRun, resolveDesktopDataDirectory };

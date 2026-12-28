@@ -63,7 +63,7 @@ function safeUser(user) {
   };
 }
 
-function signToken(user) {
+function signToken(user, tenant = null) {
   return jwt.sign(
     {
       id: user.id,
@@ -72,7 +72,8 @@ function signToken(user) {
         user.username,
       branch_id:
         user.branch_id,
-      token_version: Number(user.token_version || 0)
+      token_version: Number(user.token_version || 0),
+      ...(tenant?.id ? { tenant_id: tenant.id, tenant_slug: tenant.slug } : {})
     },
     JWT_SECRET,
     {
@@ -255,7 +256,7 @@ router.post(
       );
 
       const token =
-  signToken(authenticatedUser);
+  signToken(authenticatedUser, req.tenant);
 
 /* Save token as HttpOnly Cookie */
 
@@ -284,6 +285,16 @@ return res.json({
   success: true,
   token,
   user: safeUser(authenticatedUser),
+  ...(req.tenant
+    ? {
+        tenant: {
+          id: req.tenant.id,
+          slug: req.tenant.slug,
+          company_name: req.tenant.company_name,
+          currency: req.tenant.currency
+        }
+      }
+    : {}),
   message: "Login successful"
 });
 
@@ -352,7 +363,25 @@ router.get(
 
       return res.json({
         success: true,
-        user
+        user,
+        ...(req.tenant
+          ? {
+              tenant: {
+                id: req.tenant.id,
+                slug: req.tenant.slug,
+                company_name: req.tenant.company_name,
+                currency: req.tenant.currency
+              },
+              subscription: req.subscription
+                ? {
+                    plan_code: req.subscription.plan_code,
+                    status: req.subscription.effective_status || req.subscription.status,
+                    trial_ends_at: req.subscription.trial_ends_at,
+                    current_period_end: req.subscription.current_period_end
+                  }
+                : null
+            }
+          : {})
       });
     } catch (err) {
       // Pass the error to the centralized error handling middleware

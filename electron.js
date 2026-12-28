@@ -28,7 +28,7 @@ const { pathToFileURL } =
 const { resolvePackagedAssetPath, isAllowedAppNavigation, isAllowedExternalUrl } = require("./desktop/runtimeSafety");
 const { createBackendSupervisor } = require("./desktop/backendSupervisor");
 const { waitForBackendHealth } = require("./desktop/backendHealth");
-const { configureFirstRun } = require("./desktop/firstRunSetup");
+const { configureFirstRun, resolveDesktopDataDirectory } = require("./desktop/firstRunSetup");
 
 const {
   fork
@@ -637,7 +637,11 @@ app.whenReady().then(
     }
 
     // Keep SQLite outside app.asar so packaged builds can write and retain data.
-    const dataDirectory = app.getPath("userData");
+    // Portable builds use a sibling MagicEyeData folder so every machine starts clean.
+    const dataDirectory = resolveDesktopDataDirectory({
+      userDataPath: app.getPath("userData"),
+      portableExecutableDir: process.env.PORTABLE_EXECUTABLE_DIR
+    });
     fs.mkdirSync(dataDirectory, { recursive: true });
     const logDirectory = path.join(dataDirectory, "logs");
     fs.mkdirSync(logDirectory, { recursive: true });
@@ -648,7 +652,8 @@ app.whenReady().then(
     const firstRun = configureFirstRun({
       dataDirectory,
       resourcesPath: process.resourcesPath,
-      isPackaged: app.isPackaged
+      isPackaged: app.isPackaged,
+      setupWizard: process.env.LEGACY_AUTO_ADMIN !== "1"
     });
     firstRunCredentials = firstRun.firstRunCredentials;
 

@@ -1,0 +1,23 @@
+services:
+  magic-eye-saas:
+    build: .
+    container_name: magic-eye-erp-saas
+    restart: unless-stopped
+    ports:
+      - "${PORT:-5000}:5000"
+    env_file:
+      - .env.saas
+    environment:
+      NODE_ENV: production
+      SAAS_MODE: "true"
+      SERVE_FRONTEND: "true"
+      HOST: 0.0.0.0
+      PORT: 5000
+      SAAS_DATA_DIR: /data/saas
+      DB_FILE: /data/saas/default.db
+      APP_DATA_DIR: /data/saas/app-data
+    volumes:
+      - magic_eye_saas_data:/data/saas
+
+volumes:
+  magic_eye_saas_data:

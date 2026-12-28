@@ -58,6 +58,32 @@ export function getAllowedPages(role) {
   return [...(permissions[normalize(role)] || [])];
 }
 
+const HOME_PAGE_ORDER = [
+  "dashboard",
+  "reports",
+  "products",
+  "sales",
+  "purchases",
+  "customers",
+  "suppliers",
+  "users",
+  "installments",
+  "alerts",
+  "accounting",
+  "documents",
+  "warehouses",
+  "finance-ops",
+  "manufacturing",
+  "branches",
+  "settings",
+  "preferences"
+];
+
+export function getHomePage(role) {
+  const first = HOME_PAGE_ORDER.find((page) => canAccess(role, page));
+  return first ? `/${first}` : "/dashboard";
+}
+
 export function hasAnyAccess(role, pages = []) {
   return pages.some((page) => canAccess(role, page));
 }
@@ -82,6 +108,7 @@ export default {
   isOperationsAdmin,
   canViewFinancialDetails,
   getAllowedPages,
+  getHomePage,
   hasAnyAccess,
   hasAllAccess,
   roleExists

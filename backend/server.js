@@ -21,8 +21,11 @@ const db = require("./db");
 const { resolveSocketBranch, branchRoom } = require("./utils/branchSocket");
 const { createUploadStaticMiddleware } = require("./utils/uploadStatic");
 const { createClientCorsMiddleware } = require("./utils/clientCors");
-const { uploadsRateLimit } = require("./middleware/rateLimit");
+const { apiRateLimit, uploadsRateLimit } = require("./middleware/rateLimit");
 const auth = require("./middleware/auth");
+const { resolveTenantContextMiddleware } = require("./saas/tenantContext");
+const { getControlPlaneDb, resetControlPlaneSingleton } = require("./saas/controlPlaneDb");
+const { getTenantDb, closeAllTenantDbs } = require("./saas/tenantDbManager");
 
 /* ==================================
    CONFIG
@@ -166,7 +169,10 @@ app.use(
 
 app.use(
   express.json({
-    limit: "4mb"
+    limit: "4mb",
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    }
   })
 );
 
@@ -471,7 +477,26 @@ io.use(
         return next(new Error("Unauthorized"));
       }
 
-      const user = db.get(
+      let targetDb = db;
+      let tenantId = null;
+
+      if (process.env.SAAS_MODE === "true") {
+        if (!decoded.tenant_id) {
+          return next(new Error("Unauthorized"));
+        }
+        const cp = getControlPlaneDb();
+        const tenant = cp.get(
+          "SELECT * FROM saas_tenants WHERE id=? AND status='active' LIMIT 1",
+          [decoded.tenant_id]
+        );
+        if (!tenant) {
+          return next(new Error("Unauthorized"));
+        }
+        tenantId = tenant.id;
+        targetDb = getTenantDb(tenant);
+      }
+
+      const user = targetDb.get(
         `
         SELECT id, username, role, branch_id, is_active, token_version
         FROM users
@@ -491,7 +516,7 @@ io.use(
       }
 
       const branchId = resolveSocketBranch(
-        db,
+        targetDb,
         user,
         socket.handshake.auth?.branchId
       );
@@ -503,6 +528,7 @@ io.use(
         branch_id: user.branch_id
       };
       socket.data.branchId = branchId;
+      socket.data.tenantId = tenantId;
 
       return next();
     } catch {
@@ -516,7 +542,7 @@ io.on(
   (
     socket
   ) => {
-    socket.join(branchRoom(socket.data.branchId));
+    socket.join(branchRoom(socket.data.branchId, socket.data.tenantId));
 
     log(
       "Socket:",
@@ -535,6 +561,12 @@ io.on(
     );
   }
 );
+
+/* ==================================
+   SAAS MULTI-TENANT CONTEXT
+================================== */
+
+app.use(resolveTenantContextMiddleware);
 
 /* ==================================
    ROUTES
@@ -561,6 +593,16 @@ function load(
     throw e;
   }
 }
+
+load(
+  "/api/setup",
+  "./routes/setupRoutes"
+);
+
+load(
+  "/api/saas",
+  "./routes/saasRoutes"
+);
 
 load(
   "/api/branches",
@@ -661,6 +703,21 @@ load(
   "/api/system",
   "./routes/systemRoutes"
 );
+
+/* ==================================
+   OPTIONAL SPA FRONTEND (CLOUD SAAS)
+================================== */
+
+if (process.env.SERVE_FRONTEND === "true") {
+  const buildDir = path.resolve(__dirname, "..", "build");
+  if (fs.existsSync(buildDir)) {
+    app.use(express.static(buildDir));
+    app.get(/^(?!\/api(?:\/|$)|\/uploads(?:\/|$)|\/health$).*/, apiRateLimit, (req, res) => {
+      return res.sendFile(path.join(buildDir, "index.html"));
+    });
+  }
+}
+
 /* ==================================
    404
 ================================== */
@@ -715,12 +772,16 @@ app.use(
    START
 ================================== */
 
+const HOST =
+  process.env.HOST ||
+  (process.env.SAAS_MODE === "true" ? "0.0.0.0" : "127.0.0.1");
+
 server.listen(
   PORT,
-  "127.0.0.1",
+  HOST,
   () =>
     log(
-      `Server On ${PORT}`
+      `Server On ${HOST}:${PORT}`
     )
 );
 
@@ -732,6 +793,9 @@ function shutdown() {
   log(
     "Shutting down..."
   );
+
+  try { closeAllTenantDbs(); } catch {}
+  try { resetControlPlaneSingleton(); } catch {}
 
   server.close(
     () =>

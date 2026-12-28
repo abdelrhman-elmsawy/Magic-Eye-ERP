@@ -160,6 +160,9 @@ const ManufacturingWorkspace =
     )
   );
 
+const BillingPage = lazy(() => import("../components/BillingPage"));
+const PlatformAdminPage = lazy(() => import("../components/PlatformAdminPage"));
+
 /* =====================================
    ROUTE CONFIG
 ===================================== */
@@ -631,6 +634,26 @@ const ROUTES = [
     component: ManufacturingWorkspace,
     props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
       products: stats.products,
+      language
+    })
+  },
+
+  {
+    path: "/billing",
+    page: "settings",
+    component: BillingPage,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      user,
+      language
+    })
+  },
+
+  {
+    path: "/platform-admin",
+    page: "settings",
+    component: PlatformAdminPage,
+    props: (stats, actions, user, setInvoice, theme, setTheme, language) => ({
+      user,
       language
     })
   }

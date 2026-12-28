@@ -5,6 +5,7 @@ const { apiRateLimit } = require("../middleware/rateLimit");
 router.use(apiRateLimit);
 const db = require("../db");
 const auth = require("../middleware/auth");
+const { requirePlanQuota } = require("../saas/tenantContext");
 const { isOwnerRole, normalizeRole } = require("../utils/rolePolicy");
 const { resolvePerformanceRange } = require("../utils/reportingPerformance");
 
@@ -259,7 +260,7 @@ router.patch("/:id/activity", auth, ownerOnly, (req, res) => {
   }
 });
 
-router.post("/", auth, ownerOnly, (req, res) => {
+router.post("/", auth, ownerOnly, requirePlanQuota("branches"), (req, res) => {
   const code = clean(req.body.code).toUpperCase();
   const name = clean(req.body.name);
 

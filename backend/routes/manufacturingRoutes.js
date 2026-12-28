@@ -112,6 +112,13 @@ router.post("/boms", (req, res) => {
     }
 
     const createTx = db.transaction(() => {
+      const finishedProduct = db
+        .prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?")
+        .get(finishedProductId, req.branchId);
+      if (!finishedProduct) {
+        throw Object.assign(new Error("Finished product not found in active branch"), { status: 404 });
+      }
+
       const insert = db
         .prepare(`
           INSERT INTO bills_of_material (
@@ -132,6 +139,15 @@ router.post("/boms", (req, res) => {
         const unitCostCents = Number(comp?.unit_cost_cents ?? 0);
         if (!Number.isInteger(compId) || compId <= 0) {
           throw Object.assign(new Error(`Component ${index + 1}: invalid component_product_id`), { status: 400 });
+        }
+        const compProduct = db
+          .prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?")
+          .get(compId, req.branchId);
+        if (!compProduct) {
+          throw Object.assign(
+            new Error(`Component ${index + 1}: product #${compId} not found in active branch`),
+            { status: 404 }
+          );
         }
         if (!Number.isFinite(qty) || qty <= 0) {
           throw Object.assign(new Error(`Component ${index + 1}: quantity_required must be positive`), { status: 400 });

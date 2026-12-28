@@ -43,6 +43,7 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.saas.example
 
 # ==================================
 # Cache
@@ -116,13 +117,14 @@ vite.svg
 # Exclude Wolf tool files
 .wolf/
 
-# Local database files
+# Local database files & encrypted backups
 backend/database*.db
 backend/database*.db-shm
 backend/database*.db-wal
-
-# Reviewed, clean database seed intentionally included in desktop packages.
-!backend/database-seed.db
+*.db.enc
+tenants/
+saas-data/
+MagicEyeData/
 
 # Local PowerShell sandbox/profile artifacts
 Microsoft/

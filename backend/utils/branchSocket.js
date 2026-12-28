@@ -44,18 +44,26 @@ function resolveSocketBranch(db, user, requestedBranchValue) {
   return Number(branch.id);
 }
 
-function branchRoom(branchId) {
+function branchRoom(branchId, tenantId = null) {
   const id = parseBranchId(branchId);
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new Error("Invalid branch room");
   }
-  return "branch:" + id;
+  const cleanTenant = tenantId ? String(tenantId).trim() : "";
+  return cleanTenant ? `tenant:${cleanTenant}:branch:${id}` : "branch:" + id;
 }
 
-function emitToBranch(io, branchId, event) {
+function emitToBranch(io, branchId, event, tenantId = null) {
   if (!io || typeof io.to !== "function" || !event) return false;
   try {
-    io.to(branchRoom(branchId)).emit(String(event));
+    let resolvedTenantId = tenantId;
+    if (!resolvedTenantId) {
+      try {
+        const db = require("../db");
+        resolvedTenantId = db.tenantDbStore?.getStore()?.tenant?.id || null;
+      } catch {}
+    }
+    io.to(branchRoom(branchId, resolvedTenantId)).emit(String(event));
     return true;
   } catch {
     return false;

@@ -43,6 +43,20 @@ function getPartyBalanceCents(branchId, partyType, partyId) {
   return Number(row?.balance_cents || 0);
 }
 
+function assertPartyBranchOwnership(partyType, partyId, branchId) {
+  const table = partyType === "customer" ? "customers" : "suppliers";
+  const row = db
+    .prepare(`SELECT id, branch_id FROM ${table} WHERE id = ? LIMIT 1`)
+    .get(partyId);
+  // If a real party record exists in another branch, deny cross-branch access.
+  if (row && Number(row.branch_id) !== Number(branchId)) {
+    throw Object.assign(
+      new Error(`${partyType === "customer" ? "Customer" : "Supplier"} not found in active branch`),
+      { status: 404 }
+    );
+  }
+}
+
 router.use(auth, branchContext, requireSubledgerRole);
 
 /* =========================
@@ -56,6 +70,7 @@ router.get("/profiles/:partyType/:partyId", (req, res) => {
     if (!ALLOWED_PARTY_TYPES.has(partyType) || !Number.isInteger(partyId) || partyId <= 0) {
       return res.status(400).json({ success: false, message: "Valid partyType and partyId are required" });
     }
+    assertPartyBranchOwnership(partyType, partyId, req.branchId);
     const profile = db
       .prepare(`
         SELECT * FROM party_profiles
@@ -75,6 +90,9 @@ router.get("/profiles/:partyType/:partyId", (req, res) => {
       }
     });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ success: false, message: err.message });
+    }
     console.error("GET PARTY PROFILE ERROR:", err);
     return res.status(500).json({ success: false, message: "Failed to load party profile" });
   }
@@ -87,6 +105,7 @@ router.put("/profiles/:partyType/:partyId", (req, res) => {
     if (!ALLOWED_PARTY_TYPES.has(partyType) || !Number.isInteger(partyId) || partyId <= 0) {
       return res.status(400).json({ success: false, message: "Valid partyType and partyId are required" });
     }
+    assertPartyBranchOwnership(partyType, partyId, req.branchId);
 
     const creditLimitCents = Number(req.body?.credit_limit_cents ?? 0);
     const openingBalanceCents = Number(req.body?.opening_balance_cents ?? 0);
@@ -133,6 +152,9 @@ router.put("/profiles/:partyType/:partyId", (req, res) => {
     logActivity(req.user, "UPDATE_PARTY_PROFILE", `Updated ${partyType} #${partyId} profile`, req.ip, req.branchId);
     return res.json({ success: true, data: updated });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ success: false, message: err.message });
+    }
     console.error("UPDATE PARTY PROFILE ERROR:", err);
     return res.status(500).json({ success: false, message: "Failed to update party profile" });
   }
@@ -168,6 +190,7 @@ router.post("/entries", (req, res) => {
     }
 
     const insertTx = db.transaction(() => {
+      assertPartyBranchOwnership(partyType, partyId, req.branchId);
       if (partyType === "customer" && debitCents > 0) {
         const profile = db
           .prepare("SELECT credit_limit_cents FROM party_profiles WHERE branch_id = ? AND party_type = ? AND party_id = ?")
@@ -228,6 +251,7 @@ router.get("/statement/:partyType/:partyId", (req, res) => {
     if (!ALLOWED_PARTY_TYPES.has(partyType) || !Number.isInteger(partyId) || partyId <= 0) {
       return res.status(400).json({ success: false, message: "Valid partyType and partyId are required" });
     }
+    assertPartyBranchOwnership(partyType, partyId, req.branchId);
 
     const fromDate = req.query.from ? String(req.query.from).trim() : null;
     const toDate = req.query.to ? String(req.query.to).trim() : null;
@@ -302,6 +326,9 @@ router.get("/statement/:partyType/:partyId", (req, res) => {
       }
     });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ success: false, message: err.message });
+    }
     console.error("GET STATEMENT ERROR:", err);
     return res.status(500).json({ success: false, message: "Failed to build party statement" });
   }
@@ -358,6 +385,18 @@ router.post("/schedules", (req, res) => {
     if (!Number.isInteger(amountCents) || amountCents <= 0) {
       return res.status(400).json({ success: false, message: "amount_cents must be a positive integer" });
     }
+    assertPartyBranchOwnership(partyType, partyId, req.branchId);
+    if (documentId !== null) {
+      if (!Number.isInteger(documentId) || documentId <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid document_id" });
+      }
+      const doc = db
+        .prepare("SELECT id FROM commercial_documents WHERE id = ? AND branch_id = ?")
+        .get(documentId, req.branchId);
+      if (!doc) {
+        return res.status(404).json({ success: false, message: "Document not found in active branch" });
+      }
+    }
 
     const result = db
       .prepare(`
@@ -370,6 +409,9 @@ router.post("/schedules", (req, res) => {
     const created = db.prepare("SELECT * FROM installment_schedules WHERE id = ?").get(result.lastInsertRowid);
     return res.status(201).json({ success: true, data: created });
   } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ success: false, message: err.message });
+    }
     console.error("CREATE SCHEDULE ERROR:", err);
     return res.status(500).json({ success: false, message: "Failed to create installment schedule" });
   }

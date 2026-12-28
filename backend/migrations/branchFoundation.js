@@ -30,7 +30,8 @@ function ensureBranchColumn(db, table) {
   return true;
 }
 
-function createBranchRegistry(db) {
+function createBranchRegistry(db, options = {}) {
+  const { cleanSlate = false } = options;
   db.exec(
     "CREATE TABLE IF NOT EXISTS branches (" +
     "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -48,12 +49,16 @@ function createBranchRegistry(db) {
     "ON branches(is_default) WHERE is_default=1"
   );
 
-  // Existing installs already default users to branch_id=1.
-  // This registry row does not assign any historical operational records.
-  db.prepare(
-    "INSERT OR IGNORE INTO branches (id, code, name, is_active, is_default) " +
-    "VALUES (1, 'MAIN', 'Main Branch', 1, 1)"
-  ).run();
+  // In clean-slate first-run mode, leave branches empty so the owner creates
+  // their own main branch during the Setup Wizard.
+  if (!cleanSlate) {
+    // Existing installs already default users to branch_id=1.
+    // This registry row does not assign any historical operational records.
+    db.prepare(
+      "INSERT OR IGNORE INTO branches (id, code, name, is_active, is_default) " +
+      "VALUES (1, 'MAIN', 'Main Branch', 1, 1)"
+    ).run();
+  }
 
   // Preserve existing user branch references, but require verification for
   // branch IDs other than the existing default.
@@ -169,7 +174,7 @@ function createRelationshipGuards(db) {
  * Existing business rows intentionally keep branch_id=NULL until an owner
  * explicitly reviews and maps their historical ownership.
  */
-function migrateBranchFoundation(db) {
+function migrateBranchFoundation(db, options = {}) {
   const run = db.transaction(() => {
     db.exec(
       "CREATE TABLE IF NOT EXISTS app_migrations (" +
@@ -178,7 +183,7 @@ function migrateBranchFoundation(db) {
       ")"
     );
 
-    createBranchRegistry(db);
+    createBranchRegistry(db, options);
 
     const addedColumns = [];
     for (const table of OPERATIONAL_TABLES) {

@@ -132,6 +132,18 @@ const ALL_MENUS = [
     key: "settings",
     label: "Settings",
     icon: <Settings size={18} />
+  },
+  {
+    key: "billing",
+    accessPage: "settings",
+    label: "Billing",
+    icon: <Crown size={18} />
+  },
+  {
+    key: "platform-admin",
+    accessPage: "settings",
+    label: "SaaS Admin",
+    icon: <Sparkles size={18} />
   }
 ];
 
@@ -171,7 +183,7 @@ const MENU_GROUPS = [
     key: "system",
     label: "System",
     labelAr: "النظام",
-    items: ["branches", "users", "alerts", "preferences", "settings"]
+    items: ["branches", "users", "alerts", "preferences", "settings", "billing", "platform-admin"]
   }
 ];
 
@@ -194,6 +206,8 @@ const AR_MENU_LABELS = {
   "Finance Ops": "الأصول والشيكات",
   Manufacturing: "التصنيع",
   Settings: "الإعدادات",
+  Billing: "الاشتراك والفوترة",
+  "SaaS Admin": "إدارة المنصة",
   Preferences: "تفضيلاتي"
 };
 
@@ -353,10 +367,12 @@ export default function Sidebar({
   }, [mobileOpen, onClose]);
 
   useEffect(() => {
+    const matched = ALL_MENUS.find((item) => item.key === page);
+    const requiredPage = matched?.accessPage || page;
     if (
       !canAccess(
         role,
-        page
+        requiredPage
       )
     ) {
       setPage(
@@ -377,7 +393,7 @@ export default function Sidebar({
         (x) =>
           canAccess(
             role,
-            x.key
+            x.accessPage || x.key
           )
       ).map((item) =>
         ["staff", "cashier"].includes(String(role).trim().toLowerCase()) &&

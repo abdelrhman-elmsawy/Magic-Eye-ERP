@@ -236,6 +236,21 @@ router.post("/checks", (req, res) => {
       return res.status(400).json({ success: false, message: "amount_cents must be a positive integer" });
     }
 
+    if (partyId !== null) {
+      if (!Number.isSafeInteger(partyId) || partyId <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid party_id" });
+      }
+      if (partyType === "customer" || partyType === "supplier") {
+        const table = partyType === "customer" ? "customers" : "suppliers";
+        const party = db
+          .prepare(`SELECT id FROM ${table} WHERE id = ? AND branch_id = ?`)
+          .get(partyId, req.branchId);
+        if (!party) {
+          return res.status(404).json({ success: false, message: "Party not found in active branch" });
+        }
+      }
+    }
+
     const exists = db
       .prepare("SELECT id FROM checks_register WHERE branch_id = ? AND check_number = ? AND direction = ?")
       .get(req.branchId, checkNumber, direction);
@@ -332,6 +347,17 @@ router.post("/expenses", (req, res) => {
 
     if (!Number.isInteger(amountCents) || amountCents <= 0) {
       return res.status(400).json({ success: false, message: "amount_cents must be a positive integer" });
+    }
+    if (accountId !== null) {
+      if (!Number.isSafeInteger(accountId) || accountId <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid account_id" });
+      }
+      const account = db
+        .prepare("SELECT id FROM accounting_accounts WHERE id = ? AND is_active = 1")
+        .get(accountId);
+      if (!account) {
+        return res.status(404).json({ success: false, message: "Accounting account not found or inactive" });
+      }
     }
 
     const expenseNumber = generateExpenseNumber(req.branchId);

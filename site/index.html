@@ -960,6 +960,87 @@
       .cb-preview-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .cb-preview-body { grid-template-columns: 1fr; }
     }
+
+    /* SaaS Pricing Grid */
+    .pricing-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .seg-group {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--cb-glass);
+      box-shadow: inset 0 0 0 1px var(--cb-rim);
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .seg-btn.active {
+      background: var(--cb-pill);
+      color: var(--cb-on-pill);
+    }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .price-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 28px;
+      border-radius: 24px;
+      background: var(--cb-glass);
+      box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+      backdrop-filter: blur(18px);
+    }
+    .price-card.featured {
+      background: var(--cb-ocean);
+      color: #f3f7f8;
+      --muted: rgba(243, 247, 248, 0.82);
+    }
+    .price-card.featured .btn-primary {
+      background: #f3f7f8;
+      color: #14202a;
+    }
+    .price-amount {
+      font-size: 2.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 10px 0 4px;
+      direction: ltr;
+      display: inline-block;
+    }
+    .price-period {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .price-pay-note {
+      margin-top: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    @media (max-width: 960px) {
+      .pricing-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -976,6 +1057,7 @@
       <nav aria-label="Primary navigation">
         <ul class="nav-links">
           <li><a href="#modules" data-i18n="nav_modules">الوحدات</a></li>
+          <li><a href="#pricing" data-i18n="nav_pricing">الاشتراكات والأسعار</a></li>
           <li><a href="#download" data-i18n="nav_download">التحميل</a></li>
           <li><a href="#architecture" data-i18n="nav_arch">البنية والأمان</a></li>
           <li><a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP" target="_blank" rel="noopener noreferrer">GitHub</a></li>
@@ -1013,7 +1095,11 @@
         </p>
 
         <div class="hero-cta">
-          <a href="#download" class="btn btn-primary">
+          <a href="#pricing" class="btn btn-primary">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span data-i18n="cta_saas">ابدأ تجربة SaaS المجانية</span>
+          </a>
+          <a href="#download" class="btn btn-secondary">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span data-i18n="cta_download">تحميل لنظام Windows</span>
           </a>
@@ -1045,36 +1131,36 @@
         <div class="cb-preview" aria-hidden="true">
           <div class="cb-preview-tiles">
             <div class="cb-ptile sky">
-              <small>Active Sales</small>
+              <small data-i18n="prev_sales">المبيعات النشطة</small>
               <strong>48,320</strong>
               <em>+14.2%</em>
             </div>
             <div class="cb-ptile mint">
-              <small>Revenue</small>
+              <small data-i18n="prev_rev">الإيرادات</small>
               <strong>39,500</strong>
               <em>+7.6%</em>
             </div>
             <div class="cb-ptile lemon">
-              <small>Units Sold</small>
+              <small data-i18n="prev_units">الوحدات المباعة</small>
               <strong>3,842</strong>
               <em>+6.4%</em>
             </div>
             <div class="cb-ptile coral">
-              <small>Conversion</small>
-              <strong>4.8%</strong>
-              <em>Live</em>
+              <small data-i18n="prev_conv">معدل التحصيل</small>
+              <strong>94.8%</strong>
+              <em data-i18n="prev_live">مباشر</em>
             </div>
           </div>
           <div class="cb-preview-body">
             <div class="cb-pocean">
-              <small style="opacity:.78;font-weight:700">Sales Performance</small>
+              <small style="opacity:.78;font-weight:700" data-i18n="prev_perf">أداء الفروع</small>
               <strong style="font-size:2.3rem;line-height:1.1;margin:8px 0">86<span style="font-size:1rem;opacity:.75">/100</span></strong>
-              <span style="font-size:.82rem;opacity:.82">Branches synced · Double-entry OK</span>
+              <span style="font-size:.82rem;opacity:.82" data-i18n="prev_sync">قاعدة معزولة لكل شركة • قيد مزدوج</span>
             </div>
             <div class="cb-pbars">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <strong style="font-size:.92rem">Monthly Revenue</strong>
-                <span style="font-size:.76rem;color:var(--muted);font-weight:700">Offline-First SQLite</span>
+                <strong style="font-size:.92rem" data-i18n="prev_monthly">الإيراد الشهري</strong>
+                <span style="font-size:.76rem;color:var(--muted);font-weight:700" data-i18n="prev_mode">Cloud SaaS + Offline Desktop</span>
               </div>
               <div class="cb-bars-row">
                 <i style="height:42%"></i>
@@ -1178,6 +1264,85 @@
       </div>
     </section>
 
+    <section id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="pr_kicker">الاشتراكات السحابية والهجينة (SaaS)</span>
+          <h2 data-i18n="pr_title">خطط شهرية مرنة تبدأ بتجربة مجانية 14 يوماً</h2>
+          <p data-i18n="pr_sub">كل شركة مشتركة تحصل على قاعدة بيانات SQLite معزولة وفارغة 100% — مع دعم الدفع بالجنيه المصري عبر Paymob (بطاقات/ميزة/فودافون كاش/فوري) أو عالمياً عبر Paddle وLemon Squeezy.</p>
+        </div>
+
+        <div class="pricing-controls">
+          <div class="seg-group" role="group" aria-label="Billing Cycle">
+            <button type="button" class="seg-btn active" id="cycle-monthly" data-i18n="pr_monthly">اشتراك شهري</button>
+            <button type="button" class="seg-btn" id="cycle-yearly" data-i18n="pr_yearly">سنوي (وفر 20%)</button>
+          </div>
+          <div class="seg-group" role="group" aria-label="Currency">
+            <button type="button" class="seg-btn active" id="curr-egp">EGP (مصر)</button>
+            <button type="button" class="seg-btn" id="curr-usd">USD (عالمي / خليجي)</button>
+          </div>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="price-card">
+            <div>
+              <h3 class="dl-title" data-i18n="p1_name">الباقة الأساسية (Starter)</h3>
+              <p style="color:var(--muted);font-size:0.9rem;margin-top:6px" data-i18n="p1_desc">للمحل الواحد ونقاط البيع وإدارة المخزون والعملاء.</p>
+              <div>
+                <span class="price-amount" id="price-starter">349 EGP</span>
+                <span class="price-period" data-price-period>/ شهر</span>
+              </div>
+              <ul class="dl-list" style="margin-top:14px">
+                <li><span data-i18n="p1_f1">• فرع واحد و3 مستخدمين وحتى 500 صنف</span></li>
+                <li><span data-i18n="p1_f2">• نقاط البيع POS والمخزون والعملاء والموردين</span></li>
+                <li><span data-i18n="p1_f3">• قاعدة بيانات معزولة 100% وتقارير فورية</span></li>
+              </ul>
+            </div>
+            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/blob/main/docs/SAAS_ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="pr_cta_trial">ابدأ تجربة 14 يوم مجاناً</a>
+          </article>
+
+          <article class="price-card featured">
+            <span class="dl-badge" data-i18n="pr_popular">الأكثر طلباً</span>
+            <div>
+              <h3 class="dl-title" data-i18n="p2_name">باقة الأعمال (Business)</h3>
+              <p style="color:var(--muted);font-size:0.9rem;margin-top:6px" data-i18n="p2_desc">للشركات متعددة الفروع مع المحاسبة الكاملة وترخيص سطح المكتب الهجين.</p>
+              <div>
+                <span class="price-amount" id="price-business">799 EGP</span>
+                <span class="price-period" data-price-period>/ شهر</span>
+              </div>
+              <ul class="dl-list" style="margin-top:14px">
+                <li><span data-i18n="p2_f1">• حتى 5 فروع و15 مستخدماً و10,000 صنف</span></li>
+                <li><span data-i18n="p2_f2">• محاسبة القيد المزدوج، الخزينة، المستندات، والأقساط</span></li>
+                <li><span data-i18n="p2_f3">• يشمل ترخيص Windows Desktop POS الشهري (يعمل أوفلاين)</span></li>
+              </ul>
+            </div>
+            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/blob/main/docs/SAAS_ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-i18n="pr_cta_start">اشترك أو جرّب مجاناً</a>
+          </article>
+
+          <article class="price-card">
+            <div>
+              <h3 class="dl-title" data-i18n="p3_name">باقة المؤسسات (Enterprise)</h3>
+              <p style="color:var(--muted);font-size:0.9rem;margin-top:6px" data-i18n="p3_desc">كافة الوحدات بما فيها التصنيع BOM والأصول الثابتة والفروع غير المحدودة.</p>
+              <div>
+                <span class="price-amount" id="price-enterprise">1,499 EGP</span>
+                <span class="price-period" data-price-period>/ شهر</span>
+              </div>
+              <ul class="dl-list" style="margin-top:14px">
+                <li><span data-i18n="p3_f1">• حتى 100 فرع و200 مستخدم وأصناف غير محدودة</span></li>
+                <li><span data-i18n="p3_f2">• التصنيع BOM، الشيكات، الأصول الثابتة، وجميع الوحدات</span></li>
+                <li><span data-i18n="p3_f3">• تراخيص Desktop هجينة + نسخ احتياطي مشفّر AES-256-GCM</span></li>
+              </ul>
+            </div>
+            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/blob/main/docs/SAAS_ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="pr_cta_trial">ابدأ تجربة 14 يوم مجاناً</a>
+          </article>
+        </div>
+
+        <p class="price-pay-note" data-i18n="pr_pay_note">
+          وسائل الدفع المدعومة: Paymob (Visa / Mastercard / ميزة / فودافون كاش / فوري) • Paddle &amp; Lemon Squeezy (عالمي وخليجي) • التحويل اليدوي عبر إنستاباي.
+        </p>
+      </div>
+    </section>
+
     <section id="download">
       <div class="container">
         <div class="section-head">
@@ -1208,7 +1373,7 @@
                 <span data-i18n="dl_s3">ترقية سلسة مع الحفاظ على قاعدة البيانات المحلية.</span>
               </li>
             </ul>
-            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span data-i18n="dl_btn_releases">التحميل من GitHub Releases</span>
             </a>
@@ -1223,18 +1388,18 @@
             <ul class="dl-list">
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                <span data-i18n="dl_p1">لا تحتاج إلى صلاحيات تثبيت أو تعديل على النظام.</span>
+                <span data-i18n="dl_p1">لا تحتاج إلى صلاحيات تثبيت وتبدأ بقاعدة بيانات فارغة ومعزولة داخل MagicEyeData.</span>
               </li>
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                <span data-i18n="dl_p2">تشمل كامل واجهة React وخادم Node/SQLite المدمج.</span>
+                <span data-i18n="dl_p2">تشمل معالج الإعداد لأول تشغيل لتخصيص اسم شركتك وعملتك وحساب المالك بنفسك.</span>
               </li>
               <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                <span data-i18n="dl_p3">مناسبة لاختبار الإصدارات الجديدة قبل التعميم.</span>
+                <span data-i18n="dl_p3">تدعم العمل المستقل أو الربط الشهري بترخيص SaaS الهجين (Ed25519).</span>
               </li>
             </ul>
-            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+            <a href="https://github.com/abdelrhman-elmsawy/Magic-Eye-ERP/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span data-i18n="dl_btn_port">فتح المستودع والإصدارات</span>
             </a>
@@ -1328,21 +1493,56 @@
       ar: {
         title: 'Magic Eye ERP — نظام إدارة موارد المؤسسات',
         nav_modules: 'الوحدات',
+        nav_pricing: 'الاشتراكات والأسعار',
         nav_download: 'التحميل',
         nav_arch: 'البنية والأمان',
-        hero_badge: 'الإصدار المستقر 7.4.2 • متاح الآن لنظام Windows',
+        hero_badge: 'الإصدار المستقر 7.4.2 • سحابي (SaaS) وسطح مكتب لـ Windows',
         hero_title_1: 'إدارة كاملة لشركتك من',
-        hero_title_2: 'تطبيق سطح مكتب واحد',
-        hero_desc: 'Magic Eye ERP يجمع المحاسبة بنظام القيد المزدوج، الخزينة والبنوك، المخازن متعددة الفروع، المستندات التجارية، التصنيع، ونقاط البيع — يعمل محلياً بسرعة عالية مع عزل كامل للفروع وصلاحيات دقيقة.',
+        hero_title_2: 'منصة سحابية وتطبيق سطح مكتب واحد',
+        hero_desc: 'Magic Eye ERP يجمع المحاسبة بنظام القيد المزدوج، الخزينة والبنوك، المخازن متعددة الفروع، المستندات التجارية، التصنيع، ونقاط البيع — بقاعدة بيانات فارغة ومعزولة لكل شركة مع اشتراكات شهرية مرنة ونسخة Windows أوفلاين.',
+        cta_saas: 'ابدأ تجربة SaaS المجانية',
         cta_download: 'تحميل لنظام Windows',
         cta_repo: 'عرض المستودع على GitHub',
-        pill_offline: 'يعمل بدون إنترنت (SQLite)',
+        pill_offline: 'سحابي SaaS أو أوفلاين (SQLite)',
         pill_rbac: 'عزل الفروع وصلاحيات RBAC',
         pill_bilingual: 'عربي (RTL) / إنجليزي (LTR)',
         pill_hardware: 'طباعة حرارية / A4 وقارئ باركود',
+        prev_sales: 'المبيعات النشطة',
+        prev_rev: 'الإيرادات',
+        prev_units: 'الوحدات المباعة',
+        prev_conv: 'معدل التحصيل',
+        prev_live: 'مباشر',
+        prev_perf: 'أداء الفروع',
+        prev_sync: 'قاعدة معزولة لكل شركة • قيد مزدوج',
+        prev_monthly: 'الإيراد الشهري',
+        prev_mode: 'Cloud SaaS + Offline Desktop',
         modules_kicker: 'الوحدات',
         modules_title: 'كل ما تحتاجه لإدارة العمليات المالية والتشغيلية',
-        modules_sub: 'منظومة مترابطة تُرحّل العمليات التشغيلية تلقائياً إلى الحسابات العامة وتضمن دقة الأرصدة والتقارير في كل فرع.',
+        modules_sub: 'منظومة متكاملة تضم دفتر أستاذ عام بنظام القيد المزدوج، خزينة وبنوك مرتبطة بالقيود، مخازن متعددة، ومستندات تجارية بعزل تام لكل فرع.',
+        pr_kicker: 'الاشتراكات السحابية والهجينة (SaaS)',
+        pr_title: 'خطط شهرية مرنة تبدأ بتجربة مجانية 14 يوماً',
+        pr_sub: 'كل شركة مشتركة تحصل على قاعدة بيانات SQLite معزولة وفارغة 100% — مع دعم الدفع بالجنيه المصري عبر Paymob (بطاقات/ميزة/فودافون كاش/فوري) أو عالمياً عبر Paddle وLemon Squeezy.',
+        pr_monthly: 'اشتراك شهري',
+        pr_yearly: 'سنوي (وفر 20%)',
+        pr_popular: 'الأكثر طلباً',
+        p1_name: 'الباقة الأساسية (Starter)',
+        p1_desc: 'للمحل الواحد ونقاط البيع وإدارة المخزون والعملاء.',
+        p1_f1: '• فرع واحد و3 مستخدمين وحتى 500 صنف',
+        p1_f2: '• نقاط البيع POS والمخزون والعملاء والموردين',
+        p1_f3: '• قاعدة بيانات معزولة 100% وتقارير فورية',
+        p2_name: 'باقة الأعمال (Business)',
+        p2_desc: 'للشركات متعددة الفروع مع المحاسبة الكاملة وترخيص سطح المكتب الهجين.',
+        p2_f1: '• حتى 5 فروع و15 مستخدماً و10,000 صنف',
+        p2_f2: '• محاسبة القيد المزدوج، الخزينة، المستندات، والأقساط',
+        p2_f3: '• يشمل ترخيص Windows Desktop POS الشهري (يعمل أوفلاين)',
+        p3_name: 'باقة المؤسسات (Enterprise)',
+        p3_desc: 'كافة الوحدات بما فيها التصنيع BOM والأصول الثابتة والفروع غير المحدودة.',
+        p3_f1: '• حتى 100 فرع و200 مستخدم وأصناف غير محدودة',
+        p3_f2: '• التصنيع BOM، الشيكات، الأصول الثابتة، وجميع الوحدات',
+        p3_f3: '• تراخيص Desktop هجينة + نسخ احتياطي مشفّر AES-256-GCM',
+        pr_cta_trial: 'ابدأ تجربة 14 يوم مجاناً',
+        pr_cta_start: 'اشترك أو جرّب مجاناً',
+        pr_pay_note: 'وسائل الدفع المدعومة: Paymob (Visa / Mastercard / ميزة / فودافون كاش / فوري) • Paddle & Lemon Squeezy (عالمي وخليجي) • التحويل اليدوي عبر إنستاباي.',
         m1_t: 'المحاسبة العامة والقوائم المالية',
         m1_d: 'دليل حسابات مرن، قيود اليومية العامة بنظام القيد المزدوج، دفتر الأستاذ العام، ميزان المراجعة، قائمة الدخل، والميزانية العمومية.',
         m2_t: 'الخزينة والبنوك والتحويلات',
@@ -1398,23 +1598,58 @@
         toggle_lang: 'EN'
       },
       en: {
-        title: 'Magic Eye ERP — Desktop Enterprise Resource Planning',
+        title: 'Magic Eye ERP — Cloud SaaS & Desktop Enterprise Resource Planning',
         nav_modules: 'Modules',
+        nav_pricing: 'Pricing',
         nav_download: 'Download',
         nav_arch: 'Architecture',
-        hero_badge: 'Stable 7.4.2 • Available for Windows',
+        hero_badge: 'Stable 7.4.2 • Cloud SaaS & Windows Desktop',
         hero_title_1: 'Run your entire business from',
-        hero_title_2: 'one desktop ERP app',
-        hero_desc: 'Magic Eye ERP unifies double-entry accounting, treasury & banks, multi-warehouse inventory, commercial documents, manufacturing, and POS — running offline-first with strict branch isolation and granular RBAC.',
+        hero_title_2: 'one Cloud SaaS & Desktop ERP',
+        hero_desc: 'Magic Eye ERP unifies double-entry accounting, treasury & banks, multi-warehouse inventory, commercial documents, manufacturing, and POS — with an isolated clean-slate database per workspace and flexible monthly SaaS plans.',
+        cta_saas: 'Start 14-Day Free Trial',
         cta_download: 'Download for Windows',
         cta_repo: 'View on GitHub',
-        pill_offline: 'Offline-first (SQLite)',
+        pill_offline: 'Cloud SaaS + Offline Desktop (SQLite)',
         pill_rbac: 'Branch isolation & RBAC',
         pill_bilingual: 'Arabic (RTL) / English (LTR)',
         pill_hardware: 'Thermal / A4 & USB barcode',
+        prev_sales: 'Active Sales',
+        prev_rev: 'Revenue',
+        prev_units: 'Units Sold',
+        prev_conv: 'Collection Rate',
+        prev_live: 'Live',
+        prev_perf: 'Branch Health',
+        prev_sync: 'Isolated DB per tenant · Double-entry OK',
+        prev_monthly: 'Monthly Revenue',
+        prev_mode: 'Cloud SaaS + Offline Desktop',
         modules_kicker: 'ERP Modules',
         modules_title: 'Everything needed to run finance and operations',
-        modules_sub: 'A connected system that automatically posts operational events to the General Ledger and keeps every branch accurate.',
+        modules_sub: 'A unified ERP featuring double-entry general ledger, GL-linked treasury, multi-warehouse stock, and strict per-branch isolation.',
+        pr_kicker: 'Cloud SaaS & Hybrid Plans',
+        pr_title: 'Flexible monthly plans starting with a 14-day free trial',
+        pr_sub: 'Every subscriber receives a physically isolated, 100% clean-slate SQLite database — pay locally in EGP via Paymob (Cards/Meeza/Wallets/Fawry) or globally via Paddle & Lemon Squeezy.',
+        pr_monthly: 'Monthly',
+        pr_yearly: 'Yearly (Save 20%)',
+        pr_popular: 'Most Popular',
+        p1_name: 'Starter Plan',
+        p1_desc: 'For single-branch shops: POS, inventory, customers & reports.',
+        p1_f1: '• 1 branch, 3 users, up to 500 products',
+        p1_f2: '• POS sales, stock tracking, customers & suppliers',
+        p1_f3: '• 100% isolated clean-slate DB & live reports',
+        p2_name: 'Business Plan',
+        p2_desc: 'For multi-branch businesses with full accounting & Hybrid Desktop POS.',
+        p2_f1: '• Up to 5 branches, 15 users & 10,000 products',
+        p2_f2: '• Double-entry accounting, treasury, documents & installments',
+        p2_f3: '• Includes offline-capable Windows Desktop POS monthly license',
+        p3_name: 'Enterprise Plan',
+        p3_desc: 'Full ERP suite including Manufacturing BOM, fixed assets & unlimited scale.',
+        p3_f1: '• Up to 100 branches, 200 users & unlimited products',
+        p3_f2: '• Manufacturing BOM, checks, fixed assets & all modules',
+        p3_f3: '• Hybrid Desktop leases + AES-256-GCM encrypted backups',
+        pr_cta_trial: 'Start 14-Day Free Trial',
+        pr_cta_start: 'Subscribe or Try Free',
+        pr_pay_note: 'Accepted payments: Paymob (Visa / Mastercard / Meeza / Mobile Wallets / Fawry) • Paddle & Lemon Squeezy (Global & GCC) • Manual Instapay/Bank transfer.',
         m1_t: 'Double-Entry Accounting & Statements',
         m1_d: 'Flexible Chart of Accounts, General Journal, General Ledger, Trial Balance, Income Statement, and Balance Sheet.',
         m2_t: 'Cashboxes, Banks & Treasury',
@@ -1445,9 +1680,9 @@
         dl_btn_releases: 'Download from GitHub Releases',
         dl_port_title: 'Portable Executable',
         dl_port_desc: 'Run directly without installing — ideal for quick evaluations or portable drives.',
-        dl_p1: 'No installation wizard or admin privileges required.',
-        dl_p2: 'Bundles the full React UI and local Node/SQLite server.',
-        dl_p3: 'Convenient for testing new releases before rollout.',
+        dl_p1: 'No installer needed — starts with a clean, isolated database inside sibling MagicEyeData.',
+        dl_p2: 'Launches the interactive First-Run Setup Wizard to configure your company, currency, and Owner account.',
+        dl_p3: 'Works standalone or paired with a monthly Hybrid SaaS Desktop License (Ed25519).',
         dl_btn_port: 'Open Repository & Releases',
         req_os_l: 'Operating System',
         req_db_l: 'Database Engine',
@@ -1533,6 +1768,50 @@
 
     applyLang(savedLang);
     applyTheme(savedTheme);
+
+    // Interactive SaaS pricing currency & cycle switcher
+    let activeCycle = 'monthly';
+    let activeCurr = 'EGP';
+    const PRICES = {
+      EGP: {
+        monthly: { starter: '349 EGP', business: '799 EGP', enterprise: '1,499 EGP' },
+        yearly: { starter: '3,350 EGP', business: '7,670 EGP', enterprise: '14,390 EGP' }
+      },
+      USD: {
+        monthly: { starter: '$12', business: '$29', enterprise: '$59' },
+        yearly: { starter: '$115', business: '$278', enterprise: '$566' }
+      }
+    };
+
+    function renderPricing() {
+      const set = PRICES[activeCurr][activeCycle];
+      const sEl = document.getElementById('price-starter');
+      const bEl = document.getElementById('price-business');
+      const eEl = document.getElementById('price-enterprise');
+      if (sEl) sEl.textContent = set.starter;
+      if (bEl) bEl.textContent = set.business;
+      if (eEl) eEl.textContent = set.enterprise;
+
+      const isAr = htmlEl.lang === 'ar';
+      const periodText = activeCycle === 'yearly'
+        ? (isAr ? '/ سنة' : '/ year')
+        : (isAr ? '/ شهر' : '/ month');
+      document.querySelectorAll('[data-price-period]').forEach((el) => {
+        el.textContent = periodText;
+      });
+
+      document.getElementById('cycle-monthly')?.classList.toggle('active', activeCycle === 'monthly');
+      document.getElementById('cycle-yearly')?.classList.toggle('active', activeCycle === 'yearly');
+      document.getElementById('curr-egp')?.classList.toggle('active', activeCurr === 'EGP');
+      document.getElementById('curr-usd')?.classList.toggle('active', activeCurr === 'USD');
+    }
+
+    document.getElementById('cycle-monthly')?.addEventListener('click', () => { activeCycle = 'monthly'; renderPricing(); });
+    document.getElementById('cycle-yearly')?.addEventListener('click', () => { activeCycle = 'yearly'; renderPricing(); });
+    document.getElementById('curr-egp')?.addEventListener('click', () => { activeCurr = 'EGP'; renderPricing(); });
+    document.getElementById('curr-usd')?.addEventListener('click', () => { activeCurr = 'USD'; renderPricing(); });
+    langBtn.addEventListener('click', () => renderPricing());
+    renderPricing();
   </script>
 </body>
 </html>

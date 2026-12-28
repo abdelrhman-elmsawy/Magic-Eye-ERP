@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import {
+  Link,
   useNavigate
 } from "react-router-dom";
 
@@ -25,6 +26,7 @@ import {
 import api from "../api";
 import { APP_VERSION } from "../utils/appVersion";
 import { logoOrDefault } from "../utils/branding";
+import { getHomePage } from "../utils/permissions";
 
 /* =====================================
    CLOCK
@@ -136,7 +138,8 @@ const Feature =
 ===================================== */
 
 export default function LoginPage({
-  setUser
+  setUser,
+  saasMode = false
 }) {
   const navigate =
     useNavigate();
@@ -159,6 +162,10 @@ export default function LoginPage({
 
   const [username, setUsername] =
     useState("");
+
+  const [tenantSlug, setTenantSlug] = useState(
+    () => localStorage.getItem("tenant_slug") || ""
+  );
 
   const [password, setPassword] =
     useState("");
@@ -271,7 +278,10 @@ export default function LoginPage({
             username:
               username.trim(),
 
-            password
+            password,
+            ...(saasMode && tenantSlug.trim()
+              ? { tenantSlug: tenantSlug.trim().toLowerCase() }
+              : {})
           }
         );
 
@@ -289,6 +299,9 @@ export default function LoginPage({
       }
 
       localStorage.setItem("token", token);
+      if (saasMode && tenantSlug.trim()) {
+        localStorage.setItem("tenant_slug", tenantSlug.trim().toLowerCase());
+      }
 
       localStorage.setItem(
         "user",
@@ -461,6 +474,27 @@ export default function LoginPage({
             </div>
           )}
 
+          {/* WORKSPACE SLUG (SAAS MODE) */}
+
+          {saasMode && (
+            <div className="mb-4">
+              <label htmlFor="login-tenant-slug" className="text-sm text-slate-300 block mb-2">
+                {isArabic ? "معرّف مساحة العمل (Workspace Slug)" : "Workspace Slug"}
+              </label>
+
+              <div className="h-12 rounded-2xl border border-white/10 bg-white/5 px-4 flex items-center gap-3 focus-within:border-indigo-400/70 focus-within:ring-2 focus-within:ring-indigo-500/20 transition">
+                <input
+                  id="login-tenant-slug"
+                  dir="ltr"
+                  value={tenantSlug}
+                  onChange={(e) => setTenantSlug(e.target.value)}
+                  placeholder="your-company"
+                  className="bg-transparent border-0 shadow-none outline-none focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none h-full px-0 w-full"
+                />
+              </div>
+            </div>
+          )}
+
           {/* USERNAME */}
 
           <div className="mb-4">
@@ -561,6 +595,16 @@ export default function LoginPage({
               isArabic ? "تسجيل الدخول" : "Login"
             )}
           </button>
+
+          {saasMode && (
+            <div className="text-center mt-5">
+              <Link to="/signup" className="text-xs text-indigo-300 hover:text-indigo-200 font-semibold">
+                {isArabic
+                  ? "ليس لديك حساب؟ أنشئ مساحة عمل مجانية لمدة 14 يوماً"
+                  : "New here? Start your 14-day free SaaS trial"}
+              </Link>
+            </div>
+          )}
 
           <div className="text-center text-xs text-slate-400 mt-6" dir="ltr">
             Magic Eye ERP v{APP_VERSION} Premium

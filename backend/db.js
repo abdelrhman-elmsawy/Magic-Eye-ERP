@@ -1,21 +1,13 @@
+"use strict";
+
 require("dotenv").config();
 
-const path =
-  require("path");
-
-const fs =
-  require("fs");
-
-const crypto =
-  require("crypto");
-
-const bcrypt =
-  require("bcryptjs");
-
-const Database =
-  require(
-    "better-sqlite3"
-  );
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const { AsyncLocalStorage } = require("async_hooks");
+const bcrypt = require("bcryptjs");
+const Database = require("better-sqlite3");
 
 const { migrateCustomerIdentity, isCustomerIdentityMigrationApplied, createPreMigrationBackup } = require("./migrations/customerIdentity");
 const { migrateBranchFoundation } = require("./migrations/branchFoundation");
@@ -33,139 +25,46 @@ const { migrateManufacturingCore } = require("./migrations/manufacturingCore");
 const { migrateUsernames } = require("./migrations/usernames");
 
 /* ==========================================
-   CONFIG
+   MULTI-TENANT REQUEST CONTEXT (SAAS)
 ========================================== */
 
-const DB_FILE =
-  process.env.DB_FILE ||
-  "database.db";
-
-const dbPath =
-  path.isAbsolute(DB_FILE)
-    ? DB_FILE
-    : path.join(__dirname, DB_FILE);
-
-fs.mkdirSync(
-  path.dirname(dbPath),
-  { recursive: true }
-);
-
-const db =
-  new Database(
-    dbPath
-  );
-
-const BACKUP_DIR = path.join(path.dirname(dbPath), "backups");
-
-/* ==========================================
-   SQLITE SETTINGS
-========================================== */
-
-db.pragma(
-  "journal_mode = WAL"
-);
-
-db.pragma(
-  "foreign_keys = ON"
-);
-
-db.pragma(
-  "synchronous = NORMAL"
-);
-
-db.pragma(
-  "temp_store = MEMORY"
-);
-
-db.pragma(
-  "cache_size = -64000"
-);
-
-/* ==========================================
-   HELPERS
-========================================== */
+const tenantDbStore = new AsyncLocalStorage();
 
 function log(...msg) {
-  console.log(
-    "SQLite:",
-    ...msg
-  );
+  console.log("SQLite:", ...msg);
 }
 
-function tableExists(
-  table
-) {
-  const row =
-    db.prepare(
-      `
-      SELECT name
-      FROM sqlite_master
-      WHERE type='table'
-      AND name=?
-      `
-    ).get(table);
+/* ==========================================
+   SCHEMA & MIGRATION HELPERS
+========================================== */
 
+function tableExists(db, table) {
+  const row = db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
+  ).get(table);
   return !!row;
 }
 
-function columnExists(
-  table,
-  column
-) {
-  if (
-    !tableExists(
-      table
-    )
-  ) {
-    return false;
-  }
-
-  const cols =
-    db.prepare(
-      `PRAGMA table_info(${table})`
-    ).all();
-
-  return cols.some(
-    (c) =>
-      c.name ===
-      column
-  );
+function columnExists(db, table, column) {
+  if (!tableExists(db, table)) return false;
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  return cols.some((c) => c.name === column);
 }
 
-function addColumn(
-  table,
-  sql,
-  column
-) {
+function addColumn(db, table, sql, column) {
   try {
-    if (
-      !columnExists(
-        table,
-        column
-      )
-    ) {
-      db.exec(
-        `ALTER TABLE ${table} ADD COLUMN ${sql}`
-      );
-
-      log(
-        `Added ${table}.${column}`
-      );
+    if (!columnExists(db, table, column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${sql}`);
+      log(`Added ${table}.${column}`);
     }
   } catch (err) {
-    // Another process may have completed the same additive migration after
-    // our initial column check. Ignore only that already-applied case.
-    if (columnExists(table, column)) return;
+    if (columnExists(db, table, column)) return;
     err.message = `Database migration failed for ${table}.${column}: ${err.message}`;
     throw err;
   }
 }
 
-/* ==========================================
-   CREATE TABLES
-========================================== */
-
-function createTables() {
+function createTables(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -302,188 +201,42 @@ function createTables() {
     END;
   `);
 
-  log(
-    "Tables Ready"
-  );
+  log("Tables Ready");
 }
 
-/* ==========================================
-   MIGRATIONS
-========================================== */
+function runColumnMigrations(db) {
+  addColumn(db, "users", "is_active INTEGER DEFAULT 1", "is_active");
+  addColumn(db, "users", "last_seen TEXT", "last_seen");
+  addColumn(db, "users", "token_version INTEGER NOT NULL DEFAULT 0", "token_version");
 
-function migrations() {
-  /* =========================
-     USERS
-  ========================= */
+  addColumn(db, "products", "min_quantity REAL DEFAULT 0", "min_quantity");
+  addColumn(db, "products", "barcode TEXT", "barcode");
+  addColumn(db, "products", "category TEXT", "category");
+  addColumn(db, "products", "cost_price REAL DEFAULT 0", "cost_price");
 
-  addColumn(
-    "users",
-    "is_active INTEGER DEFAULT 1",
-    "is_active"
-  );
+  addColumn(db, "sales", "created_by INTEGER", "created_by");
+  addColumn(db, "sales", "profit REAL DEFAULT 0", "profit");
+  addColumn(db, "sales", "customer_name TEXT", "customer_name");
 
-  addColumn(
-    "users",
-    "last_seen TEXT",
-    "last_seen"
-  );
+  addColumn(db, "purchases", "supplier_name TEXT", "supplier_name");
+  addColumn(db, "purchases", "supplier_id INTEGER", "supplier_id");
+  addColumn(db, "purchases", "product_id INTEGER", "product_id");
+  addColumn(db, "purchases", "previous_price REAL", "previous_price");
+  addColumn(db, "purchases", "previous_cost_price REAL", "previous_cost_price");
+  addColumn(db, "purchases", "applied_price REAL", "applied_price");
+  addColumn(db, "purchases", "applied_cost_price REAL", "applied_cost_price");
+  addColumn(db, "purchases", "created_product INTEGER", "created_product");
 
-  // Incremented whenever a user's sessions must be revoked.
-  addColumn(
-    "users",
-    "token_version INTEGER NOT NULL DEFAULT 0",
-    "token_version"
-  );
+  addColumn(db, "installments", "note TEXT", "note");
 
-  /* =========================
-     PRODUCTS
-  ========================= */
-
-  addColumn(
-    "products",
-    "min_quantity REAL DEFAULT 0",
-    "min_quantity"
-  );
-
-  addColumn(
-    "products",
-    "barcode TEXT",
-    "barcode"
-  );
-
-  addColumn(
-    "products",
-    "category TEXT",
-    "category"
-  );
-
-  addColumn(
-    "products",
-    "cost_price REAL DEFAULT 0",
-    "cost_price"
-  );
-
-  /* =========================
-     SALES
-  ========================= */
-
-  addColumn(
-    "sales",
-    "created_by INTEGER",
-    "created_by"
-  );
-
-  addColumn(
-    "sales",
-    "profit REAL DEFAULT 0",
-    "profit"
-  );
-
-  addColumn(
-    "sales",
-    "customer_name TEXT",
-    "customer_name"
-  );
-
-  /* =========================
-     PURCHASES
-  ========================= */
-
-  addColumn(
-    "purchases",
-    "supplier_name TEXT",
-    "supplier_name"
-  );
-
-  addColumn(
-    "purchases",
-    "supplier_id INTEGER",
-    "supplier_id"
-  );
-
-  addColumn(
-    "purchases",
-    "product_id INTEGER",
-    "product_id"
-  );
-
-  // Snapshot product prices so new purchase reversals never guess prior values.
-  addColumn(
-    "purchases",
-    "previous_price REAL",
-    "previous_price"
-  );
-
-  addColumn(
-    "purchases",
-    "previous_cost_price REAL",
-    "previous_cost_price"
-  );
-
-  addColumn(
-    "purchases",
-    "applied_price REAL",
-    "applied_price"
-  );
-
-  addColumn(
-    "purchases",
-    "applied_cost_price REAL",
-    "applied_cost_price"
-  );
-
-  addColumn(
-    "purchases",
-    "created_product INTEGER",
-    "created_product"
-  );
-
-  /* =========================
-     INSTALLMENTS
-  ========================= */
-
-  addColumn(
-    "installments",
-    "note TEXT",
-    "note"
-  );
-
-  /* =========================
-     LOGS
-  ========================= */
-
-  addColumn(
-    "logs",
-    "username TEXT",
-    "username"
-  );
-
-  addColumn(
-    "logs",
-    "ip_address TEXT",
-    "ip_address"
-  );
+  addColumn(db, "logs", "username TEXT", "username");
+  addColumn(db, "logs", "ip_address TEXT", "ip_address");
 }
 
-/* ==========================================
-   DEFAULT ADMIN
-========================================== */
-
-function createDefaultAdmin() {
-  const user =
-    process.env
-      .ADMIN_USER ||
-    "admin";
-
-  const configuredPass =
-    process.env
-      .ADMIN_PASS;
-
-  const pass =
-    configuredPass ||
-    crypto
-      .randomBytes(18)
-      .toString("base64url");
+function createDefaultAdmin(db) {
+  const user = process.env.ADMIN_USER || "admin";
+  const configuredPass = process.env.ADMIN_PASS;
+  const pass = configuredPass || crypto.randomBytes(18).toString("base64url");
 
   const matchingAdmins = db.prepare(`
     SELECT id, username
@@ -493,8 +246,6 @@ function createDefaultAdmin() {
     LIMIT 2
   `).all(user, user);
 
-  // Prefer an exact legacy match when historical case variants exist. If the
-  // requested name is ambiguous, do not create or reset an arbitrary account.
   const row = matchingAdmins.length > 1 && matchingAdmins[0].username !== user
     ? null
     : matchingAdmins[0];
@@ -505,31 +256,13 @@ function createDefaultAdmin() {
   }
 
   if (!row) {
-    const hash =
-      bcrypt.hashSync(
-        pass,
-        10
-      );
-
+    const hash = bcrypt.hashSync(pass, 10);
     db.prepare(`
-      INSERT INTO users
-      (
-        username,
-        password,
-        role,
-        branch_id,
-        is_active
-      )
+      INSERT INTO users (username, password, role, branch_id, is_active)
       VALUES (?, ?, 'admin', 1, 1)
-    `).run(
-      user,
-      hash
-    );
+    `).run(user, hash);
 
-    log(
-      "Default admin created"
-    );
-
+    log("Default admin created");
     if (!configuredPass) {
       log(
         `Generated initial admin password for ${user} (redacted from logs; set ADMIN_PASS to configure explicitly)`
@@ -538,38 +271,14 @@ function createDefaultAdmin() {
     return;
   }
 
-  // Reset only the admin in a copied release seed on its first launch.
-  if (
-    process.env.RESET_ADMIN_PASSWORD === "1" &&
-    configuredPass
-  ) {
-    const hash = bcrypt.hashSync(
-      configuredPass,
-      10
-    );
-
-    db.prepare(`
-      UPDATE users
-      SET password=?, is_active=1
-      WHERE id=?
-    `).run(hash, row.id);
-
-    log(
-      "First-run admin password configured"
-    );
+  if (process.env.RESET_ADMIN_PASSWORD === "1" && configuredPass) {
+    const hash = bcrypt.hashSync(configuredPass, 10);
+    db.prepare("UPDATE users SET password=?, is_active=1 WHERE id=?").run(hash, row.id);
+    log("First-run admin password configured");
   }
 }
 
-/* ==========================================
-   INITIAL OWNER BOOTSTRAP
-========================================== */
-
-// A fresh installation starts with a primary administrator. If no active
-// owner exists, that trusted primary account becomes the initial owner.
-// Its username and password are unchanged; old sessions are revoked.
-function ensureInitialOwner() {
-  // Test suites intentionally create isolated administrator fixtures and
-  // assert role-specific behavior. Never rewrite those fixtures at module load.
+function ensureInitialOwner(db) {
   if (process.env.NODE_ENV === "test") return;
 
   const owner = db.prepare(`
@@ -618,175 +327,235 @@ function ensureInitialOwner() {
   }
 }
 
-/* ==========================================
-   BACKUP
-========================================== */
+function createDbWrapper(rawDb, resolvedDbPath) {
+  const backupDirectory = path.join(path.dirname(resolvedDbPath), "backups");
 
-async function backup() {
-  const dir = BACKUP_DIR;
+  async function backup() {
+    if (!fs.existsSync(backupDirectory)) {
+      fs.mkdirSync(backupDirectory, { recursive: true });
+    }
 
-  if (
-    !fs.existsSync(
-      dir
-    )
-  ) {
-    fs.mkdirSync(
-      dir,
-      {
-        recursive: true
-      }
-    );
-  }
+    const file = path.join(backupDirectory, `backup_${Date.now()}.db`);
+    await rawDb.backup(file);
 
-  const file =
-    path.join(
-      dir,
-      `backup_${Date.now()}.db`
-    );
-
-  await db.backup(file);
-
-  let artifactPath = file;
-  if (process.env.BACKUP_ENCRYPTION_KEY) {
-    try {
-      const { encryptBackupFile } = require("./utils/encryptedBackup");
-      artifactPath = encryptBackupFile(
-        file,
-        `${file}.enc`,
-        process.env.BACKUP_ENCRYPTION_KEY
-      );
-      log("Encrypted backup copy created");
-    } catch (err) {
+    let artifactPath = file;
+    if (process.env.BACKUP_ENCRYPTION_KEY) {
       try {
-        if (fs.existsSync(file)) fs.unlinkSync(file);
-      } catch {}
-      log("Encrypted backup failed:", err.message);
-      throw new Error("Encrypted backup failed; unencrypted snapshot was removed");
+        const { encryptBackupFile } = require("./utils/encryptedBackup");
+        artifactPath = encryptBackupFile(
+          file,
+          `${file}.enc`,
+          process.env.BACKUP_ENCRYPTION_KEY
+        );
+        try {
+          if (fs.existsSync(file)) fs.unlinkSync(file);
+        } catch {}
+        log("Encrypted backup copy created");
+      } catch (err) {
+        try {
+          if (fs.existsSync(file)) fs.unlinkSync(file);
+        } catch {}
+        log("Encrypted backup failed:", err.message);
+        throw new Error("Encrypted backup failed; unencrypted snapshot was removed");
+      }
+    }
+
+    if (process.env.BACKUP_SECONDARY_DIR) {
+      try {
+        const secondaryDir = path.resolve(process.env.BACKUP_SECONDARY_DIR);
+        fs.mkdirSync(secondaryDir, { recursive: true });
+        const target = path.join(secondaryDir, path.basename(artifactPath));
+        fs.copyFileSync(artifactPath, target);
+        log("Secondary backup copy written");
+      } catch (err) {
+        log("Secondary backup copy failed:", err.message);
+      }
+    }
+
+    log("Backup created");
+    return artifactPath;
+  }
+
+  return {
+    get: (sql, params = []) => rawDb.prepare(sql).get(...params),
+    query: (sql, params = []) => rawDb.prepare(sql).all(...params),
+    run: (sql, params = []) => rawDb.prepare(sql).run(...params),
+    exec: (...a) => rawDb.exec(...a),
+    prepare: (...a) => rawDb.prepare(...a),
+    pragma: (...a) => rawDb.pragma(...a),
+    transaction: (...a) => rawDb.transaction(...a),
+    backup,
+    backupDirectory,
+    dbPath: resolvedDbPath,
+    raw: rawDb
+  };
+}
+
+/**
+ * Open and run all additive migrations on a SQLite database file.
+ * Reused both by the standalone desktop database and by Database-per-Tenant SaaS.
+ */
+function openAndBootstrapDatabase(targetDbPath, options = {}) {
+  const {
+    cleanSlate = false,
+    skipDefaultAdmin = cleanSlate,
+    currencyCode = "EGP",
+    handlePendingStartupOps = false
+  } = options;
+
+  const resolvedPath = path.resolve(targetDbPath);
+  const dbDir = path.dirname(resolvedPath);
+  const backupDir = path.join(dbDir, "backups");
+  fs.mkdirSync(dbDir, { recursive: true });
+
+  let effectiveCleanSlate = cleanSlate;
+
+  if (handlePendingStartupOps) {
+    // 1. Apply any owner-confirmed Factory Reset cleanly before opening SQLite/WAL.
+    const factoryResetFlag = path.join(dbDir, "factory-reset-pending.flag");
+    if (fs.existsSync(factoryResetFlag)) {
+      try {
+        for (const suffix of ["", "-wal", "-shm"]) {
+          const target = `${resolvedPath}${suffix}`;
+          if (fs.existsSync(target)) fs.unlinkSync(target);
+        }
+        fs.unlinkSync(factoryResetFlag);
+        effectiveCleanSlate = true;
+        log("Applied owner-confirmed factory reset cleanly; starting fresh clean-slate database");
+      } catch (resetErr) {
+        console.error("SQLite: Failed to apply factory reset:", resetErr.message);
+      }
+    }
+
+    // 2. Apply any owner-verified staged restore cleanly before opening SQLite/WAL.
+    const pendingRestorePath = path.join(dbDir, "restore-pending.db");
+    if (fs.existsSync(pendingRestorePath)) {
+      try {
+        for (const suffix of ["-wal", "-shm"]) {
+          const sidecar = `${resolvedPath}${suffix}`;
+          if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
+        }
+        fs.renameSync(pendingRestorePath, resolvedPath);
+        effectiveCleanSlate = false;
+        log("Applied staged backup restore cleanly");
+      } catch (restoreErr) {
+        console.error("SQLite: Failed to apply staged restore:", restoreErr.message);
+      }
     }
   }
 
-  if (process.env.BACKUP_SECONDARY_DIR) {
-    try {
-      const secondaryDir = path.resolve(process.env.BACKUP_SECONDARY_DIR);
-      fs.mkdirSync(secondaryDir, { recursive: true });
-      const target = path.join(secondaryDir, path.basename(artifactPath));
-      fs.copyFileSync(artifactPath, target);
-      log("Secondary backup copy written");
-    } catch (err) {
-      log("Secondary backup copy failed:", err.message);
+  const rawDb = new Database(resolvedPath);
+  rawDb.pragma("journal_mode = WAL");
+  rawDb.pragma("foreign_keys = ON");
+  rawDb.pragma("synchronous = NORMAL");
+  rawDb.pragma("temp_store = MEMORY");
+  rawDb.pragma("cache_size = -64000");
+
+  createTables(rawDb);
+  runColumnMigrations(rawDb);
+
+  const customerIdentityMigrationPending = !isCustomerIdentityMigrationApplied(rawDb);
+  if (customerIdentityMigrationPending) {
+    const hasHistory = rawDb.prepare(`
+      SELECT
+        EXISTS(SELECT 1 FROM sales) OR
+        EXISTS(SELECT 1 FROM installments)
+        AS has_history
+    `).get().has_history;
+
+    if (hasHistory) {
+      fs.mkdirSync(backupDir, { recursive: true });
+      const backupName = `pre_customer_identity_${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
+      const backupPath = path.join(backupDir, backupName);
+      createPreMigrationBackup(rawDb, backupPath);
+      log("Pre-migration customer history backup created:", backupPath);
     }
   }
 
-  log(
-    "Backup created"
-  );
+  migrateCustomerIdentity(rawDb);
+  migrateBranchFoundation(rawDb, { cleanSlate: effectiveCleanSlate });
+  migrateBusinessActivities(rawDb);
+  migrateInventoryMovements(rawDb);
+  migrateStocktakes(rawDb);
+  migrateStocktakeApprovals(rawDb);
+  migrateAccountingCore(rawDb, { cleanSlate: effectiveCleanSlate, currencyCode });
+  migrateTreasuryCore(rawDb);
+  migrateWarehouseInventory(rawDb);
+  migrateCommercialDocuments(rawDb);
+  migrateFinancialSubledgers(rawDb);
+  migrateAssetsChecksExpenses(rawDb);
+  migrateManufacturingCore(rawDb);
 
-  return artifactPath;
+  const usernameMigration = migrateUsernames(rawDb);
+  if (usernameMigration.legacyConflictGroups > 0) {
+    log(
+      "Existing case-insensitive username conflict groups were preserved for owner review:",
+      usernameMigration.legacyConflictGroups
+    );
+  }
+
+  const userCount = Number(rawDb.prepare("SELECT COUNT(*) AS total FROM users").get()?.total || 0);
+  const shouldSkipAdmin = skipDefaultAdmin || effectiveCleanSlate;
+  if (!shouldSkipAdmin) {
+    createDefaultAdmin(rawDb);
+    ensureInitialOwner(rawDb);
+  } else if (userCount > 0) {
+    ensureInitialOwner(rawDb);
+  }
+
+  return createDbWrapper(rawDb, resolvedPath);
 }
 
 /* ==========================================
-   INIT
+   DEFAULT INSTANCE INITIALIZATION
 ========================================== */
 
-createTables();
-migrations();
+const DB_FILE = process.env.DB_FILE || "database.db";
+const defaultDbPath = path.isAbsolute(DB_FILE)
+  ? DB_FILE
+  : path.join(__dirname, DB_FILE);
 
-// Preserve a consistent pre-migration snapshot before adding customer IDs
-// to a database that already contains sales or installment records.
-const customerIdentityMigrationPending =
-  !isCustomerIdentityMigrationApplied(db);
+const isCleanSlateEnv =
+  process.env.CLEAN_SLATE_SETUP === "1" ||
+  process.env.SAAS_MODE === "true";
 
-if (customerIdentityMigrationPending) {
-  const hasHistory = db.prepare(`
-    SELECT
-      EXISTS(SELECT 1 FROM sales) OR
-      EXISTS(SELECT 1 FROM installments)
-      AS has_history
-  `).get().has_history;
+const defaultDb = openAndBootstrapDatabase(defaultDbPath, {
+  cleanSlate: isCleanSlateEnv,
+  skipDefaultAdmin: isCleanSlateEnv,
+  handlePendingStartupOps: true
+});
 
-  if (hasHistory) {
-    const backupDir = BACKUP_DIR;
-    fs.mkdirSync(backupDir, { recursive: true });
-    const backupName = `pre_customer_identity_${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
-    const backupPath = path.join(backupDir, backupName);
-    createPreMigrationBackup(db, backupPath);
-    log("Pre-migration customer history backup created:", backupPath);
-  }
+function activeDb() {
+  return tenantDbStore.getStore()?.db || defaultDb;
 }
-
-migrateCustomerIdentity(db);
-// Add branch ownership columns and a registry without assigning legacy records.
-migrateBranchFoundation(db);
-migrateBusinessActivities(db);
-migrateInventoryMovements(db);
-migrateStocktakes(db);
-migrateStocktakeApprovals(db);
-migrateAccountingCore(db);
-migrateTreasuryCore(db);
-migrateWarehouseInventory(db);
-migrateCommercialDocuments(db);
-migrateFinancialSubledgers(db);
-migrateAssetsChecksExpenses(db);
-migrateManufacturingCore(db);
-
-// Enforce case-insensitive username identity while preserving any legacy collisions.
-const usernameMigration = migrateUsernames(db);
-if (usernameMigration.legacyConflictGroups > 0) {
-  log(
-    "Existing case-insensitive username conflict groups were preserved for owner review:",
-    usernameMigration.legacyConflictGroups
-  );
-}
-
-createDefaultAdmin();
-ensureInitialOwner();
 
 /* ==========================================
-   EXPORT
+   TENANT-AWARE PROXY EXPORT
 ========================================== */
 
 module.exports = {
-  get: (
-    sql,
-    params = []
-  ) =>
-    db.prepare(sql).get(
-      ...params
-    ),
+  get: (sql, params = []) => activeDb().get(sql, params),
+  query: (sql, params = []) => activeDb().query(sql, params),
+  run: (sql, params = []) => activeDb().run(sql, params),
+  exec: (...a) => activeDb().exec(...a),
+  prepare: (...a) => activeDb().prepare(...a),
+  pragma: (...a) => activeDb().pragma(...a),
+  transaction: (...a) => activeDb().transaction(...a),
+  backup: () => activeDb().backup(),
 
-  query: (
-    sql,
-    params = []
-  ) =>
-    db.prepare(sql).all(
-      ...params
-    ),
+  get backupDirectory() {
+    return activeDb().backupDirectory;
+  },
+  get dbPath() {
+    return activeDb().dbPath;
+  },
+  get raw() {
+    return activeDb().raw;
+  },
 
-  run: (
-    sql,
-    params = []
-  ) =>
-    db.prepare(sql).run(
-      ...params
-    ),
-
-  exec: (...a) =>
-    db.exec(...a),
-
-  prepare: (...a) =>
-    db.prepare(...a),
-
-  pragma: (...a) =>
-    db.pragma(...a),
-
-  transaction:
-    (...a) =>
-      db.transaction(
-        ...a
-      ),
-
-  backup,
-  backupDirectory: BACKUP_DIR,
-
-  raw: db
+  // Reusable multi-tenant & clean-slate primitives
+  defaultDb,
+  tenantDbStore,
+  openAndBootstrapDatabase,
+  createDbWrapper
 };

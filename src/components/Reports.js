@@ -22,7 +22,10 @@ import StatCard from "./ui/StatCard"; // Import centralized StatCard
 import PageHeader from "./ui/PageHeader";
 import ReorderReport from "./ReorderReport";
 import AccountingReports from "./AccountingReports";
-import { canViewFinancialDetails as roleCanViewFinancialDetails } from "../utils/permissions";
+import {
+  canAccess,
+  canViewFinancialDetails as roleCanViewFinancialDetails
+} from "../utils/permissions";
 import {
   buildDailySalesTrend,
   buildReportCsv,
@@ -710,7 +713,9 @@ export default function Reports({
       </div>
 
       <ReorderReport branchId={branchId} />
-      {canViewFinancialDetails && <AccountingReports branchId={branchId} />}
+      {(canViewFinancialDetails || canAccess(role, "accounting")) && (
+        <AccountingReports branchId={branchId} />
+      )}
 
       <style>
         {`

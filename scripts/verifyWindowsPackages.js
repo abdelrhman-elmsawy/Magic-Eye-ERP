@@ -65,12 +65,13 @@ function isForbiddenPath(value) {
     part === "jwt-secret" ||
     part === "database" ||
     part === "database-seed.db" ||
-    /^database.*\.db$/i.test(part)
+    /^database.*\.db(?:\.enc)?$/i.test(part) ||
+    /\.db\.enc$/i.test(part)
   )) return true;
 
   for (let index = 0; index < parts.length - 1; index += 1) {
     if (parts[index] === "backend" &&
-      ["backups", "logs", "uploads", "node_modules"].includes(parts[index + 1])) return true;
+      ["backups", "logs", "uploads", "node_modules", "saas-data"].includes(parts[index + 1])) return true;
     if (parts[index] === "node_modules" && parts[index + 1] === ".cache") return true;
   }
 
@@ -135,7 +136,13 @@ function verifyArchive(entries) {
     "/backend/routes/manufacturingroutes.js",
     "/backend/utils/stockmovement.js",
     "/backend/routes/authroutes.js",
+    "/backend/routes/setuproutes.js",
+    "/backend/routes/saasroutes.js",
+    "/backend/saas/tenantcontext.js",
+    "/backend/saas/controlplanedb.js",
+    "/backend/saas/tenantdbmanager.js",
     "/desktop/firstrunsetup.js",
+    "/desktop/licenseverifier.js",
     "/build/index.html",
     "/shared/rolepolicy.json"
   ];
@@ -210,7 +217,13 @@ function main() {
         "/backend/routes/manufacturingroutes.js",
         "/backend/utils/stockmovement.js",
         "/backend/routes/authroutes.js",
+        "/backend/routes/setuproutes.js",
+        "/backend/routes/saasroutes.js",
+        "/backend/saas/tenantcontext.js",
+        "/backend/saas/controlplanedb.js",
+        "/backend/saas/tenantdbmanager.js",
         "/desktop/firstrunsetup.js",
+        "/desktop/licenseverifier.js",
         "/build/index.html",
         "/shared/rolepolicy.json"
       ]

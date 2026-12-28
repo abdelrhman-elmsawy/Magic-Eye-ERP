@@ -14,6 +14,7 @@ const { getPagination } = require("../utils/pagination");
 const { canViewFinancialDetails } = require("../utils/rolePolicy");
 const { requireResource } = require("../middleware/authorizeResource");
 const branchContext = require("../middleware/branchContext");
+const { requirePlanQuota } = require("../saas/tenantContext");
 const { recordStockMovement } = require("../utils/stockMovement");
 
 /* ==========================================
@@ -447,6 +448,7 @@ router.post(
 
   branchContext,
   admin,
+  requirePlanQuota("products"),
   required("name", "price", "cost_price", "quantity", "min_quantity"),
   maxLength("name", MAX_NAME_LENGTH),
   isNumber("price", "cost_price", "quantity", "min_quantity"),

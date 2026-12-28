@@ -212,6 +212,44 @@ router.post("/", (req, res) => {
     }
 
     const createTx = db.transaction(() => {
+      if (partyId) {
+        if (!Number.isSafeInteger(partyId) || partyId <= 0) {
+          throw Object.assign(new Error("Invalid party_id"), { status: 400 });
+        }
+        if (partyType === "customer") {
+          const customer = db
+            .prepare("SELECT id FROM customers WHERE id = ? AND branch_id = ?")
+            .get(partyId, req.branchId);
+          if (!customer) {
+            throw Object.assign(new Error("Customer not found in active branch"), { status: 404 });
+          }
+        } else if (partyType === "supplier") {
+          const supplier = db
+            .prepare("SELECT id FROM suppliers WHERE id = ? AND branch_id = ?")
+            .get(partyId, req.branchId);
+          if (!supplier) {
+            throw Object.assign(new Error("Supplier not found in active branch"), { status: 404 });
+          }
+        }
+      }
+
+      for (const line of computed.lines) {
+        if (line.product_id !== null) {
+          if (!Number.isSafeInteger(line.product_id) || line.product_id <= 0) {
+            throw Object.assign(new Error("Invalid line product_id"), { status: 400 });
+          }
+          const product = db
+            .prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?")
+            .get(line.product_id, req.branchId);
+          if (!product) {
+            throw Object.assign(
+              new Error(`Product #${line.product_id} not found in active branch`),
+              { status: 404 }
+            );
+          }
+        }
+      }
+
       if (warehouseId) {
         const wh = db
           .prepare("SELECT id FROM warehouses WHERE id = ? AND branch_id = ?")

@@ -151,7 +151,11 @@ Run `npm run dist` from the repository root to build both Windows deliverables:
 - `dist/Magic-Eye-ERP-Setup.exe` — guided installer.
 - `dist/Magic-Eye-ERP-Portable.exe` — portable app.
 
-On a fresh desktop install, the first launch copies a clean database seed into Electron's per-user application data folder, creates only the administrator account, and shows its generated password once in a startup dialog. Save it before dismissing the dialog. The database starts with no products, customers, suppliers, sales, purchases or installments. `.env`, secrets, live development databases and database backups are not bundled. Later launches use the per-user database and keep its data and credentials; installing an update does not erase an existing shop's records.
+On a fresh desktop install, the first launch starts with a **100% clean-slate database** (zero users, branches, products, customers, suppliers, sales, purchases, or pre-seeded accounts) and opens the interactive bilingual **First-Run Setup Wizard (`/setup`)** so every user chooses their own company name, currency, branch name, owner credentials, and Chart of Accounts mode. Portable builds (`Magic-Eye-ERP-Portable.exe`) store data inside a sibling `MagicEyeData` folder so every device stays completely isolated. `.env`, secrets, live development databases and database backups are never bundled. Installing an update preserves existing business records without overwriting them.
+
+## Cloud SaaS & Hybrid Monthly Subscriptions
+
+Magic Eye ERP also runs in **Cloud Multi-Tenant SaaS mode** (`SAAS_MODE=true`) using a central Control Plane + **Database-per-Tenant SQLite** isolation, self-service 14-day free trial signup (`/signup`), monthly/yearly billing via **Paymob** (Egypt/EGP), **Paddle & Lemon Squeezy** (Global/USD), and **Instapay/Manual transfer** (`/billing`, `/platform-admin`), plus **Ed25519 offline-capable monthly Desktop POS license leases**. See [`docs/SAAS_ARCHITECTURE.md`](docs/SAAS_ARCHITECTURE.md), [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), and [`.env.saas.example`](.env.saas.example).
 
 USB barcode readers that type the scanned code and send Enter work with the product scanner field. Invoice layout was reviewed in the app; verify alignment and paper size with the actual receipt printer before the shop starts printing. The Windows builds are not digitally signed, so Windows may identify the publisher as unknown until a code-signing certificate is applied.
 

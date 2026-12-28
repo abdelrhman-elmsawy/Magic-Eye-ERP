@@ -137,6 +137,12 @@ module.exports = function (
       return unauthorized(res, "Invalid token");
     }
 
+    if (process.env.SAAS_MODE === "true") {
+      if (!req.tenant?.id || decoded.tenant_id !== req.tenant.id) {
+        return unauthorized(res, "Tenant session mismatch");
+      }
+    }
+
     const userId =
       decoded.id ||
       decoded.userId;

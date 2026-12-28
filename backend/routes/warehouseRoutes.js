@@ -199,6 +199,13 @@ router.post("/transfers", requireWarehouseAdmin, (req, res) => {
         throw err;
       }
 
+      const prod = db.prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?").get(productId, req.branchId);
+      if (!prod) {
+        const err = new Error("Product not found in active branch");
+        err.status = 404;
+        throw err;
+      }
+
       const sourceStock = db
         .prepare("SELECT quantity FROM warehouse_stock WHERE warehouse_id = ? AND product_id = ? AND branch_id = ?")
         .get(fromWarehouseId, productId, req.branchId);
@@ -273,6 +280,12 @@ router.get("/units/:productId", (req, res) => {
     const productId = Number(req.params.productId);
     if (!Number.isInteger(productId) || productId <= 0) {
       return res.status(400).json({ success: false, message: "Invalid productId" });
+    }
+    const product = db
+      .prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?")
+      .get(productId, req.branchId);
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found in active branch" });
     }
     const rows = db
       .prepare(`
