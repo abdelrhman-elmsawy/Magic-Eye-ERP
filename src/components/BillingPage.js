@@ -39,21 +39,55 @@ export default function BillingPage({ language = "ar" }) {
   const [issuedToken, setIssuedToken] = useState("");
   const [leaseBusy, setLeaseBusy] = useState(false);
 
+  const [localLicenseToken, setLocalLicenseToken] = useState("");
+  const [localPublicKey, setLocalPublicKey] = useState("");
+  const [localActivating, setLocalActivating] = useState(false);
+
   async function loadOverview() {
     setLoading(true);
     setError("");
     try {
-      const res = await api.get("/saas/billing/overview");
+      const res = await api.get("/saas/billing/overview", { _skipAuthLogout: true });
       setOverview(res?.data?.data || null);
     } catch (err) {
       setError(
         err?.response?.data?.message ||
           (isAr
-            ? "نظام الفوترة السحابي متاح في وضع SaaS (أو بعد ربط الحساب بالمنصة السحابية)."
-            : "SaaS billing overview is available when running in Cloud SaaS mode.")
+            ? "تعذر تحميل بيانات الاشتراك والترخيص."
+            : "Unable to load subscription and license overview.")
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleActivateLocalLicense(e) {
+    e.preventDefault();
+    if (!localLicenseToken.trim()) return;
+    setLocalActivating(true);
+    setNotice("");
+    try {
+      const res = await api.post(
+        "/saas/license/activate-local",
+        {
+          token: localLicenseToken.trim(),
+          publicKey: localPublicKey.trim() || undefined
+        },
+        { _skipAuthLogout: true }
+      );
+      setLocalLicenseToken("");
+      setNotice(
+        res?.data?.message ||
+          (isAr ? "تم تفعيل ترخيص سطح المكتب الشهري بنجاح." : "Desktop monthly license activated successfully.")
+      );
+      await loadOverview();
+    } catch (err) {
+      setNotice(
+        err?.response?.data?.message ||
+          (isAr ? "مفتاح الترخيص غير صالح أو منتهي الصلاحية." : "Invalid or expired desktop license token.")
+      );
+    } finally {
+      setLocalActivating(false);
     }
   }
 
@@ -122,6 +156,8 @@ export default function BillingPage({ language = "ar" }) {
     } catch {}
   }
 
+  const isDesktopMode = overview?.mode === "desktop";
+  const desktopLicense = overview?.desktopLicense;
   const sub = overview?.subscription;
   const plan = overview?.plan;
   const usage = overview?.usage || { branches: 0, users: 0, products: 0 };
@@ -146,6 +182,152 @@ export default function BillingPage({ language = "ar" }) {
           <AlertTriangle size={18} className="shrink-0" />
           <span>{error}</span>
         </div>
+      ) : isDesktopMode ? (
+        <>
+          <section className="app-surface app-section space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="text-xs text-slate-400">
+                  {isAr ? "وضع التشغيل الحالي" : "Current Runtime Mode"}
+                </div>
+                <h2 className="text-xl font-bold mt-0.5 flex items-center gap-2">
+                  <Laptop size={20} className="text-indigo-400" />
+                  {isAr ? "نسخة سطح المكتب Windows (محلية / هجينة)" : "Windows Desktop Edition (Local / Hybrid)"}
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  {isAr
+                    ? `الشركة: ${overview?.companyName || ""} · حالة الترخيص: ${desktopLicense?.status || "standalone"}`
+                    : `Company: ${overview?.companyName || ""} · License status: ${desktopLicense?.status || "standalone"}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadOverview}
+                className="h-10 px-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm flex items-center gap-2"
+              >
+                <RefreshCw size={15} />
+                {isAr ? "تحديث" : "Refresh"}
+              </button>
+            </div>
+
+            {desktopLicense?.payload && (
+              <div className="app-surface--subtle rounded-2xl p-4 text-sm space-y-1">
+                <div className="font-semibold flex items-center gap-2 text-emerald-300">
+                  <ShieldCheck size={16} />
+                  {isAr ? "الترخيص الشهري الهجين مفعّل" : "Hybrid Monthly License Active"}
+                </div>
+                <div className="text-xs text-slate-400" dir="ltr">
+                  Plan: {desktopLicense.payload.planCode} · Machine: {desktopLicense.payload.machineId} · Expires: {String(desktopLicense.payload.expiresAt || "").slice(0, 10)}
+                </div>
+              </div>
+            )}
+
+            {notice && (
+              <div role="status" className="rounded-2xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-sm text-indigo-200">
+                {notice}
+              </div>
+            )}
+
+            <form onSubmit={handleActivateLocalLicense} className="space-y-3 pt-2 border-t border-white/10">
+              <div className="text-sm font-semibold flex items-center gap-2">
+                <KeyRound size={16} className="text-indigo-400" />
+                {isAr ? "تفعيل مفتاح ترخيص شهري (Ed25519 Offline Lease)" : "Activate Monthly Desktop License Token (Ed25519)"}
+              </div>
+              <p className="text-xs text-slate-400">
+                {isAr
+                  ? "الصق مفتاح الترخيص الموقّع الصادر من حسابك السحابي (ME1....) للتحقق منه محلياً بدون الحاجة لاتصال دائم بالإنترنت."
+                  : "Paste your signed monthly lease token (ME1....) issued from your Cloud SaaS billing console to verify offline."}
+              </p>
+              <textarea
+                dir="ltr"
+                rows={3}
+                value={localLicenseToken}
+                onChange={(e) => setLocalLicenseToken(e.target.value)}
+                placeholder="ME1.eyJ2IjoxLC..."
+                className="w-full rounded-2xl bg-slate-900 border border-white/10 p-3 font-mono text-xs"
+              />
+              <textarea
+                dir="ltr"
+                rows={2}
+                value={localPublicKey}
+                onChange={(e) => setLocalPublicKey(e.target.value)}
+                placeholder={isAr ? "المفتاح العام Ed25519 PEM (اختياري إذا كان مضبوطاً في البيئة)" : "Ed25519 Public Key PEM (optional if configured in env)"}
+                className="w-full rounded-2xl bg-slate-900 border border-white/10 p-3 font-mono text-xs"
+              />
+              <button
+                type="submit"
+                disabled={localActivating || !localLicenseToken.trim()}
+                className="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold disabled:opacity-50"
+              >
+                {localActivating ? "..." : (isAr ? "تفعيل والتحقق من الترخيص" : "Verify & Activate License")}
+              </button>
+            </form>
+          </section>
+
+          <section className="app-surface app-section space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="app-section-title">
+                  {isAr ? "باقات الاشتراك الشهري والسنوي (Cloud SaaS + Desktop)" : "Monthly & Yearly SaaS Plans (Cloud + Desktop)"}
+                </h2>
+                <p className="app-section-description">
+                  {isAr
+                    ? "تدعم الدفع عبر Paymob لمصر (بطاقات/ميزة/فودافون كاش/فوري) وPaddle/Lemon Squeezy عالمياً مع 14 يوم تجربة مجانية."
+                    : "Supports Paymob (Egypt/EGP), Paddle & Lemon Squeezy (Global/USD), and Manual Instapay with a 14-day free trial."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle("monthly")}
+                  className={`h-9 px-4 rounded-xl text-xs font-semibold ${
+                    billingCycle === "monthly" ? "bg-indigo-600 text-white" : "bg-white/5 text-slate-300"
+                  }`}
+                >
+                  {isAr ? "شهري" : "Monthly"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle("yearly")}
+                  className={`h-9 px-4 rounded-xl text-xs font-semibold ${
+                    billingCycle === "yearly" ? "bg-emerald-600 text-white" : "bg-white/5 text-slate-300"
+                  }`}
+                >
+                  {isAr ? "سنوي (وفر 20%)" : "Yearly (Save 20%)"}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-4">
+              {(overview?.plans || []).map((item) => {
+                const egpCents = billingCycle === "yearly" ? item.price_egp_yearly_cents : item.price_egp_monthly_cents;
+                const usdCents = billingCycle === "yearly" ? item.price_usd_yearly_cents : item.price_usd_monthly_cents;
+                return (
+                  <div key={item.code} className="app-surface--subtle rounded-2xl p-5 space-y-3">
+                    <h3 className="font-bold text-base">{isAr ? item.name_ar : item.name_en}</h3>
+                    <div className="text-xl font-extrabold" dir="ltr">
+                      {formatMoney(egpCents, "EGP")}{" "}
+                      <span className="text-xs font-normal text-slate-400">
+                        / {formatMoney(usdCents, "USD")}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400">{isAr ? item.description_ar : item.description_en}</p>
+                    <ul className="space-y-1 text-xs text-slate-300">
+                      <li>• {isAr ? `حتى ${item.max_branches} فروع` : `Up to ${item.max_branches} branches`}</li>
+                      <li>• {isAr ? `حتى ${item.max_users} مستخدم` : `Up to ${item.max_users} users`}</li>
+                      <li>• {isAr ? `حتى ${item.max_products} صنف` : `Up to ${item.max_products} products`}</li>
+                      <li>
+                        • {Number(item.desktop_license_allowed) === 1
+                          ? (isAr ? "يشمل ترخيص Windows Desktop الهجين" : "Includes Hybrid Windows Desktop License")
+                          : (isAr ? "وصول سحابي عبر المتصفح" : "Cloud Web access")}
+                      </li>
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </>
       ) : (
         <>
           {/* Current Subscription Summary */}

@@ -54,6 +54,7 @@ app.use("/api/finance-ops", require("../routes/financeOpsRoutes"));
 app.use("/api/manufacturing", require("../routes/manufacturingRoutes"));
 app.use("/api/warehouses", require("../routes/warehouseRoutes"));
 app.use("/api/system", require("../routes/systemRoutes"));
+app.use("/api/saas", require("../routes/saasRoutes"));
 
 let server;
 let baseUrl;
@@ -199,10 +200,56 @@ test("Phase 1 encrypted backup removes plaintext copy, lists .db.enc, blocks tra
   }
 });
 
-test("LoginPage imports getHomePage and Reports grants accountant access to AccountingReports", () => {
+test("LoginPage imports getHomePage, applyTheme clears light class, and Desktop Billing never returns 401", async () => {
   const loginSrc = fs.readFileSync(path.join(__dirname, "../../src/pages/LoginPage.js"), "utf8");
   assert.match(loginSrc, /import\s*\{[^}]*getHomePage[^}]*\}\s*from\s*["']\.\.\/utils\/permissions["']/);
 
   const reportsSrc = fs.readFileSync(path.join(__dirname, "../../src/components/Reports.js"), "utf8");
   assert.match(reportsSrc, /canAccess\(role,\s*["']accounting["']\)/);
+
+  const themeSrc = fs.readFileSync(path.join(__dirname, "../../src/utils/theme.js"), "utf8");
+  assert.match(themeSrc, /classList\.toggle\(["']light["'],\s*!isDark\)/);
+
+  // Desktop Billing overview must return 200 (mode: "desktop"), never 401 logout!
+  const desktopBilling = await apiReq("/saas/billing/overview", "GET");
+  assert.equal(desktopBilling.response.status, 200);
+  assert.equal(desktopBilling.body.mode, "desktop");
+  assert.equal(desktopBilling.body.data.desktopLicense.status, "standalone");
+  assert.ok(Array.isArray(desktopBilling.body.data.plans) && desktopBilling.body.data.plans.length === 3);
+
+  // Local offline Ed25519 license activation works end-to-end
+  const crypto = require("node:crypto");
+  const { signLicensePayload } = require("../saas/licenseService");
+  const keys = crypto.generateKeyPairSync("ed25519", {
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" }
+  });
+  const token = signLicensePayload(
+    {
+      v: 1,
+      leaseId: "lease-desktop-1",
+      tenantId: "t-1",
+      tenantSlug: "demo",
+      companyName: "Demo Shop",
+      planCode: "business",
+      modules: ["*"],
+      machineId: "WIN-TEST-01",
+      issuedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+      graceUntil: new Date(Date.now() + 37 * 86400000).toISOString()
+    },
+    keys.privateKey
+  );
+  const act = await apiReq("/saas/license/activate-local", "POST", {
+    token,
+    publicKey: keys.publicKey
+  });
+  assert.equal(act.response.status, 200);
+  assert.equal(act.body.data.valid, true);
+  assert.equal(act.body.data.status, "valid");
+
+  const afterAct = await apiReq("/saas/billing/overview", "GET");
+  assert.equal(afterAct.response.status, 200);
+  assert.equal(afterAct.body.data.desktopLicense.status, "valid");
+  assert.equal(afterAct.body.data.desktopLicense.payload.planCode, "business");
 });

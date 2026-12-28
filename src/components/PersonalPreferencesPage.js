@@ -1,10 +1,14 @@
+import { useEffect, useState } from "react";
 import {
   Languages,
   Moon,
+  Palette,
   Sun
 } from "lucide-react";
 
 import PageHeader from "./ui/PageHeader";
+import { PALETTES, applyPalette, readPalette } from "../utils/theme";
+import { t as translate } from "../utils/i18n";
 
 export default function PersonalPreferencesPage({
   user,
@@ -13,6 +17,16 @@ export default function PersonalPreferencesPage({
   language = "ar",
   setLanguage
 }) {
+  const [palette, setPalette] = useState(() => readPalette(user?.id));
+
+  useEffect(() => {
+    setPalette(readPalette(user?.id));
+  }, [user?.id]);
+
+  function handlePaletteChange(nextPalette) {
+    setPalette(applyPalette(nextPalette, user?.id));
+  }
+
   const t = language === "ar"
     ? {
         title: "تفضيلاتي",
@@ -25,6 +39,8 @@ export default function PersonalPreferencesPage({
         appearanceHint: "اختر المظهر المناسب لك",
         dark: "الوضع الداكن",
         light: "الوضع الفاتح",
+        palette: "لوحة الألوان",
+        paletteHint: "اختر لوحة الألوان المفضلة للواجهة",
         language: "لغة الواجهة",
         languageHint: "يمكنك تغيير اللغة في أي وقت، وسيتم تطبيقها فورًا",
         arabic: "العربية",
@@ -40,6 +56,8 @@ export default function PersonalPreferencesPage({
         appearanceHint: "Choose the theme that works best for you",
         dark: "Dark mode",
         light: "Light mode",
+        palette: "Color palette",
+        paletteHint: "Choose your preferred color palette for the interface",
         language: "Interface language",
         languageHint: "You can change the language at any time. Changes apply immediately.",
         arabic: "العربية",
@@ -50,10 +68,8 @@ export default function PersonalPreferencesPage({
       };
 
   const optionClass = (active) =>
-    `flex min-h-14 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 ${
-      active
-        ? "border-indigo-500 bg-indigo-500/15 text-white"
-        : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+    `app-choice-card flex min-h-14 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-start font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 ${
+      active ? "is-active" : ""
     }`;
 
   return (
@@ -70,12 +86,36 @@ export default function PersonalPreferencesPage({
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" aria-pressed={theme === "dark"} onClick={() => setTheme?.("dark")} className={optionClass(theme === "dark")}>
               <span className="flex items-center gap-3"><Moon size={18} aria-hidden="true" />{t.dark}</span>
-              {theme === "dark" && <span className="text-xs text-indigo-300">{t.active}</span>}
+              {theme === "dark" && <span className="app-choice-card__badge text-xs">{t.active}</span>}
             </button>
             <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme?.("light")} className={optionClass(theme === "light")}>
               <span className="flex items-center gap-3"><Sun size={18} aria-hidden="true" />{t.light}</span>
-              {theme === "light" && <span className="text-xs text-indigo-300">{t.active}</span>}
+              {theme === "light" && <span className="app-choice-card__badge text-xs">{t.active}</span>}
             </button>
+          </div>
+        </section>
+
+        <section aria-labelledby="personal-palette-title">
+          <div className="mb-3">
+            <h2 id="personal-palette-title" className="text-base font-semibold flex items-center gap-2">
+              <Palette size={17} aria-hidden="true" />
+              {t.palette}
+            </h2>
+            <p className="mt-1 text-sm text-slate-400">{t.paletteHint}</p>
+          </div>
+
+          <div className="cb-palette-bar flex-wrap" role="group" aria-label={t.palette}>
+            {PALETTES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={palette === item ? "cb-palette-pill is-active" : "cb-palette-pill"}
+                aria-pressed={palette === item}
+                onClick={() => handlePaletteChange(item)}
+              >
+                {translate(language, `palette.${item}`)}
+              </button>
+            ))}
           </div>
         </section>
 
@@ -88,16 +128,16 @@ export default function PersonalPreferencesPage({
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" aria-pressed={language === "ar"} onClick={() => setLanguage?.("ar")} className={optionClass(language === "ar")}>
               <span className="flex items-center gap-3"><Languages size={18} aria-hidden="true" />{t.arabic}</span>
-              {language === "ar" && <span className="text-xs text-indigo-300">{t.active}</span>}
+              {language === "ar" && <span className="app-choice-card__badge text-xs">{t.active}</span>}
             </button>
             <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage?.("en")} className={optionClass(language === "en")}>
               <span className="flex items-center gap-3"><Languages size={18} aria-hidden="true" />{t.english}</span>
-              {language === "en" && <span className="text-xs text-indigo-300">{t.active}</span>}
+              {language === "en" && <span className="app-choice-card__badge text-xs">{t.active}</span>}
             </button>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <section className="app-surface--subtle rounded-2xl p-4">
           <p className="text-xs text-slate-400">{t.account}</p>
           <p className="mt-1 font-semibold">{user?.username || "—"}</p>
           <p className="mt-1 text-xs text-slate-500">{t.savedLocally}</p>

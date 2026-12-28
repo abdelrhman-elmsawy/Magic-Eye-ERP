@@ -10,9 +10,20 @@ const { seedDefaultAccounts } = require("../migrations/accountingCore");
 
 const router = express.Router();
 
-const setupLimiter = rateLimit({
+const statusLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many setup status checks. Please wait and try again."
+  }
+});
+
+const initLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -20,8 +31,6 @@ const setupLimiter = rateLimit({
     message: "Too many setup requests. Please wait and try again."
   }
 });
-
-router.use(setupLimiter);
 
 const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS) || 10;
 const JWT_EXPIRES = process.env.JWT_EXPIRES || "24h";
@@ -51,7 +60,7 @@ function getUserCount() {
    GET /api/setup/status
 ========================================== */
 
-router.get("/status", (req, res) => {
+router.get("/status", statusLimiter, (req, res) => {
   try {
     const isSaasMode = process.env.SAAS_MODE === "true";
     const needsSetup = !isSaasMode && getUserCount() === 0;
@@ -75,7 +84,7 @@ router.get("/status", (req, res) => {
    One-time atomic clean-slate onboarding when users count === 0.
 ========================================== */
 
-router.post("/initialize", async (req, res) => {
+router.post("/initialize", initLimiter, async (req, res) => {
   try {
     if (process.env.SAAS_MODE === "true") {
       return res.status(409).json({

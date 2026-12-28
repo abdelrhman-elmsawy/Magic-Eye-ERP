@@ -1389,30 +1389,39 @@ html[data-palette="pastel"][data-theme="dark"] {
   --cb-shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.65);
 }
 
-html[data-palette="mono"] {
+html[data-palette="mono"]:not([data-theme="dark"]),
+html[data-palette="mono"][data-theme="light"] {
   --cb-mesh-bg: #efefed;
   --cb-mesh-a: #e1e1de;
   --cb-mesh-b: #f9f9f7;
   --cb-mesh-c: #e6e6e3;
-  --cb-glass: rgba(255, 255, 255, 0.64);
-  --cb-glass-2: rgba(255, 255, 255, 0.8);
-  --cb-rim: rgba(255, 255, 255, 0.92);
+  --cb-glass: rgba(255, 255, 255, 0.72);
+  --cb-glass-2: rgba(255, 255, 255, 0.88);
+  --cb-glass-3: #ffffff;
+  --cb-rim: rgba(24, 24, 27, 0.1);
   --cb-pill: #121212;
   --cb-on-pill: #f6f6f4;
   --cb-dock: #121212;
+  --cb-shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 20px 40px -28px rgba(0, 0, 0, 0.16);
 }
 
 html[data-palette="mono"][data-theme="dark"] {
-  --cb-mesh-bg: #0b0b0b;
+  --cb-mesh-bg: #0b0b0d;
   --cb-mesh-a: rgba(255, 255, 255, 0.06);
   --cb-mesh-b: rgba(255, 255, 255, 0.025);
   --cb-mesh-c: rgba(255, 255, 255, 0.04);
+  --cb-glass: rgba(255, 255, 255, 0.06);
+  --cb-glass-2: rgba(255, 255, 255, 0.10);
+  --cb-glass-3: #1b1b1f;
+  --cb-rim: rgba(255, 255, 255, 0.12);
   --cb-pill: #ededeb;
   --cb-on-pill: #111111;
-  --cb-dock: #141414;
+  --cb-dock: #141416;
+  --cb-shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.72);
 }
 
-html[data-palette="ocean"] {
+html[data-palette="ocean"]:not([data-theme="dark"]),
+html[data-palette="ocean"][data-theme="light"] {
   --cb-mesh-bg: #e4ebf0;
   --cb-mesh-a: #b4d3ef;
   --cb-mesh-b: #b6e2e6;
@@ -1425,10 +1434,14 @@ html[data-palette="ocean"][data-theme="dark"] {
   --cb-mesh-a: rgba(60, 130, 200, 0.34);
   --cb-mesh-b: rgba(40, 160, 170, 0.24);
   --cb-mesh-c: rgba(90, 140, 210, 0.16);
+  --cb-glass: rgba(255, 255, 255, 0.055);
+  --cb-glass-2: rgba(255, 255, 255, 0.09);
+  --cb-rim: rgba(255, 255, 255, 0.09);
   --cb-dock: #132c40;
 }
 
-html[data-palette="sage"] {
+html[data-palette="sage"]:not([data-theme="dark"]),
+html[data-palette="sage"][data-theme="light"] {
   --cb-mesh-bg: #e9ebe4;
   --cb-mesh-a: #cfe3c8;
   --cb-mesh-b: #e6e2c6;
@@ -1441,6 +1454,9 @@ html[data-palette="sage"][data-theme="dark"] {
   --cb-mesh-a: rgba(80, 160, 110, 0.28);
   --cb-mesh-b: rgba(200, 180, 90, 0.14);
   --cb-mesh-c: rgba(60, 150, 130, 0.2);
+  --cb-glass: rgba(255, 255, 255, 0.055);
+  --cb-glass-2: rgba(255, 255, 255, 0.09);
+  --cb-rim: rgba(255, 255, 255, 0.09);
   --cb-dock: #182b23;
 }
 
@@ -1702,15 +1718,17 @@ textarea:focus,
 }
 
 .app-branch-pill select {
-  height: 1.75rem !important;
+  height: 1.9rem !important;
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
   color: var(--text) !important;
-  padding: 0 0.35rem !important;
+  padding-block: 0 !important;
+  padding-inline-start: 1.85rem !important;
+  padding-inline-end: 1.75rem !important;
   font-size: 0.8rem;
   font-weight: 600;
-  width: auto !important;
+  width: 100% !important;
 }
 
 .app-status-online {
@@ -2091,6 +2109,118 @@ button[class~="bg-red-600"] {
 .app-input:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Keep dark sidebar text/icons legible regardless of Light/Dark page mode */
+.app-sidebar-panel .text-slate-400,
+.app-sidebar-panel .text-slate-500 {
+  color: #cbd5e1 !important;
+}
+.app-sidebar-panel .text-white,
+.app-sidebar-panel .font-bold {
+  color: #f8fafc !important;
+}
+.app-sidebar-panel .text-red-300,
+.app-sidebar-panel .text-red-400 {
+  color: #fca5a5 !important;
+}
+.app-sidebar-panel [class~="bg-white/5"] {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Semantic choice cards (Personal Preferences, Setup Wizard, Signup) */
+.app-choice-card {
+  border: 1px solid var(--line);
+  background: var(--cb-glass-2);
+  color: var(--text);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+.app-choice-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--line));
+}
+.app-choice-card.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.app-choice-card__badge {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* High-contrast Toast surfaces in both Dark & Light modes */
+.app-toast--success {
+  background: rgba(6, 78, 59, 0.92);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #ecfdf5;
+}
+.app-toast--error {
+  background: rgba(127, 29, 29, 0.94);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fef2f2;
+}
+.app-toast--warning {
+  background: rgba(120, 53, 15, 0.94);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fffbeb;
+}
+.app-toast--info {
+  background: rgba(12, 74, 110, 0.94);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f0f9ff;
+}
+
+html[data-theme="light"] .app-toast--success {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #065f46;
+}
+html[data-theme="light"] .app-toast--error {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
+html[data-theme="light"] .app-toast--warning {
+  background: #fffbeb;
+  border-color: #d97706;
+  color: #92400e;
+}
+html[data-theme="light"] .app-toast--info {
+  background: #f0f9ff;
+  border-color: #0284c7;
+  color: #075985;
+}
+
+/* Light-mode WCAG AA mapping for pastel dark-theme text & dark-tinted surfaces */
+html[data-theme="light"] [class~="bg-slate-900/90"],
+html[data-theme="light"] [class~="bg-slate-950/70"] {
+  background-color: var(--card) !important;
+  color: var(--text) !important;
+}
+html[data-theme="light"] [class~="text-indigo-200"],
+html[data-theme="light"] [class~="text-indigo-300"] {
+  color: #3730a3 !important;
+}
+html[data-theme="light"] [class~="text-emerald-200"],
+html[data-theme="light"] [class~="text-emerald-300"] {
+  color: #065f46 !important;
+}
+html[data-theme="light"] [class~="text-amber-200"],
+html[data-theme="light"] [class~="text-amber-300"] {
+  color: #92400e !important;
+}
+html[data-theme="light"] [class~="text-red-200"],
+html[data-theme="light"] [class~="text-red-300"] {
+  color: #991b1b !important;
+}
+html[data-theme="light"] [class~="text-sky-200"],
+html[data-theme="light"] [class~="text-sky-300"] {
+  color: #075985 !important;
+}
+html[data-theme="light"] [class~="text-white"]:not(.app-sidebar-panel *):not([class*="bg-indigo-"]):not([class*="bg-red-"]):not([class*="bg-emerald-"]):not([class*="bg-sky-"]):not([class*="bg-blue-"]):not([class*="bg-rose-"]):not([class*="bg-amber-"]):not([class*="cb-ocean"]) {
+  color: var(--text) !important;
 }
 
 .app-input option {

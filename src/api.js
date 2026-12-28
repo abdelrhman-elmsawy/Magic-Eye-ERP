@@ -437,7 +437,8 @@ toast(
 
 if(
 
-import.meta.env.DEV
+import.meta.env.DEV &&
+!(status === 401 && config._skipAuthLogout)
 
 ){
 

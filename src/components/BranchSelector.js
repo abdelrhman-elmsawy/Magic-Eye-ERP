@@ -25,15 +25,15 @@ export default function BranchSelector({
     : String(value);
 
   return (
-    <div className="relative min-w-[190px]">
+    <div className="relative min-w-[165px]">
       <Building2
-        size={16}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-[2]"
+        size={15}
+        className="absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-[2]"
       />
 
       <ChevronDown
-        size={16}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-[2]"
+        size={15}
+        className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-[2]"
       />
 
       <select
@@ -46,7 +46,7 @@ export default function BranchSelector({
             onChange?.(nextId);
           }
         }}
-        className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 pl-10 pr-10 outline-none appearance-none text-sm transition hover:border-indigo-400/40 focus:border-indigo-500 disabled:opacity-70 disabled:cursor-not-allowed"
+        className="w-full h-11 rounded-2xl bg-slate-900 border border-white/10 ps-8 pe-8 outline-none appearance-none text-sm transition hover:border-indigo-400/40 focus:border-indigo-500 disabled:opacity-70 disabled:cursor-not-allowed"
       >
         {safeBranches.map((branch) => (
           <option key={branch.id} value={String(branch.id)}>

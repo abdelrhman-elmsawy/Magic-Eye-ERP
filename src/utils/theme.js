@@ -4,6 +4,7 @@ export function applyTheme(isDark) {
   const root = document.documentElement;
 
   root.classList.toggle("dark", isDark);
+  root.classList.toggle("light", !isDark);
 
   root.setAttribute("data-theme", isDark ? "dark" : "light");
 

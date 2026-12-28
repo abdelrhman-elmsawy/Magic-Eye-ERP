@@ -289,47 +289,18 @@ export function ToastProvider({
   }
 
   function getTitle(type) {
-    if (
-      type ===
-      "success"
-    )
-      return "Success";
-
-    if (
-      type ===
-      "error"
-    )
-      return "Error";
-
-    if (
-      type ===
-      "warning"
-    )
-      return "Warning";
-
-    return "Info";
+    const isAr = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+    if (type === "success") return isAr ? "تم بنجاح" : "Success";
+    if (type === "error") return isAr ? "خطأ" : "Error";
+    if (type === "warning") return isAr ? "تنبيه" : "Warning";
+    return isAr ? "معلومة" : "Info";
   }
 
   function getStyle(type) {
-    if (
-      type ===
-      "success"
-    )
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-200";
-
-    if (
-      type ===
-      "error"
-    )
-      return "border-red-500/30 bg-red-500/10 text-red-200";
-
-    if (
-      type ===
-      "warning"
-    )
-      return "border-amber-500/30 bg-amber-500/10 text-amber-200";
-
-    return "border-sky-500/30 bg-sky-500/10 text-sky-200";
+    if (type === "success") return "app-toast--success";
+    if (type === "error") return "app-toast--error";
+    if (type === "warning") return "app-toast--warning";
+    return "app-toast--info";
   }
 
   return (

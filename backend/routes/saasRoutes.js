@@ -6,7 +6,10 @@ const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");
 const { apiRateLimit } = require("../middleware/rateLimit");
 
-const { getControlPlaneDb } = require("../saas/controlPlaneDb");
+const { getControlPlaneDb, DEFAULT_SAAS_PLANS } = require("../saas/controlPlaneDb");
+const db = require("../db");
+const auth = require("../middleware/auth");
+const { verifyLicenseLease } = require("../../desktop/licenseVerifier");
 const {
   normalizeSlug,
   isValidTenantSlug,
@@ -354,12 +357,111 @@ router.post("/signup", publicLimiter, async (req, res) => {
   }
 });
 
+const PAYMENT_PROVIDERS_CATALOG = [
+  {
+    id: "paymob",
+    label_ar: "Paymob — بطاقات / ميزة / فودافون كاش / فوري (ج.م)",
+    label_en: "Paymob — Cards / Meeza / Mobile Wallets / Fawry (EGP)",
+    currency: "EGP"
+  },
+  {
+    id: "paddle",
+    label_ar: "Paddle — دفع عالمي وخليجي (USD)",
+    label_en: "Paddle — Global & GCC Cards / Apple Pay (USD)",
+    currency: "USD"
+  },
+  {
+    id: "lemonsqueezy",
+    label_ar: "Lemon Squeezy — دفع عالمي (USD)",
+    label_en: "Lemon Squeezy — Global Checkout (USD)",
+    currency: "USD"
+  },
+  {
+    id: "manual",
+    label_ar: "تحويل يدوي (إنستاباي / فودافون كاش / بنكي)",
+    label_en: "Manual Transfer (Instapay / Wallet / Bank)",
+    currency: "EGP"
+  }
+];
+
+function readLocalSetting(key, fallback = "") {
+  try {
+    const row = db.get("SELECT value FROM settings WHERE key = ? LIMIT 1", [key]);
+    return row ? String(row.value || "") : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function inspectLocalDesktopLicense() {
+  const token = readLocalSetting("desktop_license_token", "").trim();
+  const savedPubKey = readLocalSetting("desktop_license_public_key", "").trim();
+  const publicKeyPem = (process.env.SAAS_LICENSE_PUBLIC_KEY || savedPubKey || "").replace(/\\n/g, "\n");
+  if (!token) {
+    return {
+      configured: false,
+      status: "standalone",
+      readOnly: false,
+      payload: null
+    };
+  }
+  if (!publicKeyPem) {
+    return {
+      configured: true,
+      status: "unverified_key",
+      readOnly: false,
+      payload: null
+    };
+  }
+  const result = verifyLicenseLease(token, { publicKeyPem });
+  return {
+    configured: true,
+    ...result
+  };
+}
+
+function billingOverviewAuth(req, res, next) {
+  if (process.env.SAAS_MODE === "true") {
+    return requireTenantOwner(req, res, next);
+  }
+  return auth(req, res, (err) => {
+    if (err) return next(err);
+    if (!isOwnerRole(req.user?.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only workspace owners can manage subscriptions and billing"
+      });
+    }
+    req.isDesktopBillingMode = true;
+    return next();
+  });
+}
+
 /* ==========================================
-   TENANT OWNER: BILLING OVERVIEW & CHECKOUT
+   TENANT OWNER / DESKTOP OWNER: BILLING OVERVIEW & CHECKOUT
 ========================================== */
 
-router.get("/billing/overview", requireTenantOwner, (req, res) => {
+router.get("/billing/overview", billingOverviewAuth, (req, res) => {
   try {
+    if (req.isDesktopBillingMode) {
+      const plans = DEFAULT_SAAS_PLANS.map((p) => ({
+        ...p,
+        modules: parsePlanModules(p)
+      }));
+      return res.json({
+        success: true,
+        mode: "desktop",
+        data: {
+          mode: "desktop",
+          companyName: readLocalSetting("company_name", "Magic Eye Store"),
+          currency: readLocalSetting("currency", "EGP"),
+          desktopLicense: inspectLocalDesktopLicense(),
+          plans,
+          providers: PAYMENT_PROVIDERS_CATALOG
+        }
+      });
+    }
+
     const cp = getControlPlaneDb();
     const tenant = req.saasTenant;
     const subscription = cp.get(
@@ -388,7 +490,9 @@ router.get("/billing/overview", requireTenantOwner, (req, res) => {
 
     return res.json({
       success: true,
+      mode: "saas",
       data: {
+        mode: "saas",
         tenant: {
           id: tenant.id,
           slug: tenant.slug,
@@ -404,37 +508,75 @@ router.get("/billing/overview", requireTenantOwner, (req, res) => {
         invoices,
         desktopLeases: leases,
         plans,
-        providers: [
-          {
-            id: "paymob",
-            label_ar: "Paymob — بطاقات / ميزة / فودافون كاش / فوري (ج.م)",
-            label_en: "Paymob — Cards / Meeza / Mobile Wallets / Fawry (EGP)",
-            currency: "EGP"
-          },
-          {
-            id: "paddle",
-            label_ar: "Paddle — دفع عالمي وخليجي (USD)",
-            label_en: "Paddle — Global & GCC Cards / Apple Pay (USD)",
-            currency: "USD"
-          },
-          {
-            id: "lemonsqueezy",
-            label_ar: "Lemon Squeezy — دفع عالمي (USD)",
-            label_en: "Lemon Squeezy — Global Checkout (USD)",
-            currency: "USD"
-          },
-          {
-            id: "manual",
-            label_ar: "تحويل يدوي (إنستاباي / فودافون كاش / بنكي)",
-            label_en: "Manual Transfer (Instapay / Wallet / Bank)",
-            currency: tenant.currency || "EGP"
-          }
-        ]
+        providers: PAYMENT_PROVIDERS_CATALOG.map((p) =>
+          p.id === "manual" ? { ...p, currency: tenant.currency || "EGP" } : p
+        )
       }
     });
   } catch (err) {
     console.error("SAAS BILLING OVERVIEW ERROR:", err);
     return res.status(500).json({ success: false, message: "Failed to load billing overview" });
+  }
+});
+
+/* ==========================================
+   DESKTOP OWNER: ACTIVATE OFFLINE ED25519 LICENSE LEASE
+========================================== */
+
+router.post("/license/activate-local", auth, (req, res) => {
+  try {
+    if (!isOwnerRole(req.user?.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only workspace owners can activate a desktop license"
+      });
+    }
+    const token = clean(req.body?.token);
+    const providedPublicKey = clean(req.body?.publicKey).replace(/\\n/g, "\n");
+    const publicKeyPem = (process.env.SAAS_LICENSE_PUBLIC_KEY || providedPublicKey || "").trim();
+
+    if (!token) {
+      return res.status(400).json({ success: false, message: "Signed license token is required" });
+    }
+    if (!publicKeyPem) {
+      return res.status(400).json({
+        success: false,
+        message: "License verification public key is required"
+      });
+    }
+
+    const verified = verifyLicenseLease(token, { publicKeyPem });
+    if (!verified.valid && verified.status !== "grace_period") {
+      return res.status(400).json({
+        success: false,
+        status: verified.status,
+        message: verified.reason || "Invalid or expired desktop license token"
+      });
+    }
+
+    const upsert = db.prepare(`
+      INSERT INTO settings (key, value) VALUES (?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value
+    `);
+    const saveTx = db.transaction(() => {
+      upsert.run("desktop_license_token", token);
+      if (providedPublicKey) {
+        upsert.run("desktop_license_public_key", providedPublicKey);
+      }
+    });
+    saveTx.immediate();
+
+    return res.json({
+      success: true,
+      data: {
+        configured: true,
+        ...verified
+      },
+      message: "Desktop license verified and activated"
+    });
+  } catch (err) {
+    console.error("ACTIVATE LOCAL LICENSE ERROR:", err);
+    return res.status(500).json({ success: false, message: "Failed to activate desktop license" });
   }
 });
 
