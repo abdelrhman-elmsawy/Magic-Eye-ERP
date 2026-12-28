@@ -7,7 +7,6 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const express = require("express");
-const cookieParser = require("cookie-parser");
 
 const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "magic-eye-saas-e2e-"));
 process.env.SAAS_MODE = "true";
@@ -28,13 +27,14 @@ process.env.NODE_ENV = "test";
 const { getControlPlaneDb, resetControlPlaneSingleton } = require("../saas/controlPlaneDb");
 const { closeAllTenantDbs } = require("../saas/tenantDbManager");
 const { resolveTenantContextMiddleware } = require("../saas/tenantContext");
+const { apiRateLimit } = require("../middleware/rateLimit");
 const { computePaymobHmac } = require("../saas/payments/paymobAdapter");
 const { resolveSigningKeys } = require("../saas/licenseService");
 const { verifyLicenseLease } = require("../../desktop/licenseVerifier");
 const db = require("../db");
 
 const app = express();
-app.use(cookieParser());
+app.use(apiRateLimit);
 app.use(
   express.json({
     limit: "4mb",

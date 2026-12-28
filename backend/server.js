@@ -566,7 +566,7 @@ io.on(
    SAAS MULTI-TENANT CONTEXT
 ================================== */
 
-app.use(resolveTenantContextMiddleware);
+app.use("/api", apiRateLimit, resolveTenantContextMiddleware);
 
 /* ==================================
    ROUTES

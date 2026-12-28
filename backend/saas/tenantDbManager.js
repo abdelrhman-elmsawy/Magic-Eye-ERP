@@ -23,12 +23,16 @@ function resolveTenantsDirectory(env = process.env) {
 }
 
 function normalizeSlug(raw) {
-  return String(raw || "")
+  const cleaned = String(raw || "")
     .trim()
+    .slice(0, 120)
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
+    .replace(/[^a-z0-9-]+/g, "-");
+  let start = 0;
+  let end = cleaned.length;
+  while (start < end && cleaned[start] === "-") start += 1;
+  while (end > start && cleaned[end - 1] === "-") end -= 1;
+  return cleaned.slice(start, end).slice(0, 40);
 }
 
 function isValidTenantSlug(slug) {
