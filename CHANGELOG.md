@@ -1,5 +1,30 @@
 # Changelog
 
+## [7.5.0] - 2026-12-28
+
+Major release introducing Clean-Slate First-Run Setup, Hybrid Cloud Web SaaS + Desktop Monthly Licensing, Security/IDOR hardening, and full Desktop UI/Theme/Billing QA fixes.
+
+### Added
+- **Clean-Slate First-Run Setup Wizard:** Fresh Windows Installer and Portable installations boot with an empty, isolated SQLite database (with Portable data stored in sibling `MagicEyeData`) and guide the owner through `/setup` (`GET /api/setup/status`, `POST /api/setup/initialize`) to configure company name, currency, initial branch, admin credentials, and optional starter Chart of Accounts. Added owner-only `POST /api/system/factory-reset` with pre-reset backup.
+- **Hybrid Cloud Web SaaS + Database-per-Tenant SQLite:** Added Central Control Plane (`backend/saas/controlPlaneDb.js`), isolated per-tenant SQLite LRU manager (`backend/saas/tenantDbManager.js`), AsyncLocalStorage tenant routing (`backend/db.js`, `backend/saas/tenantContext.js`), self-service tenant registration (`/signup`), billing console (`/billing`), and Platform Admin console (`/platform-admin`).
+- **Dual Payment Gateways & Ed25519 Offline Desktop Leases:** Added Paymob Egypt adapter (HMAC-SHA512), Paddle Billing v2 & Lemon Squeezy adapters (HMAC-SHA256), manual transfer activation (`backend/saas/payments/billingService.js`), and offline-verifiable Ed25519 desktop license leases (`backend/saas/licenseService.js`, `desktop/licenseVerifier.js`, `POST /api/saas/license/activate-local`).
+- **Cloud Deployment Artifacts:** Added `Dockerfile`, `docker-compose.yml`, `.env.saas.example`, `docs/SAAS_ARCHITECTURE.md`, and updated `site/index.html` with bilingual EGP/USD SaaS plans and release download links.
+
+### Security
+- Resolved GitHub Dependabot alert #8 (`GHSA-26pv-57r2-4g6r`) by upgrading `axios` to `^1.23.0`.
+- Enforced strict cross-branch IDOR checks across `commercialDocumentRoutes`, `subledgerRoutes`, `financeOpsRoutes`, `manufacturingRoutes`, and `warehouseRoutes`.
+- Hardened encrypted backup management (`backend/db.js`, `backend/routes/systemRoutes.js`) with plaintext cleanup on `.db.enc` creation, verified staged restore, and Settings UI download/restore support; retired legacy `backend/import-all.js`.
+- Verified `0` open CodeQL and Dependabot alerts (linear-time slug normalization, router-level rate limiting on tenant/SaaS routes, split setup status/init rate limits).
+
+### Fixed
+- Fixed `ReferenceError: getHomePage is not defined` in `src/pages/LoginPage.js` and enabled `accountant` access to `<AccountingReports />` in `src/components/Reports.js`.
+- Fixed Light ↔ Dark mode toggle desync in `src/utils/theme.js` (`html.light` toggled alongside `dark` and `data-theme`) and resolved `Mono` / `Ocean` / `Sage` dark-mode frosted glass contrast in `src/styles.css`.
+- Fixed Desktop Edition `/billing` 401 forced logout by returning a `200` Desktop Billing overview (`mode: "desktop"`) in `backend/routes/saasRoutes.js` and rendering an offline Ed25519 license activation & plan catalog UI in `src/components/BillingPage.js`.
+- Fixed Personal Preferences active card contrast & added synced 5-palette picker (`src/components/PersonalPreferencesPage.js`), fixed English LTR Topbar branch icon overlap (`src/components/BranchSelector.js`), upgraded Toast contrast (`src/context/ToastContext.js`), and expanded Arabic translations (`src/utils/localization.js`).
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `electron.js`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.5.0`.
+
+---
+
 ## [7.4.2] - 2026-12-23
 
 Security hardening, CI/CD supply-chain pinning, backup fail-closed safety, and invoice print/accessibility fixes following v7.4.1.
