@@ -256,9 +256,9 @@ function waitForServer(retries = 40) {
 function createSplash() {
   const pkgVersion = (() => {
     try {
-      return require("./package.json").version || "7.5.0";
+      return require("./package.json").version || "7.5.1";
     } catch {
-      return "7.5.0";
+      return "7.5.1";
     }
   })();
 

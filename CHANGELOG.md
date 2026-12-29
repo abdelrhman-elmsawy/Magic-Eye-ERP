@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.5.1] - 2026-12-29
+
+Dependency security and CI/CD maintenance release following v7.5.0.
+
+### Security & Dependencies
+- Upgraded Electron runtime (`45.4.1 → 45.8.2`) incorporating upstream Chromium security backports.
+- Updated root minor/patch dependencies: `express-rate-limit` (`^8.7.6`), `socket.io` / `socket.io-client` (`^4.8.4`), `react-router-dom` (`^7.18.8`), `react-qr-code` (`^2.2.0`), and `autoprefixer` (`^10.7.1`).
+- Updated `/backend` dependencies (`express-rate-limit` `^8.7.6`, `express-slow-down` `^3.1.1`, `node-cron` `^4.6.2`, `socket.io` `^4.8.4`, `nodemon` `3.1.15`) and tightened the `minimatch` override (`>=7.0.0 <11.0.8` → `^11.0.8`) to resolve `GHSA-g3hv-75wg-m249` and `GHSA-c859-jr93-m5j4` with `0` audit vulnerabilities.
+- Updated SHA-pinned GitHub Actions across `.github/workflows/ci.yml`, `codeql.yml`, and `pages.yml` (`actions/download-artifact` `v8.0.2`, `softprops/action-gh-release`, `github/codeql-action`, `actions/configure-pages`, `upload-pages-artifact`, `deploy-pages`).
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `electron.js`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.5.1`.
+
+---
+
 ## [7.5.0] - 2026-12-28
 
 Major release introducing Clean-Slate First-Run Setup, Hybrid Cloud Web SaaS + Desktop Monthly Licensing, Security/IDOR hardening, and full Desktop UI/Theme/Billing QA fixes.
