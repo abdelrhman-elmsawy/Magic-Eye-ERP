@@ -2,7 +2,7 @@
 
 Professional ERP & POS Desktop Solution built for stores, companies, and retail businesses.
 
-**Current release: 7.5.1** — Security & runtime maintenance update upgrading Electron to `45.8.2` (Chromium security backports), refreshing Socket.IO / Express rate limiting / React Router / backend dependencies with `minimatch >=11.0.8` CVE resolution, and pinning updated GitHub Actions SHAs, built atop the v7.5.0 Clean-Slate Setup Wizard and Hybrid Cloud SaaS architecture.
+**Current release: 7.5.2** — Security patch release upgrading runtime `ws` to `8.23.4` (resolving 4 High WebSocket DoS advisories) alongside `tar` `8.2.3`, `minimatch` `11.0.31`, `glob` `15.0.20`, and `js-yaml` `4.3.3` with zero production or development audit vulnerabilities.
 
 > Fast • Secure • Offline Ready • Desktop EXE • Modern UI
 
@@ -80,7 +80,7 @@ Protected routes with secure login.
 - Sales Reports
 - Product Reports
 
-## 🧮 Expanded ERP Modules (included in `7.5.1`)
+## 🧮 Expanded ERP Modules (included in `7.5.2`)
 
 - **Accounting & Financial Statements** — Chart of accounts, general journal, general ledger, trial balance, income statement, and balance sheet (`AccountingWorkspace`, `AccountingReports`).
 - **Treasury & Banking** — Cashboxes, bank accounts, transfers, and GL-linked treasury movements.

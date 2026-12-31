@@ -10,7 +10,7 @@ We take the security of Magic Eye ERP seriously. This document explains how to r
 
 Security updates are prioritized for:
 
-- The latest published stable release of Magic Eye ERP (currently `7.5.1`).
+- The latest published stable release of Magic Eye ERP (currently `7.5.2`).
 - The currently maintained `main` development branch.
 - Dependencies and components actively maintained within the project.
 

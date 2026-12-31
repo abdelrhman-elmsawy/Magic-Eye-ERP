@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.5.2] - 2026-12-31
+
+Security patch release following v7.5.1 resolving all open Dependabot and `npm audit` vulnerabilities across production and build dependencies.
+
+### Security & Dependencies
+- Upgraded runtime `ws` (`8.23.0 → 8.23.4`) across root and `/backend` lockfiles to resolve 4 High WebSocket DoS advisories (`GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-8862-65x6-997w`, `GHSA-25qv-j4h4-x525`).
+- Upgraded `vendor/tar-compat` and `tar8` (`8.0.4 → 8.2.3`) to close GitHub Dependabot alerts `#9`, `#11`, and `#13` (`CVE-2026-162092`, `CVE-2026-162009`, `CVE-2026-162093`), verified with `backend/test/tarCompatibility.test.js`.
+- Tightened `minimatch` override (`>=7.0.0 <11.0.31` → `^11.0.31`) across root and `/backend` to close Dependabot alert `#12` (`CVE-2026-162207`) and `GHSA-69rp-mmxg-f33g`.
+- Upgraded dev/build dependencies `js-yaml` (`^4.3.3`, resolving `GHSA-2xrw-5p2q-h55j`), `glob` (`^15.0.20`, resolving `GHSA-ph72-6qx5-m2gq` and `GHSA-w4g8-mp59-hhc3`), and root `nodemon` (`^3.1.15`), reaching `0` vulnerabilities across full root, production, and backend audits.
+- Updated release version references across `package.json`, `package-lock.json`, `backend/package-lock.json`, `electron.js`, `README.md`, `SECURITY.md`, and `site/index.html` to `7.5.2`.
+
+---
+
 ## [7.5.1] - 2026-12-29
 
 Dependency security and CI/CD maintenance release following v7.5.0.
